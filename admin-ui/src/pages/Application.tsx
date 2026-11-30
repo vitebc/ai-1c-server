@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Upload, Trash2, Pencil, Eye, EyeOff, RefreshCw } from 'lucide-react';
 import { api, getToken } from '../api/client';
 import type { AppClient, AppRelease, AppSettings } from '../types';
@@ -121,6 +121,12 @@ function ReleasesTab({ releases, onSaved, setError }: {
   );
 }
 
+interface VersionJson {
+  version?: string;
+  notes?: string;
+  platforms?: Record<string, { filename?: string; signature?: string }>;
+}
+
 function UploadModal({ onClose, onSaved, setError }: { onClose: () => void; onSaved: () => void; setError: (s: string) => void }) {
   const [version, setVersion] = useState('');
   const [platform, setPlatform] = useState('linux');
@@ -133,14 +139,76 @@ function UploadModal({ onClose, onSaved, setError }: { onClose: () => void; onSa
   const [sigFile, setSigFile] = useState<File | null>(null);
   const [busy, setBusy] = useState(false);
   const [progress, setProgress] = useState<number | null>(null); // 0..100
+  // version.json: содержимое + каталог, из которого ищем инсталлятор и .sig.
+  const [vj, setVj] = useState<VersionJson | null>(null);
+  const [vjDir, setVjDir] = useState('');
+
+  function pickVersionJson(f: File | null) {
+    if (!f) { setVj(null); setVjDir(''); return; }
+    f.text().then(txt => {
+      try {
+        const parsed = JSON.parse(txt) as VersionJson;
+        setVj(parsed);
+        // Каталог version.json: webkitRelativePath = "<имя_папки>/<файл>" при выборе через папку,
+        // иначе — только имя файла (каталог неизвестен).
+        const rel = (f as File & { webkitRelativePath?: string }).webkitRelativePath || f.name;
+        setVjDir(rel.includes('/') ? rel.slice(0, rel.lastIndexOf('/')) : '');
+        setVersion(parsed.version?.trim() ?? '');
+        if (parsed.notes) setNotes(parsed.notes);
+      } catch {
+        setError('version.json: некорректный JSON');
+        setVj(null); setVjDir('');
+      }
+    });
+  }
+
+  // Ключ platforms под текущую Платформу/Архитектуру (windows-x86_64, linux-aarch64...).
+  const vjEntry = useMemo(() => {
+    if (!vj?.platforms) return null;
+    const key = `${platform}-${arch}`;
+    if (vj.platforms[key]) return { key, entry: vj.platforms[key] };
+    // Fallback: Tauri-названия arch (x64/arm64).
+    const alt = arch === 'x86_64' ? 'x64' : arch === 'aarch64' ? 'arm64' : arch;
+    const keyAlt = `${platform}-${alt}`;
+    if (vj.platforms[keyAlt]) return { key: keyAlt, entry: vj.platforms[keyAlt] };
+    return null;
+  }, [vj, platform, arch]);
+
+  // Автопоиск инсталлятора и .sig в папке version.json.
+  const missing = useMemo(() => {
+    if (!vjEntry?.entry.filename) return null;
+    const dir = vjDir || 'папке version.json';
+    const base = vjEntry.entry.filename;
+    // file/sigFile — по именам (из того же каталога, что и version.json).
+    const instOk = !!file && file.name === base;
+    const sigOk = !!sigFile && sigFile.name === `${base}.sig`;
+    if (instOk && sigOk) return [];
+    const miss: string[] = [];
+    if (!instOk) miss.push(base);
+    if (!sigOk) miss.push(`${base}.sig`);
+    return { dir, miss };
+  }, [vjEntry, vjDir, file, sigFile]);
+
+  // Выбор папки (webkitdirectory): подставляем инсталлятор и .sig по именам из version.json.
+  function pickFolder(f: FileList | null) {
+    if (!f || !vjEntry?.entry.filename) return;
+    const base = vjEntry.entry.filename;
+    const inst = Array.from(f).find(x => x.name === base);
+    const sig = Array.from(f).find(x => x.name === `${base}.sig`);
+    setFile(inst ?? null);
+    setSigFile(sig ?? null);
+  }
 
   function submit() {
     if (!file || !version.trim()) return;
     setBusy(true); setError(''); setProgress(0);
     const fd = new FormData();
     fd.append('file', file);
+    // Подпись: файл .sig (выбранный вручную или из папки) либо signature из version.json.
     if (sigFile) fd.append('sig', sigFile);
-    fd.append('meta', JSON.stringify({ version: version.trim(), platform, arch, channel, notes, required, published }));
+    const metaObj: Record<string, unknown> = { version: version.trim(), platform, arch, channel, notes, required, published };
+    if (!sigFile && vjEntry?.entry.signature) metaObj.signature = vjEntry.entry.signature;
+    fd.append('meta', JSON.stringify(metaObj));
     // XMLHttpRequest: fetch не даёт прогресс, а MSI/AppImage весят десятки МБ.
     const xhr = new XMLHttpRequest();
     const base = (import.meta.env.VITE_API_BASE || '').replace(/\/$/, '');
@@ -165,6 +233,17 @@ function UploadModal({ onClose, onSaved, setError }: { onClose: () => void; onSa
   return (
     <Modal title={t.appSec.upload} onClose={onClose} wide>
       <div className="space-y-3">
+        <Field label={t.appSec.versionJson} hint={t.appSec.versionJsonHint}>
+          <input type="file" accept=".json,application/json"
+            className="block w-full text-xs text-slate-500 file:mr-3 file:rounded-lg file:border-0 file:bg-blue-50 file:px-3 file:py-2 file:text-xs file:font-medium file:text-blue-700 dark:file:bg-blue-950 dark:file:text-blue-300"
+            onChange={e => pickVersionJson(e.target.files?.[0] ?? null)} />
+          {vj && (
+            <p className="mt-1 text-[11px] text-slate-400">
+              {t.appSec.versionJsonLoaded}: <span className="font-mono">{vj.version}</span>
+              {vjEntry ? ` · ${vjEntry.key}` : ` · ${t.appSec.vjKeyMissing}`}
+            </p>
+          )}
+        </Field>
         <Field label={t.appSec.version}><TextInput mono value={version} onChange={e => setVersion(e.target.value)} placeholder="1.0.0" /></Field>
         <div className="grid grid-cols-3 gap-3">
           <Field label={t.appSec.platform}>
@@ -179,14 +258,35 @@ function UploadModal({ onClose, onSaved, setError }: { onClose: () => void; onSa
           </Field>
           <Field label={t.appSec.channel}><TextInput mono value={channel} onChange={e => setChannel(e.target.value)} /></Field>
         </div>
+        {vjEntry?.entry.filename && (
+          <Alert tone="blue">
+            {t.appSec.vjFoundIn}: <span className="font-mono break-all">{vjDir || '…'}</span> —{' '}
+            <span className="font-mono">{vjEntry.entry.filename}</span> + .sig. {t.appSec.vjPickFolder}
+          </Alert>
+        )}
+        {missing && (
+          <Alert tone="red">
+            {t.appSec.vjMissing}: <span className="font-mono break-all">{(missing as { dir: string; miss: string[] }).miss.join(', ')}</span>{' '}
+            ({t.appSec.vjInDir} {(missing as { dir: string }).dir})
+          </Alert>
+        )}
         <Field label={t.appSec.file}>
-          <input type="file" className="block w-full text-xs text-slate-500 file:mr-3 file:rounded-lg file:border-0 file:bg-blue-50 file:px-3 file:py-2 file:text-xs file:font-medium file:text-blue-700 dark:file:bg-blue-950 dark:file:text-blue-300"
-            onChange={e => setFile(e.target.files?.[0] ?? null)} />
-          {file && <p className="mt-1 text-[11px] text-slate-400">{fmtSize(file.size)}</p>}
+          <div className="flex gap-2">
+            <input type="file" className="block w-full text-xs text-slate-500 file:mr-3 file:rounded-lg file:border-0 file:bg-blue-50 file:px-3 file:py-2 file:text-xs file:font-medium file:text-blue-700 dark:file:bg-blue-950 dark:file:text-blue-300"
+              onChange={e => setFile(e.target.files?.[0] ?? null)} />
+            {vjEntry?.entry.filename && (
+              <label className="shrink-0 cursor-pointer rounded-lg border border-slate-300 px-3 py-2 text-xs font-medium text-slate-600 hover:bg-slate-100 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800">
+                {t.appSec.vjPickFolderBtn}
+                <input type="file" className="hidden" {...({ webkitdirectory: '' } as object)} onChange={e => pickFolder(e.target.files)} />
+              </label>
+            )}
+          </div>
+          {file && <p className="mt-1 text-[11px] text-slate-400">{file.name} · {fmtSize(file.size)}</p>}
         </Field>
         <Field label={`${t.appSec.sigFile} (опционально)`} hint={t.appSec.sigHint}>
           <input type="file" className="block w-full text-xs text-slate-500 file:mr-3 file:rounded-lg file:border-0 file:bg-slate-100 file:px-3 file:py-2 file:text-xs file:font-medium file:text-slate-700 dark:file:bg-slate-800 dark:file:text-slate-300"
             onChange={e => setSigFile(e.target.files?.[0] ?? null)} />
+          {sigFile && <p className="mt-1 text-[11px] text-slate-400">{sigFile.name}</p>}
         </Field>
         <Field label={t.appSec.notes}><TextArea rows={3} value={notes} onChange={e => setNotes(e.target.value)} /></Field>
         <div className="flex gap-5">
@@ -200,7 +300,7 @@ function UploadModal({ onClose, onSaved, setError }: { onClose: () => void; onSa
         )}
         <div className="flex justify-end gap-2 pt-1">
           <Btn variant="ghost" type="button" onClick={onClose}>{t.common.cancel}</Btn>
-          <Btn variant="primary" type="button" disabled={!file || !version.trim() || busy} onClick={submit}>
+          <Btn variant="primary" type="button" disabled={!file || !version.trim() || busy || (missing !== null && !Array.isArray(missing))} onClick={submit}>
             {busy ? (progress !== null ? `${t.appSec.uploading} ${progress}%` : t.appSec.uploading) : t.common.save}
           </Btn>
         </div>
