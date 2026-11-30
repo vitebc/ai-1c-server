@@ -143,6 +143,14 @@ function UploadModal({ onClose, onSaved, setError }: { onClose: () => void; onSa
   const [vj, setVj] = useState<VersionJson | null>(null);
   const [vjDir, setVjDir] = useState('');
 
+  // Разбор ключа platforms "windows-x86_64" → {platform, arch} (arch: x86_64/x64/aarch64/arm64).
+  function parseVjKey(key: string): { platform: string; arch: string } | null {
+    const m = key.match(/^(windows|linux|darwin)-(.+)$/);
+    if (!m) return null;
+    const arch = m[2] === 'x64' ? 'x86_64' : m[2] === 'arm64' ? 'aarch64' : m[2];
+    return { platform: m[1], arch };
+  }
+
   function pickVersionJson(f: File | null) {
     if (!f) { setVj(null); setVjDir(''); return; }
     f.text().then(txt => {
@@ -155,6 +163,18 @@ function UploadModal({ onClose, onSaved, setError }: { onClose: () => void; onSa
         setVjDir(rel.includes('/') ? rel.slice(0, rel.lastIndexOf('/')) : '');
         setVersion(parsed.version?.trim() ?? '');
         if (parsed.notes) setNotes(parsed.notes);
+        // Автоопределение платформы: если текущий ключ не найден, а в platforms
+        // ровно один — переключаем Платформу/Архитектуру под него.
+        const keys = Object.keys(parsed.platforms || {});
+        if (keys.length > 0) {
+          const cur = `${platform}-${arch}`;
+          const alt = arch === 'x86_64' ? 'x64' : arch === 'aarch64' ? 'arm64' : arch;
+          const found = keys.includes(cur) || keys.includes(`${platform}-${alt}`);
+          if (!found && keys.length === 1) {
+            const p = parseVjKey(keys[0]);
+            if (p) { setPlatform(p.platform); setArch(p.arch); }
+          }
+        }
       } catch {
         setError('version.json: некорректный JSON');
         setVj(null); setVjDir('');
@@ -173,6 +193,9 @@ function UploadModal({ onClose, onSaved, setError }: { onClose: () => void; onSa
     if (vj.platforms[keyAlt]) return { key: keyAlt, entry: vj.platforms[keyAlt] };
     return null;
   }, [vj, platform, arch]);
+
+  // Ключи platforms из version.json (для подсказки при несовпадении).
+  const vjKeys = useMemo(() => Object.keys(vj?.platforms || {}), [vj]);
 
   // Автопоиск инсталлятора и .sig в папке version.json.
   const missing = useMemo(() => {
@@ -240,7 +263,9 @@ function UploadModal({ onClose, onSaved, setError }: { onClose: () => void; onSa
           {vj && (
             <p className="mt-1 text-[11px] text-slate-400">
               {t.appSec.versionJsonLoaded}: <span className="font-mono">{vj.version}</span>
-              {vjEntry ? ` · ${vjEntry.key}` : ` · ${t.appSec.vjKeyMissing}`}
+              {vjEntry ? ` · ${vjEntry.key}` : (
+                <> · {t.appSec.vjKeyMissing}{vjKeys.length > 0 && <>: {vjKeys.map(k => <span key={k} className="font-mono"> {k}</span>)}</>}</>
+              )}
             </p>
           )}
         </Field>
