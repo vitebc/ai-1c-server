@@ -93,6 +93,7 @@ export const t = {
     vjPickFolderBtn: 'Выбрать папку…',
     vjMissing: 'Не найдены файлы',
     vjInDir: 'в',
+    vjInDirHave: 'В папке есть:',
     file: 'Файл инсталлятора', sigFile: 'Подпись .sig',
     sigHint: 'tauri signer sign <файл> -w ~/.tauri/ai1c.key — рядом с файлом появится <файл>.sig.',
     notes: 'Release notes (покажется в клиенте)', required: 'Обязательное обновление',

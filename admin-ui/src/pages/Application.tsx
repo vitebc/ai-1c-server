@@ -197,27 +197,42 @@ function UploadModal({ onClose, onSaved, setError }: { onClose: () => void; onSa
   // Ключи platforms из version.json (для подсказки при несовпадении).
   const vjKeys = useMemo(() => Object.keys(vj?.platforms || {}), [vj]);
 
+  // Нормализация имени файла для сравнения: без пробелов, _/-/пробел = одинаково.
+  // CI генерирует "AI_1C_0.1.16_x64_en-US.msi", на диске может быть "AI 1C_0.1.16...".
+  function normName(n: string): string {
+    return n.toLowerCase().replace(/[\s_\-]/g, '');
+  }
+
+  // Файлы выбранной папки (для автоподстановки и подсказки «в папке есть»).
+  const [folderFiles, setFolderFiles] = useState<File[] | null>(null);
+
   // Автопоиск инсталлятора и .sig в папке version.json.
   const missing = useMemo(() => {
     if (!vjEntry?.entry.filename) return null;
     const dir = vjDir || 'папке version.json';
     const base = vjEntry.entry.filename;
-    // file/sigFile — по именам (из того же каталога, что и version.json).
-    const instOk = !!file && file.name === base;
-    const sigOk = !!sigFile && sigFile.name === `${base}.sig`;
+    // file/sigFile — по нормализованным именам (из того же каталога, что и version.json).
+    const instOk = !!file && normName(file.name) === normName(base);
+    const sigOk = !!sigFile && normName(sigFile.name) === normName(`${base}.sig`);
     if (instOk && sigOk) return [];
     const miss: string[] = [];
     if (!instOk) miss.push(base);
     if (!sigOk) miss.push(`${base}.sig`);
-    return { dir, miss };
-  }, [vjEntry, vjDir, file, sigFile]);
+    // Что реально лежит в папке (инсталляторы/подписи) — для диагностики рассинхрона имён.
+    const inDir = (folderFiles || [])
+      .map(x => x.name)
+      .filter(n => /\.(msi|exe|appimage|deb|rpm|sig)$/i.test(n));
+    return { dir, miss, inDir };
+  }, [vjEntry, vjDir, file, sigFile, folderFiles]);
 
   // Выбор папки (webkitdirectory): подставляем инсталлятор и .sig по именам из version.json.
   function pickFolder(f: FileList | null) {
     if (!f || !vjEntry?.entry.filename) return;
+    const files = Array.from(f);
+    setFolderFiles(files);
     const base = vjEntry.entry.filename;
-    const inst = Array.from(f).find(x => x.name === base);
-    const sig = Array.from(f).find(x => x.name === `${base}.sig`);
+    const inst = files.find(x => normName(x.name) === normName(base));
+    const sig = files.find(x => normName(x.name) === normName(`${base}.sig`));
     setFile(inst ?? null);
     setSigFile(sig ?? null);
   }
@@ -289,10 +304,13 @@ function UploadModal({ onClose, onSaved, setError }: { onClose: () => void; onSa
             <span className="font-mono">{vjEntry.entry.filename}</span> + .sig. {t.appSec.vjPickFolder}
           </Alert>
         )}
-        {missing && (
+        {missing && !Array.isArray(missing) && (
           <Alert tone="red">
-            {t.appSec.vjMissing}: <span className="font-mono break-all">{(missing as { dir: string; miss: string[] }).miss.join(', ')}</span>{' '}
-            ({t.appSec.vjInDir} {(missing as { dir: string }).dir})
+            {t.appSec.vjMissing}: <span className="font-mono break-all">{missing.miss.join(', ')}</span>{' '}
+            ({t.appSec.vjInDir} {missing.dir})
+            {missing.inDir.length > 0 && (
+              <><br />{t.appSec.vjInDirHave}: <span className="font-mono break-all">{missing.inDir.join(', ')}</span></>
+            )}
           </Alert>
         )}
         <Field label={t.appSec.file}>
