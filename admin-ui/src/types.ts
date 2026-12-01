@@ -491,6 +491,7 @@ export interface OpencodeServer {
   bases: OnecBase[];
   compose_service: string;
   compose_profile: string;
+  compose_dir: string;
   onec_user: string;
   onec_password_set: boolean;
   enabled: boolean;

@@ -294,6 +294,7 @@ export const t = {
     baseAuth: 'Авторизация', baseAuthHint: 'База доступна для входа по логину/паролю в AI-1C (GET /api/bases, POST /api/auth/login). Название — подпись базы в списке. Адрес публикации берётся из мапы «Базы 1С» (backend/bases.conf) — база должна быть там.',
     baseTitlePlaceholder: 'Название (для AI-1C)',
     composeService: 'Compose-сервис', composeProfile: 'Compose-профиль',
+    composeDir: 'Каталог compose (пусто = глобальный)',
     onecUser: 'Юзер 1С (Basic)', onecPassword: 'Пароль 1С (пусто = оставить)',
     onecCredsHint: 'Креды 1С для синхронизации каталога инструментов и теста. В рантайме RLS идёт под JWT пользователя.',
     isDefault: 'Сервер по умолчанию', visibleAgents: 'Видимые агенты', visibleAgentsHint: 'Агенты, которые отдаются клиенту (форма 1С / AI-1C) в GET /api/agent. Ничего не выбрано = все агенты видны.',

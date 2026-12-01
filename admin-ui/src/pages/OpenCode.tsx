@@ -337,14 +337,14 @@ const CODE_INDEX_ALIASES = ['ka2', 'erp', 'ktm', 'upp', 'obrabotki', 'erp_ext', 
 
 interface ServerForm {
   name: string; title: string; config_dir: string; url: string; username: string;
-  password: string; bases: OnecBase[]; compose_service: string; compose_profile: string;
+  password: string; bases: OnecBase[]; compose_service: string; compose_profile: string; compose_dir: string;
   onec_user: string; onec_password: string; enabled: boolean; is_default: boolean;
   visible_agents: string[]; code_indexes: string[];
 }
 
 const emptyForm: ServerForm = {
   name: '', title: '', config_dir: '', url: 'http://127.0.0.1:4040', username: 'opencode',
-  password: '', bases: [] as OnecBase[], compose_service: '', compose_profile: '', onec_user: '', onec_password: '', enabled: true, is_default: false,
+  password: '', bases: [] as OnecBase[], compose_service: '', compose_profile: '', compose_dir: '', onec_user: '', onec_password: '', enabled: true, is_default: false,
   visible_agents: [], code_indexes: [],
 };
 
@@ -360,7 +360,7 @@ function ServersTab({ servers, onChanged, onPick, selId }: { servers: OpencodeSe
   const [msg, setMsg] = useState('');
   const [err, setErr] = useState('');
   const [busy, setBusy] = useState('');
-  const [browseDir, setBrowseDir] = useState(false);
+  const [browseDir, setBrowseDir] = useState<'config' | 'compose' | null>(null);
 
   const [agentNames, setAgentNames] = useState<string[]>([]);
 
@@ -369,7 +369,7 @@ function ServersTab({ servers, onChanged, onPick, selId }: { servers: OpencodeSe
     setEditingId(s.id);
     setForm({
       name: s.name, title: s.title, config_dir: s.config_dir, url: s.url, username: s.username,
-      password: '', bases: normalizeBases(s.bases), compose_service: s.compose_service, compose_profile: s.compose_profile,
+      password: '', bases: normalizeBases(s.bases), compose_service: s.compose_service, compose_profile: s.compose_profile, compose_dir: s.compose_dir || '',
       onec_user: s.onec_user, onec_password: '', enabled: s.enabled, is_default: s.is_default,
       visible_agents: [...(s.visible_agents || [])], code_indexes: [...(s.code_indexes || [])],
     });
@@ -387,7 +387,7 @@ function ServersTab({ servers, onChanged, onPick, selId }: { servers: OpencodeSe
       const payload = {
         name: form.name.trim(), title: form.title, config_dir: form.config_dir || undefined, url: form.url,
         username: form.username, password: form.password || undefined, bases: form.bases.map(b => ({ name: b.name, title: b.title })),
-        compose_service: form.compose_service, compose_profile: form.compose_profile,
+        compose_service: form.compose_service, compose_profile: form.compose_profile, compose_dir: form.compose_dir,
         onec_user: form.onec_user, onec_password: form.onec_password || undefined,
         enabled: form.enabled, is_default: form.is_default,
         visible_agents: form.visible_agents, code_indexes: form.code_indexes,
@@ -479,7 +479,7 @@ function ServersTab({ servers, onChanged, onPick, selId }: { servers: OpencodeSe
             <Field label={t.opencode.configDir} hint={t.opencode.configDirHint}>
               <div className="flex gap-2">
                 <TextInput value={form.config_dir} mono onChange={e => setForm({ ...form, config_dir: e.target.value })} placeholder="/home/test/project/1C-opencode/config/main" className="flex-1" />
-                <Btn variant="outline" type="button" onClick={() => setBrowseDir(true)} className="shrink-0">
+                <Btn variant="outline" type="button" onClick={() => setBrowseDir('config')} className="shrink-0">
                   <FolderOpen size={15} /> {t.mcp.browse}
                 </Btn>
               </div>
@@ -490,7 +490,14 @@ function ServersTab({ servers, onChanged, onPick, selId }: { servers: OpencodeSe
             <Field label={t.opencode.bases} hint={t.opencode.basesHint}>
               <BasesEditor bases={form.bases} onChange={v => setForm({ ...form, bases: v })} />
             </Field>
-            <Field label={t.opencode.composeService}><TextInput value={form.compose_service} mono onChange={e => setForm({ ...form, compose_service: e.target.value })} placeholder={`server-${form.name || 'имя'}`} /></Field>
+            <Field label={t.opencode.composeService}>
+              <div className="flex gap-2">
+                <TextInput value={form.compose_service} mono onChange={e => setForm({ ...form, compose_service: e.target.value })} placeholder={`server-${form.name || 'имя'}`} className="flex-1" />
+                <Btn variant="outline" type="button" onClick={() => setBrowseDir('compose')} className="shrink-0">
+                  <FolderOpen size={15} /> {t.mcp.browse}
+                </Btn>
+              </div>
+            </Field>
             <Field label={t.opencode.onecUser}><TextInput value={form.onec_user} mono onChange={e => setForm({ ...form, onec_user: e.target.value })} placeholder="agent" /></Field>
             <Field label={t.opencode.onecPassword} hint={t.opencode.onecCredsHint}><TextInput type="password" value={form.onec_password} onChange={e => setForm({ ...form, onec_password: e.target.value })} /></Field>
           </div>
@@ -556,10 +563,10 @@ function ServersTab({ servers, onChanged, onPick, selId }: { servers: OpencodeSe
       {browseDir && form && (
         <FileBrowser
           dirsOnly
-          title="Каталог конфигурации"
-          initialPath={form.config_dir || undefined}
-          onPick={p => { setForm({ ...form, config_dir: p }); setBrowseDir(false); }}
-          onClose={() => setBrowseDir(false)}
+          title={browseDir === 'compose' ? t.opencode.composeDir : 'Каталог конфигурации'}
+          initialPath={(browseDir === 'compose' ? form.compose_dir : form.config_dir) || undefined}
+          onPick={p => { setForm(browseDir === 'compose' ? { ...form, compose_dir: p } : { ...form, config_dir: p }); setBrowseDir(null); }}
+          onClose={() => setBrowseDir(null)}
         />
       )}
     </div>

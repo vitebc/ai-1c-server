@@ -116,6 +116,9 @@ pub struct ServerRow {
     pub bases: Vec<crate::opencode::gateway::OnecBase>,
     pub compose_service: String,
     pub compose_profile: String,
+    /// Каталог docker-compose.yml (пусто = глобальный корень 1C-opencode).
+    #[serde(default)]
+    pub compose_dir: String,
     pub onec_user: String,
     pub onec_password_set: bool,
     pub enabled: bool,
@@ -148,6 +151,9 @@ pub struct ServerBody {
     pub compose_service: Option<String>,
     #[serde(default)]
     pub compose_profile: Option<String>,
+    /// Каталог docker-compose.yml (пусто = глобальный корень 1C-opencode).
+    #[serde(default)]
+    pub compose_dir: Option<String>,
     #[serde(default)]
     pub onec_user: Option<String>,
     #[serde(default)]
@@ -197,7 +203,8 @@ fn read_row(db: &crate::db::Database, id: &str) -> Option<ServerRow> {
         .query_row(
             "SELECT id, name, title, config_dir, url, username, password, bases,
                     compose_service, compose_profile, onec_user, onec_password,
-                    enabled, is_default, visible_agents, code_indexes, created_at, updated_at
+                    enabled, is_default, visible_agents, code_indexes, created_at, updated_at,
+                    COALESCE(compose_dir, '')
              FROM opencode_servers WHERE id = ?1 OR name = ?1",
             [id],
             |row| {
@@ -220,11 +227,12 @@ fn read_row(db: &crate::db::Database, id: &str) -> Option<ServerRow> {
                     row.get::<_, String>(15)?,
                     row.get::<_, String>(16)?,
                     row.get::<_, String>(17)?,
+                    row.get::<_, String>(18)?,
                 ))
             },
         )
         .ok()
-        .map(|(id, name, title, config_dir, url, username, pw, bases_raw, cs, cp, ou, opw, enabled, is_default, va_raw, ci_raw, created_at, updated_at)| {
+        .map(|(id, name, title, config_dir, url, username, pw, bases_raw, cs, cp, ou, opw, enabled, is_default, va_raw, ci_raw, created_at, updated_at, cd)| {
             ServerRow {
                 id,
                 name,
@@ -236,6 +244,7 @@ fn read_row(db: &crate::db::Database, id: &str) -> Option<ServerRow> {
             bases: crate::opencode::gateway::OnecBase::parse(&bases_raw),
             compose_service: cs,
             compose_profile: cp,
+            compose_dir: cd,
             onec_user: ou,
             onec_password_set: !opw.is_empty(),
             enabled,
@@ -339,8 +348,8 @@ pub async fn create(
     }
     db.conn
         .execute(
-            "INSERT INTO opencode_servers (id, name, title, config_dir, url, username, password, bases, compose_service, compose_profile, onec_user, onec_password, enabled, is_default, visible_agents, code_indexes)
-             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16)",
+            "INSERT INTO opencode_servers (id, name, title, config_dir, url, username, password, bases, compose_service, compose_profile, onec_user, onec_password, enabled, is_default, visible_agents, code_indexes, compose_dir)
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16, ?17)",
             rusqlite::params![
                 id,
                 body.name,
@@ -358,6 +367,7 @@ pub async fn create(
                 body.is_default as i32,
                 serde_json::to_string(&body.visible_agents.clone().unwrap_or_default()).unwrap_or_else(|_| "[]".into()),
                 serde_json::to_string(&body.code_indexes.clone().unwrap_or_default()).unwrap_or_else(|_| "[]".into()),
+                body.compose_dir.clone().unwrap_or_default(),
             ],
         )
         .map_err(|e| AppError::msg(e.to_string()).into_response())?;
@@ -407,6 +417,7 @@ pub async fn update(
     };
     let compose_service = body.compose_service.clone().unwrap_or_else(|| old.compose_service.clone());
     let compose_profile = body.compose_profile.clone().unwrap_or_else(|| old.compose_profile.clone());
+    let compose_dir = body.compose_dir.clone().unwrap_or_else(|| old.compose_dir.clone());
     let onec_user = body.onec_user.clone().unwrap_or_else(|| old.onec_user.clone());
     // visible_agents: None = не менять, Some([]) = сбросить (все агенты видны).
     let va_raw = match &body.visible_agents {
@@ -422,8 +433,8 @@ pub async fn update(
         .execute(
             "UPDATE opencode_servers SET name = ?1, title = ?2, config_dir = ?3, url = ?4, username = ?5,
              bases = ?6, compose_service = ?7, compose_profile = ?8, onec_user = ?9, enabled = ?10, is_default = ?11,
-             visible_agents = ?12, code_indexes = ?13, updated_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now')
-             WHERE id = ?14",
+             visible_agents = ?12, code_indexes = ?13, compose_dir = ?14, updated_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now')
+             WHERE id = ?15",
             rusqlite::params![
                 body.name,
                 title,
@@ -438,6 +449,7 @@ pub async fn update(
                 body.is_default as i32,
                 va_raw,
                 ci_raw,
+                compose_dir,
                 old.id,
             ],
         )
@@ -486,6 +498,16 @@ pub async fn delete(
 // ─── compose lifecycle / logs ───────────────────────────────────────
 
 const CMD_TIMEOUT: Duration = Duration::from_secs(120);
+
+/// Каталог docker-compose.yml для compose-команд сервера: своё поле
+/// `compose_dir`, если задано, иначе глобальный корень 1C-opencode.
+fn compose_root(db: &crate::db::Database, row: &ServerRow) -> PathBuf {
+    let custom = row.compose_dir.trim();
+    if !custom.is_empty() {
+        return PathBuf::from(custom);
+    }
+    project_root(db)
+}
 
 async fn compose(root: &Path, args: &[&str]) -> Result<(bool, String), String> {
     let mut cmd = tokio::process::Command::new("docker");
@@ -537,7 +559,7 @@ async fn lifecycle(
             ))
             .into_response());
         }
-        (project_root(&db), row.compose_service.clone(), row.compose_profile)
+        (compose_root(&db, &row), row.compose_service.clone(), row.compose_profile)
     };
     if !root.join("docker-compose.yml").is_file() {
         return Err(BadRequest(format!(
@@ -610,7 +632,7 @@ pub async fn server_logs(
             )
             .into_response());
         }
-        (project_root(&db), row.compose_service)
+        (compose_root(&db, &row), row.compose_service)
     };
     let tail = q.tail.unwrap_or(200).clamp(1, 2000).to_string();
     let args = vec!["logs", "--tail", &tail, &service];
@@ -1850,7 +1872,7 @@ pub async fn tools_apply(
             Some(r) if !r.compose_service.is_empty() => {
                 let root = {
                     let db = state.db.lock().await;
-                    project_root(&db)
+                    compose_root(&db, &r)
                 };
                 if root.join("docker-compose.yml").is_file() {
                     // Имя сервиса в compose может отличаться от поля (например,
