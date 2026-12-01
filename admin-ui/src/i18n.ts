@@ -308,7 +308,7 @@ export const t = {
     configProvidersTitle: 'Провайдеры и модели',
     configProvidersHint: 'Отметьте провайдеров и модели из вкладки «Модели» админки. При сохранении для выбранных создаются секции providers (имя = local-<имя_из_админки>), снятые — удаляются. Лимиты контекста опрашиваются у провайдера при сохранении.',
     configMcpTitle: 'MCP-серверы',
-    configMcpHint: 'Отметьте MCP-серверы из админки. При сохранении для выбранных создаются записи mcp.servers (type/url/oauth) через шлюз, снятые — удаляются. Новые серверы добавляются выключенными (disabled: true).',
+    configMcpHint: 'Отметьте MCP-серверы из админки. При сохранении для выбранных создаются записи mcp.servers (type/url/oauth) через шлюз, снятые — удаляются.',
     configMcpBaseUrl: 'Базовый URL MCP-шлюза',
     configMcpBaseUrlHint: 'URL админки, через который OpenCode ходит к MCP-серверам. Пусто = текущий origin.',
     configDefaultModelTitle: 'Модель по умолчанию',

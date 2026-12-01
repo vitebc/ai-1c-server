@@ -642,7 +642,7 @@ function McpPicker({ serverId, selected, onChange }: {
   function toggle(name: string) {
     const next = { ...selected };
     if (next[name] !== undefined) delete next[name];
-    else next[name] = true; // new → disabled by default
+    else next[name] = false; // new → enabled by default
     onChange(next);
   }
 
@@ -657,23 +657,18 @@ function McpPicker({ serverId, selected, onChange }: {
   return (
     <div>
       <div className="border border-slate-300 dark:border-slate-700 rounded-lg p-2 overflow-y-auto flex flex-col gap-0 bg-slate-50 dark:bg-slate-950 max-h-48">
-        {sorted.map(s => {
-          const dis = selected[s.name] !== undefined && selected[s.name];
-          return (
-            <label key={s.name} className="flex items-center gap-2 text-xs text-slate-700 dark:text-slate-300 px-1 py-0.5 rounded hover:bg-slate-200 dark:hover:bg-slate-800 cursor-pointer"
-              title={`${s.name} (${s.transport})${dis ? ' — выключен' : ''}`}>
-              <input type="checkbox" checked={selected[s.name] !== undefined} onChange={() => toggle(s.name)} className="rounded accent-blue-600 shrink-0" />
-              <span className="font-mono break-all">{s.name}</span>
-              {dis && <Badge tone="neutral">disabled</Badge>}
-              {s.running && <span className="text-[10px] text-emerald-500 shrink-0">●</span>}
-            </label>
-          );
-        })}
+        {sorted.map(s => (
+          <label key={s.name} className="flex items-center gap-2 text-xs text-slate-700 dark:text-slate-300 px-1 py-0.5 rounded hover:bg-slate-200 dark:hover:bg-slate-800 cursor-pointer"
+            title={`${s.name} (${s.transport})`}>
+            <input type="checkbox" checked={selected[s.name] !== undefined} onChange={() => toggle(s.name)} className="rounded accent-blue-600 shrink-0" />
+            <span className="font-mono break-all">{s.name}</span>
+            {s.running && <span className="text-[10px] text-emerald-500 shrink-0">●</span>}
+          </label>
+        ))}
         {extra.map(name => (
           <label key={name} className="flex items-center gap-2 text-xs text-slate-700 dark:text-slate-300 px-1 py-0.5 rounded hover:bg-slate-200 dark:hover:bg-slate-800 cursor-pointer" title="Внешний (нет в списке админки)">
             <input type="checkbox" checked onChange={() => toggle(name)} className="rounded accent-blue-600 shrink-0" />
             <span className="font-mono break-all">{name}</span>
-            {selected[name] && <Badge tone="neutral">disabled</Badge>}
             <Badge tone="sky">внешний</Badge>
           </label>
         ))}
