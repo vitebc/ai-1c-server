@@ -1,4 +1,4 @@
-import type { AgentChangesPage, AppOverview, BslLsState, ConfigProfile, DashboardData, FsBrowseResult, LogEntry, McpServer, ModelProvider, ServerStatus, Skill, StatsRequest, StatsSummary } from '../types';
+import type { AgentChangesPage, AppOverview, BasePublished, BslLsState, ConfigProfile, DashboardData, FsBrowseResult, LogEntry, McpServer, ModelProvider, ServerStatus, Skill, StatsRequest, StatsSummary } from '../types';
 import type {
   AgentItem, SkillFileItem, PatternItem, AgentOverview,
   AgentBackendStatus, EnvEntry, LiveAgents, LiveSkills, LiveTools,
@@ -129,6 +129,15 @@ export const api = {
   updateConfigProfile: (id: string, data: Partial<ConfigProfile>) =>
     request<ConfigProfile>(`/config-profiles/${id}`, { method: 'PUT', body: JSON.stringify(data) }),
   deleteConfigProfile: (id: string) => request<void>(`/config-profiles/${id}`, { method: 'DELETE' }),
+
+  // ─── Базы 1С (публикации) ────────────────────────────────────────────
+  getBasesPublished: () => request<BasePublished[]>('/bases-published'),
+  createBasePublished: (data: Partial<BasePublished>) =>
+    request<BasePublished>('/bases-published', { method: 'POST', body: JSON.stringify(data) }),
+  updateBasePublished: (id: string, data: Partial<BasePublished>) =>
+    request<BasePublished>(`/bases-published/${id}`, { method: 'PUT', body: JSON.stringify(data) }),
+  deleteBasePublished: (id: string) => request<void>(`/bases-published/${id}`, { method: 'DELETE' }),
+
   getSettings: () => request<{ key: string; value: string | null }[]>('/settings'),
   putSetting: (key: string, value: string) =>
     request<{ key: string; value: string | null }>('/settings', { method: 'PUT', body: JSON.stringify({ key, value }) }),

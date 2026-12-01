@@ -53,6 +53,17 @@ export interface ConfigProfile {
   updated_at: string;
 }
 
+// Базы 1С (публикации): отдельный реестр веб-публикаций баз.
+export interface BasePublished {
+  id: string;
+  name: string;
+  title: string;
+  url: string;
+  enabled: boolean;
+  created_at: string;
+  updated_at: string;
+}
+
 // Приложение (десктоп-клиент): релизы Tauri updater.
 export interface AppRelease {
   id: number;

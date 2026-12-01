@@ -153,6 +153,9 @@ pub const SECTIONS: &[&str] = &[
     "agent-backend",
     "agent-rag",
     "bases1c",
+    // Базы 1С (публикации): отдельный реестр веб-публикаций (таблица
+    // bases_published), не связан с мапой bases.conf / search-мапой.
+    "bases-published",
     "opencode",
     "skills",
     "bsl-ls",
@@ -192,6 +195,7 @@ fn base_sections(role: &str) -> Vec<String> {
             "agent-backend",
             "agent-rag",
             "bases1c",
+            "bases-published",
             "opencode",
             "skills",
             "bsl-ls",
@@ -231,6 +235,7 @@ fn base_sections(role: &str) -> Vec<String> {
             "agent-patterns",
             "agent-changes",
             "bases1c",
+            "bases-published",
             "opencode",
             "skills",
             "bsl-ls",
@@ -606,6 +611,9 @@ fn section_for(path: &str) -> Option<&'static str> {
         "bases1c"
     } else if rest.starts_with("agent-backend/search-maps") {
         "bases1c"
+    } else if rest.starts_with("bases-published") {
+        // Базы 1С (публикации): отдельная секция, не связана с bases1c.
+        "bases-published"
     } else if rest.starts_with("agent-backend/stats") {
         "dashboard"
     } else if rest.starts_with("agent-backend/env") {

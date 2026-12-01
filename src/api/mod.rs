@@ -59,6 +59,8 @@ pub fn routes(state: Arc<AppState>) -> Router {
         .route("/api/mcp-aggregated/mcp", get(mcp_http::aggregated_sse).post(mcp_http::aggregated_rpc))
         .route("/api/mcp-aggregated/tools", get(mcp_http::aggregated_tools))
         .route("/api/mcp-skills/rpc", get(mcp_skills::sse_handler).post(mcp_skills::handle_mcp_skills))
+        // Базы 1С (публикации): публичный список только включённых (без JWT).
+        .route("/api/bases", get(admin::bases_published::public_list))
         .nest("/api/admin", admin::routes())
         // Catch-all AFTER specific routes: unknown /api/* stays 404
         // instead of falling through to the SPA index.html.

@@ -1,7 +1,7 @@
 import { Suspense, lazy, useEffect, useState } from 'react';
 import { Route, Routes, NavLink, Navigate, useLocation } from 'react-router-dom';
 import {
-  LayoutDashboard, Server, Brain, FileJson, Package, ScrollText, Code, KeyRound, LogOut, Bot, UserCog, Sun, Moon, Cpu, BarChart3, History, Database, GitBranch,
+  LayoutDashboard, Server, Brain, FileJson, Package, ScrollText, Code, KeyRound, LogOut, Bot, UserCog, Sun, Moon, Cpu, BarChart3, History, Database, GitBranch, Globe,
 } from 'lucide-react';
 import { getToken, setToken, api } from './api/client';
 import type { Me } from './types';
@@ -23,6 +23,7 @@ const Users = lazy(() => import('./pages/Users'));
 const Stats = lazy(() => import('./pages/Stats'));
 const AgentChanges = lazy(() => import('./pages/AgentChanges'));
 const Bases1c = lazy(() => import('./pages/Bases1c'));
+const BasesPublished = lazy(() => import('./pages/BasesPublished'));
 import { Btn, Modal, TextInput } from './components/ui';
 
 const AGENT_TAB_SECTIONS = ['agent-agents', 'agent-skills', 'agent-patterns', 'agent-backend', 'env'];
@@ -46,6 +47,7 @@ const nav = [
   { to: '/configs', label: t.nav.configs, icon: FileJson, section: 'configs' },
   { to: '/app', label: t.nav.app, icon: Package, section: 'app' },
   { to: '/bases-1c', label: t.nav.bases1c, icon: Database, section: 'bases1c' },
+  { to: '/bases-published', label: t.nav.basesPublished, icon: Globe, section: 'bases-published' },
   { to: '/opencode', label: t.nav.opencode, icon: GitBranch, section: 'opencode' },
   { to: '/stats', label: t.nav.stats, icon: BarChart3, section: 'dashboard' },
   { to: '/agent-changes', label: t.nav.agentChanges, icon: History, section: 'agent-changes' },
@@ -173,6 +175,7 @@ function Shell() {
             <Route path="/client-versions" element={<Navigate to="/app" replace />} />
             <Route path="/clients" element={<Navigate to="/app" replace />} />
             <Route path="/bases-1c" element={<Guard me={me} section="bases1c"><Bases1c /></Guard>} />
+            <Route path="/bases-published" element={<Guard me={me} section="bases-published"><BasesPublished /></Guard>} />
             <Route path="/opencode" element={<Guard me={me} section="opencode"><OpenCode /></Guard>} />
             <Route path="/bsl-ls" element={<Guard me={me} section="bsl-ls"><BslLs /></Guard>} />
             <Route path="/agent-studio" element={<Guard me={me} section="agent-studio" anyOf={['agent-agents', 'agent-skills', 'agent-patterns', 'agent-backend', 'env']}><AgentStudio me={me} /></Guard>} />

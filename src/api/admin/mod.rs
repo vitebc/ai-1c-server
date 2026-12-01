@@ -17,6 +17,7 @@ pub mod agent_audit;
 pub mod agent_backend;
 pub mod agent_files;
 pub mod app;
+pub mod bases_published;
 mod bsl_ls;
 mod client_versions;
 mod clients;
@@ -274,6 +275,17 @@ pub fn routes() -> Router<Arc<AppState>> {
                 .delete(client_versions::delete),
         )
         .route("/clients", get(clients::list))
+        // Базы 1С (публикации): отдельный реестр веб-публикаций (секция bases-published).
+        .route(
+            "/bases-published",
+            get(bases_published::list).post(bases_published::create),
+        )
+        .route(
+            "/bases-published/{id}",
+            get(bases_published::get_by_id)
+                .put(bases_published::update)
+                .delete(bases_published::delete),
+        )
         // Приложение (десктоп-клиент): релизы, клиенты, настройки обновления.
         .route("/app/overview", get(app::overview))
         .route(

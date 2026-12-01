@@ -6,6 +6,7 @@ export const t = {
     skills: 'Скиллы', bsl: 'BSL LS', configs: 'Конфигурации',
     app: 'Приложение', logs: 'Логи', users: 'Пользователи',
     bases1c: 'Базы 1С',
+    basesPublished: 'Базы 1С (публикации)',
     stats: 'Статистика',
     agentChanges: 'История изменений',
     rag: 'База знаний',
