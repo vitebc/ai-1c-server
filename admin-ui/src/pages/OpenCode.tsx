@@ -156,6 +156,7 @@ function GatewayTab() {
   const [pw, setPw] = useState('');          // PEPK-токен контейнера (только /onec/rpc)
   const [ai1c, setAi1c] = useState('');      // токен AI-1C (анонимный режим)
   const [ai1cSet, setAi1cSet] = useState(false);
+  const [browseRoot, setBrowseRoot] = useState(false);
 
   const load = useCallback(async () => {
     setErr('');
@@ -243,7 +244,12 @@ function GatewayTab() {
           <TextInput mono value={gwUrl} onChange={e => setGwUrl(e.target.value)} placeholder="http://192.168.60.39:9020" />
         </Field>
         <Field label={t.opencode.rootSetting} hint={t.opencode.rootHint}>
-          <TextInput mono value={rootDir} onChange={e => setRootDir(e.target.value)} placeholder="/home/test/project/1C-opencode" />
+          <div className="flex gap-2">
+            <TextInput mono value={rootDir} onChange={e => setRootDir(e.target.value)} placeholder="/home/test/project/1C-opencode" className="flex-1" />
+            <Btn variant="outline" type="button" onClick={() => setBrowseRoot(true)} className="shrink-0">
+              <FolderOpen size={15} /> {t.mcp.browse}
+            </Btn>
+          </div>
         </Field>
         <Field label={t.opencode.pepekSetting} hint={t.opencode.pepekHint}>
           <TextInput type="password" value={pw} onChange={e => setPw(e.target.value)} placeholder={st.password_set ? '•••••• (установлен)' : ''} />
@@ -262,6 +268,16 @@ function GatewayTab() {
           <Btn onClick={doSaveSettings} disabled={busy}><Check size={15} /> {t.common.save}</Btn>
         </div>
       </div>
+
+      {browseRoot && (
+        <FileBrowser
+          dirsOnly
+          title={t.opencode.rootSetting}
+          initialPath={rootDir || undefined}
+          onPick={p => { setRootDir(p); setBrowseRoot(false); }}
+          onClose={() => setBrowseRoot(false)}
+        />
+      )}
     </div>
   );
 }
