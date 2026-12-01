@@ -474,7 +474,7 @@ function ServersTab({ servers, onChanged, onPick, selId }: { servers: OpencodeSe
       {form && (
         <Modal title={editingId ? t.opencode.editServer : t.opencode.newServer} onClose={() => setForm(null)} wide>
           <div className="grid grid-cols-2 gap-3">
-            <Field label={t.opencode.name}><TextInput value={form.name} mono onChange={e => setForm({ ...form, name: e.target.value.toLowerCase() })} placeholder="ca2_ai" /></Field>
+            <Field label={t.opencode.name}><TextInput value={form.name} mono onChange={e => { const v = e.target.value.toLowerCase(); setForm({ ...form, name: v, compose_service: `server-${v}` }); }} placeholder="ca2_ai" /></Field>
             <Field label={t.opencode.serverTitle}><TextInput value={form.title} onChange={e => setForm({ ...form, title: e.target.value })} /></Field>
             <Field label={t.opencode.configDir} hint={t.opencode.configDirHint}>
               <div className="flex gap-2">
@@ -490,7 +490,7 @@ function ServersTab({ servers, onChanged, onPick, selId }: { servers: OpencodeSe
             <Field label={t.opencode.bases} hint={t.opencode.basesHint}>
               <BasesEditor bases={form.bases} onChange={v => setForm({ ...form, bases: v })} />
             </Field>
-            <Field label={t.opencode.composeService}><TextInput value={form.compose_service} mono onChange={e => setForm({ ...form, compose_service: e.target.value })} placeholder="server-main" /></Field>
+            <Field label={t.opencode.composeService}><TextInput value={form.compose_service} mono onChange={e => setForm({ ...form, compose_service: e.target.value })} placeholder={`server-${form.name || 'имя'}`} /></Field>
             <Field label={t.opencode.onecUser}><TextInput value={form.onec_user} mono onChange={e => setForm({ ...form, onec_user: e.target.value })} placeholder="agent" /></Field>
             <Field label={t.opencode.onecPassword} hint={t.opencode.onecCredsHint}><TextInput type="password" value={form.onec_password} onChange={e => setForm({ ...form, onec_password: e.target.value })} /></Field>
           </div>
