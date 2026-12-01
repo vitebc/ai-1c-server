@@ -1199,21 +1199,29 @@ fn constant_time_eq(a: &str, b: &str) -> bool {
 
 /// GET /api/bases — список баз 1С для авторизации пользователя (AI-1C).
 /// Без авторизации: запрашивается ДО того, как у пользователя есть JWT.
-/// Включает только базы с непустым title (отмеченные «Авторизация» в админке)
-/// по включённым серверам. Ответ: [{"name": ..., "title": ...}].
-/// Дедупликация по имени (первый найденный включённый сервер побеждает).
+/// Публичный список баз 1С (публикации): только включённые из `bases_published`
+/// (раздел «Базы 1С (публикации)» админки). Формат: плоский массив
+/// [{"name": ..., "title": ..., "url": ...}] — как на основном сервере.
+/// Заменяет старый список из полей `bases` серверов OpenCode.
 async fn gateway_bases(State(state): State<Arc<AppState>>) -> Response {
-    let db = state.db.lock().await;
-    let (servers, _) = load_servers(&db);
-    let mut seen: std::collections::HashSet<String> = std::collections::HashSet::new();
-    let bases: Vec<Value> = servers
-        .iter()
-        .flat_map(|s| s.bases.iter())
-        .filter(|b| !b.title.trim().is_empty())
-        .filter(|b| seen.insert(b.name.to_lowercase()))
-        .map(|b| json!({ "name": b.name, "title": b.title }))
-        .collect();
-    with_cors(Json(json!({ "bases": bases })).into_response())
+    let rows: Vec<crate::api::admin::bases_published::PublicBase> = {
+        let db = state.db.lock().await;
+        let mut stmt = db
+            .conn
+            .prepare("SELECT name, title, url FROM bases_published WHERE enabled = 1 ORDER BY name")
+            .unwrap();
+        stmt.query_map([], |row| {
+            Ok(crate::api::admin::bases_published::PublicBase {
+                name: row.get(0)?,
+                title: row.get(1)?,
+                url: row.get(2)?,
+            })
+        })
+        .unwrap()
+        .flatten()
+        .collect()
+    };
+    with_cors(Json(serde_json::to_value(&rows).unwrap_or_default()).into_response())
 }
 
 // ─── вход в 1С из приложения: /api/auth/login + /api/auth/me ─────────
@@ -1277,8 +1285,8 @@ async fn gateway_auth_me(
 ///
 /// Публичный роут (как GET /api/bases): запрашивается ДО того, как у
 /// пользователя есть токен. Последовательность:
-///   1. База из списка авторизации (title ≠ пусто) + URL из мапы
-///      backend/bases.conf / ONEC_BASES (.env).
+///   1. База из списка авторизации (по-прежнему поля `bases` серверов,
+///      title ≠ пусто) + URL из мапы backend/bases.conf / ONEC_BASES (.env).
 ///   2. Защита от анонимной публикации: случайный логин/пароль обязаны
 ///      получить 401 — иначе пароль проверить нельзя (501).
 ///   3. Basic-проверка `GET {base}/hs/mcp/health`: 200/403 = пароль верен
