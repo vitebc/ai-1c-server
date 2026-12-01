@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Plus, Pencil, Trash2, Play, Square, RotateCw, Check, X, RefreshCw, KeyRound, Package, Network, ChevronRight, Server as ServerIcon, MessageSquare } from 'lucide-react';
+import { Plus, Pencil, Trash2, Play, Square, RotateCw, Check, X, RefreshCw, KeyRound, Package, Network, ChevronRight, Server as ServerIcon, MessageSquare, FolderOpen } from 'lucide-react';
 import * as yaml from 'js-yaml';
 import { api } from '../api/client';
+import FileBrowser from '../components/FileBrowser';
 import type { ModelProvider, OnecBase, OpencodeServer } from '../types';
 import { t } from '../i18n';
 import { errText } from '../errors';
@@ -359,6 +360,7 @@ function ServersTab({ servers, onChanged, onPick, selId }: { servers: OpencodeSe
   const [msg, setMsg] = useState('');
   const [err, setErr] = useState('');
   const [busy, setBusy] = useState('');
+  const [browseDir, setBrowseDir] = useState(false);
 
   const [agentNames, setAgentNames] = useState<string[]>([]);
 
@@ -474,7 +476,14 @@ function ServersTab({ servers, onChanged, onPick, selId }: { servers: OpencodeSe
           <div className="grid grid-cols-2 gap-3">
             <Field label={t.opencode.name}><TextInput value={form.name} mono onChange={e => setForm({ ...form, name: e.target.value.toLowerCase() })} placeholder="ca2_ai" /></Field>
             <Field label={t.opencode.serverTitle}><TextInput value={form.title} onChange={e => setForm({ ...form, title: e.target.value })} /></Field>
-            <Field label={t.opencode.configDir} hint={t.opencode.configDirHint}><TextInput value={form.config_dir} mono onChange={e => setForm({ ...form, config_dir: e.target.value })} placeholder="/home/test/project/1C-opencode/config/main" /></Field>
+            <Field label={t.opencode.configDir} hint={t.opencode.configDirHint}>
+              <div className="flex gap-2">
+                <TextInput value={form.config_dir} mono onChange={e => setForm({ ...form, config_dir: e.target.value })} placeholder="/home/test/project/1C-opencode/config/main" className="flex-1" />
+                <Btn variant="outline" type="button" onClick={() => setBrowseDir(true)} className="shrink-0">
+                  <FolderOpen size={15} /> {t.mcp.browse}
+                </Btn>
+              </div>
+            </Field>
             <Field label={t.opencode.url}><TextInput value={form.url} mono onChange={e => setForm({ ...form, url: e.target.value })} /></Field>
             <Field label={t.opencode.username}><TextInput value={form.username} mono onChange={e => setForm({ ...form, username: e.target.value })} /></Field>
             <Field label={editingId ? t.opencode.passwordKeep : t.opencode.password}><TextInput type="password" value={form.password} onChange={e => setForm({ ...form, password: e.target.value })} /></Field>
@@ -542,6 +551,16 @@ function ServersTab({ servers, onChanged, onPick, selId }: { servers: OpencodeSe
 
       {del && (
         <Confirm title={t.common.deleteConfirmLabel} message={t.opencode.deleteServerConfirm(del.name)} onConfirm={doDelete} onClose={() => setDel(null)} danger />
+      )}
+
+      {browseDir && form && (
+        <FileBrowser
+          dirsOnly
+          title="Каталог конфигурации"
+          initialPath={form.config_dir || undefined}
+          onPick={p => { setForm({ ...form, config_dir: p }); setBrowseDir(false); }}
+          onClose={() => setBrowseDir(false)}
+        />
       )}
     </div>
   );
