@@ -54,7 +54,7 @@ JWT: HS256, claims `{sub: user_id, username, exp}`, секрет — `server_set
 
 ## Секции
 
-Полный список — `SECTIONS` (`src/auth/mod.rs:144`), 21 шт.:
+Полный список — `SECTIONS` (`src/auth/mod.rs:144`), 23 шт.:
 
 | Секция | Раздел UI / API |
 |---|---|
@@ -69,6 +69,7 @@ JWT: HS256, claims `{sub: user_id, username, exp}`, секрет — `server_set
 | `agent-backend` | вкладка Backend: start/stop/logs бэкенда, `agent-backend/*` кроме перечисленных ниже |
 | `agent-rag` | База знаний (RAG): загрузка/переинжест/удаление корпуса, `agent-backend/rag/*` |
 | `bases1c` | Базы 1С (`Bases1c.tsx`): мапа баз и search-мапа, `agent-backend/{bases,search-maps}*` |
+| `bases-published` | Базы 1С (публикации) (`BasesPublished.tsx`): реестр веб-публикаций `bases_published`, `bases-published*`; публичный `GET /api/bases` секцией не гейтится (открыт) |
 | `skills` | серверные скиллы (sidebar), `skills/*` |
 | `bsl-ls` | BSL Language Server, `bsl-ls/*` |
 | `configs` | Config Profiles, `config-profiles/*` |
@@ -107,6 +108,7 @@ JWT: HS256, claims `{sub: user_id, username, exp}`, секрет — `server_set
 | agent-backend | ✓ | ✓ | — | — |
 | agent-rag | ✓ | ✓ | — | — |
 | bases1c | ✓ | ✓ | — | ✓ |
+| bases-published | ✓ | ✓ | — | ✓ |
 | skills | ✓ | ✓ | ✓ | ✓ |
 | bsl-ls | ✓ | ✓ | ✓ | ✓ |
 | configs | ✓ | ✓ | ✓ | ✓ |
@@ -118,7 +120,7 @@ JWT: HS256, claims `{sub: user_id, username, exp}`, секрет — `server_set
 | users | ✓ | — | — | — |
 | auth-manage | ✓ | — | — | — |
 
-Итого: admin 21, operator 18, viewer 11, prompter 13.
+Итого: admin 23, operator 19, viewer 11, prompter 14.
 
 ## Переопределение матрицы (admin)
 
@@ -165,6 +167,7 @@ JWT: HS256, claims `{sub: user_id, username, exp}`, секрет — `server_set
 | `agent-files/base-users` | `agent-agents` (пользователи 1С для формы агента) |
 | `agent-changes*` | `agent-changes` |
 | `agent-backend/bases*`, `agent-backend/search-maps*` | `bases1c` |
+| `bases-published*` | `bases-published` |
 | `agent-backend/env*` | `env` |
 | `agent-backend/stats*` | `dashboard` |
 | `agent-backend/rag*` | `agent-rag` |

@@ -62,7 +62,7 @@ start/stop/status/restart. Выкатка в prod — `scripts/deploy.sh`.
   REST-инвентарь тулзов (`/api/mcp`, `/api/mcp-aggregated/tools`,
   `/api/mcp/{id|name}/tools`). `src/api/mcp_skills.rs` — скиллы как MCP.
 - **Auth / RBAC** — `src/auth/mod.rs`: users в БД (argon2id), JWT 12h/7d,
-  legacy machine-token, 4 роли, 21 секция, матрица ролей, rate-limit логина.
+  legacy machine-token, 4 роли, 23 секции, матрица ролей, rate-limit логина.
 - **Admin CRUD API** — `src/api/admin/`: mcp_servers, skills,
   config_profiles, app (релизы десктоп-клиента), status, dashboard, settings,
   logs, fs, users, model_providers, bsl_ls, agent_files, agent_backend.
@@ -70,6 +70,14 @@ start/stop/status/restart. Выкатка в prod — `scripts/deploy.sh`.
   релизы Tauri-клиента в `app_releases`, файлы в `data/releases/`. Публичные
   роуты `/api/update/{check,download/*,heartbeat}` — **только на шлюзе :9020**
   (без JWT); админка — `/api/admin/app/*` (секция RBAC `app`).
+- **Базы 1С (публикации)** — `src/api/admin/bases_published.rs`: отдельный
+  реестр веб-публикаций (`bases_published`, миграция 016; Имя/Заголовок/URL/Статус),
+  не связан с мапой bases.conf и search-мапой (раздел «Базы 1С»). CRUD —
+  `/api/admin/bases-published*` (секция RBAC `bases-published`, operator/prompter
+  по умолчанию). Публичный `GET /api/bases` (без JWT, только включённые) отдаётся
+  и на основном сервере (:9224/:9225), и на шлюзе OpenCode (:9020/:9025) — один
+  источник. Вход в 1С (`/api/auth/login` на шлюзе) этот реестр НЕ использует:
+  список авторизации = поля `bases` серверов OpenCode с непустым title.
 - **OpenCode Gateway** — `src/opencode/`: шлюз :9020 к серверам OpenCode
   (по одному на базу 1С). `admin.rs` — CRUD серверов + управление
   конфигами/агентами/скилами/тулзами (`/api/admin/opencode/*`, секция RBAC

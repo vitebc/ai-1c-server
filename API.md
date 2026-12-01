@@ -10,6 +10,7 @@
 | Зона | Правило |
 |---|---|
 | `GET /health`, статика админки (`/`, `/assets/*`) | открыто |
+| `GET /api/bases` (публичный список баз публикаций) | открыто — см. «Базы 1С (публикации)» |
 | `/api/admin/*` | **всегда** `Authorization: Bearer <JWT>` (логин/пароль). Machine-токен здесь не принимается → 401 |
 | MCP-шлюз (`/api/mcp*`, `/api/mcp-aggregated/*`, `/api/mcp-skills/*`) | при `auth_required=1` (по умолчанию) нужен `Bearer <JWT или API-токен>`; при `auth_required=0` — открыто для LAN |
 
@@ -22,7 +23,7 @@
 переопределения (матрица + per-user), псевдо-секции, маппинг путей.
 
 Кратко: 4 роли (`admin` full, `operator`, `viewer` read-only, `prompter` —
-viewer + правка agent/skill/pattern-файлов); 22 секции; дефолты ролей
+viewer + правка agent/skill/pattern-файлов); 23 секции; дефолты ролей
 переопределяются админом через `GET/PUT /api/admin/users/roles`
 (`server_settings.role_sections`, ключи только `operator|viewer|prompter`);
 per-user `sections` — только вычитание внутри роли; нет секции → 403;
@@ -133,6 +134,28 @@ curl -s -X POST http://localhost:9224/api/mcp-aggregated/mcp -H "$T" \
 | GET | `/app/update-preview?version=&platform=&arch=&channel=` | как ответит клиенту `/api/update/check` (`{status: 200\|204, body?}`) |
 | GET | `/app/overview` | `{releases[], clients[], settings}` одной сводкой |
 | POST | `/reindex` | заглушка (`"Reindex triggered (stub)"`) |
+
+### Базы 1С (публикации)
+
+Отдельный реестр веб-публикаций баз — **не связан** с мапой `backend/bases.conf`
+и search-мапой (раздел «Базы 1С», секция `bases1c`). Таблица `bases_published`
+(миграция `016_bases_published.sql`), страница админки «Базы 1С (публикации)».
+
+| Метод | Путь | Описание |
+|---|---|---|
+| GET | `/bases-published` | все записи: `[{id, name, title, url, enabled, created_at, updated_at}]` |
+| POST | `/bases-published` | создать `{name, title?, url, enabled?}`; 400 — пустое имя, URL не `http(s)://`, дубликат имени |
+| GET/PUT/DELETE | `/bases-published/{id}` | по id; PUT — частичный (не переданные поля сохраняются), при изменении обновляется `updated_at` |
+
+**Публичный список** (`GET /api/bases`, без JWT) — отдаёт **только включённые**
+записи, плоский массив: `[{"name": ..., "title": ..., "url": ...}]`. Доступен
+и на основном сервере (:9224/:9225), и на шлюзе OpenCode (:9020/:9025) —
+одинаковый источник (`bases_published`). До этого на шлюзе путь отдавал старый
+список из полей `bases` серверов OpenCode (`{bases: [...]}`) — заменено.
+
+Вход в 1С из приложения (`POST /api/auth/login` на шлюзе) **не использует**
+этот реестр: список авторизации по-прежнему = поля `bases` серверов OpenCode
+с непустым title, URL базы — из мапы `backend/bases.conf` / `ONEC_BASES`.
 
 ### Приложение: публичное API обновления (шлюз :9020, без JWT)
 
@@ -332,8 +355,9 @@ Authorization: Bearer <JWT HS256, sub = onec_id>
 **Gateway listener** (`:9020` prod / `:9025` dev):
 
 - **Вход в 1С из приложения (AI-1C):**
-  - `GET /api/bases` — публичный список баз для входа (только с непустым
-    title, дедупликация по имени). Ответ: `{bases: [{name, title}]}`.
+  - `GET /api/bases` — публичный список баз публикаций (`bases_published`,
+    только включённые): плоский массив `[{name, title, url}]`. Тот же источник
+    и формат, что на основном сервере.
   - `POST /api/auth/login` — публичный, body `{base, login, password}` →
     `{access_token, token_type: "Bearer", expires_in, user, base, onec_tools}`.
     Шлюз проверяет логин/пароль Basic-запросом в `{base}/hs/mcp/health`
