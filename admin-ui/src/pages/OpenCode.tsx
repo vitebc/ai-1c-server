@@ -929,7 +929,8 @@ function ConfigTab({ server }: { server: OpencodeServer }) {
         type: 'remote',
         url: `${base.replace(/\/$/, '')}/api/mcp/${encodeURIComponent(name)}`,
         oauth: false,
-        disabled,
+        // Файл > чекбокс: если пользователь поправил disabled в textarea — уважаем.
+        disabled: prev?.disabled !== undefined ? prev.disabled : disabled,
       };
     }
     if (Object.keys(mcpServers).length > 0) {
@@ -963,6 +964,19 @@ function ConfigTab({ server }: { server: OpencodeServer }) {
   }, [selected]); // eslint-disable-line react-hooks/exhaustive-deps
 
   async function doSave() {
+    // Синхронизировать mcpSelected с тем, что пользователь поправил в textarea.
+    try {
+      const cfg = JSON.parse(stripJsonc(content));
+      const servers = cfg?.mcp?.servers;
+      if (servers && typeof servers === 'object') {
+        const next: Record<string, boolean> = {};
+        for (const [name, val] of Object.entries<any>(servers)) {
+          next[name] = val?.disabled === true;
+        }
+        setMcpSelected(next);
+      }
+    } catch { /* ignore */ }
+
     setSaving(true); setMsg(''); setErr('');
     try {
       // Итоговый JSON — уже в textarea (автосборка). Записываем файл как есть.
