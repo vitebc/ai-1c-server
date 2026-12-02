@@ -82,7 +82,11 @@ start/stop/status/restart. Выкатка в prod — `scripts/deploy.sh`.
   (по одному на базу 1С). `admin.rs` — CRUD серверов + управление
   конфигами/агентами/скилами/тулзами (`/api/admin/opencode/*`, секция RBAC
   `opencode`); `gateway.rs` — listener :9020 (прокси REST/SSE, реестр сессий,
-  RLS-мост `/onec/rpc`). Вход в 1С из приложения (AI-1C): публичные
+  RLS-мост `/onec/rpc`). `GET /api/agent` агрегирует агентов всех включённых
+   серверов: у каждого агента поля `server`/`server_title`/`server_id`,
+   дубликаты имён сохраняются. Маршрутизация к серверу: реестр сессий →
+   явный сервер (`X-OpenCode-Server` / `?server=`, имя или id) → база
+   (`X-1C-Base` → `?base=` → claim JWT) → default. Вход в 1С из приложения (AI-1C): публичные
   `POST /api/auth/login` (логин/пароль → HS256 JWT, проверка Basic-запросом в
   `{base}/hs/mcp/health`, URL базы из мапы backend/bases.conf) и
   `GET /api/auth/me`; формат токена = как у формы 1С (`iss=1c-ai-chat`,

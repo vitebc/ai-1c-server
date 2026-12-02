@@ -1,8 +1,11 @@
-//! Listener :9020 — единая точка входа формы 1С в OpenCode.
+//! Listener :9020 — единая точка входа приложения AI-1C в OpenCode.
 //!
-//! * Маршрутизация по базе: X-1C-Base → ?base= → claim `base` JWT → сервер
-//!   по умолчанию (или совпадение имени базы в bases). Неизвестная база — 404
-//!   со списком настроенных.
+//! * Маршрутизация: реестр сессий (session_id) → явный сервер
+//!   (X-OpenCode-Server / ?server=) → база (X-1C-Base → ?base= → claim `base`
+//!   JWT) → сервер по умолчанию. Неизвестная база/сервер — 404 со списком.
+//! * GET /api/agent — агрегация агентов ВСЕХ включённых и ответивших серверов:
+//!   каждому агенту добавлены server/server_title/server_id, дубликаты имён
+//!   сохраняются. Явный сервер сужает выдачу до одного.
 //! * Прокси OpenCode API (REST/SSE) с реестром сессий: при POST /api/session
 //!   шлюз запоминает sessionID → {base, sub, JWT, exp}; обновляет при каждом
 //!   prompt/wait/message. TTL до exp. Рестарт шлюза = сессии без JWT
@@ -32,7 +35,7 @@ use crate::opencode::{basic_auth, plugin_token};
 // ─── CORS (AI-1C — WebView2, cross-origin) ───────────────────────────
 const CORS_ORIGIN: &str = "*";
 const CORS_METHODS: &str = "GET, POST, PATCH, DELETE, OPTIONS";
-const CORS_HEADERS: &str = "Content-Type, Authorization, X-AI1C-Token, X-OpenCode-Token, X-Onec-Pepek, X-1C-Base";
+const CORS_HEADERS: &str = "Content-Type, Authorization, X-AI1C-Token, X-OpenCode-Token, X-Onec-Pepek, X-1C-Base, X-OpenCode-Server";
 
 /// Добавляет CORS-заголовки в любой ответ (включая ошибки 401/404).
 fn with_cors(mut resp: Response) -> Response {
@@ -168,6 +171,8 @@ pub fn drop_session(session_id: &str) -> bool {
 struct ServerInfo {
     id: String,
     name: String,
+    /// Человекочитаемое имя сервера (поле title; пусто = name).
+    title: String,
     url: String,
     username: String,
     password: String,
@@ -178,13 +183,25 @@ struct ServerInfo {
     config_dir: String,
 }
 
+/// Человекочитаемое имя сервера: title из БД, fallback — name.
+impl ServerInfo {
+    fn display_title(&self) -> String {
+        if self.title.trim().is_empty() {
+            self.name.clone()
+        } else {
+            self.title.clone()
+        }
+    }
+}
+
 fn load_servers(db: &crate::db::Database) -> (Vec<ServerInfo>, Option<ServerInfo>) {
-    let pick = |r: &rusqlite::Row| -> rusqlite::Result<(String, String, String, String, String, String, String, String)> {
-        Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?, r.get(4)?, r.get(5)?, r.get(6)?, r.get(7)?))
+    let pick = |r: &rusqlite::Row| -> rusqlite::Result<(String, String, String, String, String, String, String, String, String)> {
+        Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?, r.get(4)?, r.get(5)?, r.get(6)?, r.get(7)?, r.get(8)?))
     };
-    let to_info = |(id, name, url, username, password, bases_raw, va_raw, config_dir): (String, String, String, String, String, String, String, String)| ServerInfo {
+    let to_info = |(id, name, title, url, username, password, bases_raw, va_raw, config_dir): (String, String, String, String, String, String, String, String, String)| ServerInfo {
         id,
         name,
+        title,
         url: url.trim_end_matches('/').to_string(),
         username,
         password,
@@ -194,7 +211,7 @@ fn load_servers(db: &crate::db::Database) -> (Vec<ServerInfo>, Option<ServerInfo
     };
     let mut stmt = db
         .conn
-        .prepare("SELECT id, name, url, username, password, bases, visible_agents, config_dir FROM opencode_servers WHERE enabled = 1 ORDER BY name")
+        .prepare("SELECT id, name, title, url, username, password, bases, visible_agents, config_dir FROM opencode_servers WHERE enabled = 1 ORDER BY name")
         .unwrap();
     let servers: Vec<ServerInfo> = stmt
         .query_map([], pick)
@@ -205,7 +222,7 @@ fn load_servers(db: &crate::db::Database) -> (Vec<ServerInfo>, Option<ServerInfo
     let default = db
         .conn
         .query_row(
-            "SELECT id, name, url, username, password, bases, visible_agents, config_dir FROM opencode_servers WHERE enabled = 1 AND is_default = 1 LIMIT 1",
+            "SELECT id, name, title, url, username, password, bases, visible_agents, config_dir FROM opencode_servers WHERE enabled = 1 AND is_default = 1 LIMIT 1",
             [],
             pick,
         )
@@ -260,69 +277,194 @@ fn default_agent_title(name: &str) -> String {
     }
 }
 
-/// Пересобирает ответ GET /api/agent: выкидывает штатных build/plan, скрытых
-/// (hidden) и субагентов (mode=subagent), фильтрует по visible_agents
-/// (пусто = все видимые), подставляет title из frontmatter.
-/// Если после фильтрации список пуст — 409 «нет доступных агентов».
-fn rewrite_agent_response(mut resp: Response, server: &ServerInfo) -> Response {
-    if let Some((status, body_bytes)) = peek_json(&resp) {
-        if status.is_success() {
-            if let Ok(mut v) = serde_json::from_slice::<Value>(&body_bytes) {
-                if let Some(data) = v.get_mut("data").and_then(|d| d.as_array_mut()) {
-                    // 1. Никогда не отдаём клиенту: штатных build/plan, скрытых
-                    // (hidden=true — compaction/title/summary и т.п.) и субагентов
-                    // (mode=subagent — general/explore). Работает и в default-режиме,
-                    // и при явном whitelist (выбранный hidden/subagent тоже срезается).
-                    data.retain(|a| {
-                        let id = a.get("id").and_then(|i| i.as_str()).unwrap_or_default();
-                        if HIDDEN_AGENTS.contains(&id) {
-                            return false;
-                        }
-                        if a.get("hidden").and_then(|h| h.as_bool()) == Some(true) {
-                            return false;
-                        }
-                        let mode = a.get("mode").and_then(|m| m.as_str()).unwrap_or_default();
-                        mode != "subagent"
-                    });
-                    // 2. Фильтр по visible_agents (пусто = все).
-                    if !server.visible_agents.is_empty() {
-                        let allowed: std::collections::HashSet<&str> =
-                            server.visible_agents.iter().map(|s| s.as_str()).collect();
-                        data.retain(|a| {
-                            a.get("name")
-                                .and_then(|n| n.as_str())
-                                .map(|n| allowed.contains(n))
-                                .unwrap_or(false)
-                        });
-                    }
-                    // 3. Title/description: из frontmatter файла агента; title
-                    // без описания — имя с заглавной, description без записи не отдаём.
-                    let meta = load_agent_meta(&server.config_dir);
-                    for a in data.iter_mut() {
-                        let name = a.get("name").and_then(|n| n.as_str()).unwrap_or_default();
-                        let (title, description) = meta.get(name).cloned().unwrap_or((None, None));
-                        a["title"] = json!(title.unwrap_or_else(|| default_agent_title(name)));
-                        if let Some(d) = description {
-                            a["description"] = json!(d);
-                        }
-                    }
-                    // 4. Пустой список → 409 «нет доступных агентов».
-                    if data.is_empty() {
-                        return with_cors(
-                            (StatusCode::CONFLICT, Json(json!({ "error": "нет доступных агентов" }))).into_response(),
-                        );
-                    }
+/// Фильтрация/обогащение списка агентов ОДНОГО сервера: выкидывает штатных
+/// build/plan, скрытых (hidden) и субагентов (mode=subagent), фильтрует по
+/// visible_agents (пусто = все видимые), подставляет title из frontmatter.
+/// Возвращает true, если массив data присутствовал (даже пустым).
+fn filter_agents(v: &mut Value, server: &ServerInfo) -> bool {
+    let Some(data) = v.get_mut("data").and_then(|d| d.as_array_mut()) else {
+        return false;
+    };
+    // 1. Никогда не отдаём клиенту: штатных build/plan, скрытых
+    // (hidden=true — compaction/title/summary и т.п.) и субагентов
+    // (mode=subagent — general/explore). Работает и в default-режиме,
+    // и при явном whitelist (выбранный hidden/subagent тоже срезается).
+    data.retain(|a| {
+        let id = a.get("id").and_then(|i| i.as_str()).unwrap_or_default();
+        if HIDDEN_AGENTS.contains(&id) {
+            return false;
+        }
+        if a.get("hidden").and_then(|h| h.as_bool()) == Some(true) {
+            return false;
+        }
+        let mode = a.get("mode").and_then(|m| m.as_str()).unwrap_or_default();
+        mode != "subagent"
+    });
+    // 2. Фильтр по visible_agents (пусто = все).
+    if !server.visible_agents.is_empty() {
+        let allowed: std::collections::HashSet<&str> =
+            server.visible_agents.iter().map(|s| s.as_str()).collect();
+        data.retain(|a| {
+            a.get("name")
+                .and_then(|n| n.as_str())
+                .map(|n| allowed.contains(n))
+                .unwrap_or(false)
+        });
+    }
+    // 3. Title/description: из frontmatter файла агента; title без описания —
+    // имя с заглавной, description без записи не отдаём.
+    let meta = load_agent_meta(&server.config_dir);
+    for a in data.iter_mut() {
+        let name = a.get("name").and_then(|n| n.as_str()).unwrap_or_default();
+        let (title, description) = meta.get(name).cloned().unwrap_or((None, None));
+        a["title"] = json!(title.unwrap_or_else(|| default_agent_title(name)));
+        if let Some(d) = description {
+            a["description"] = json!(d);
+        }
+    }
+    true
+}
+
+/// GET /api/agent — агрегированный список агентов всех включённых серверов.
+/// Каждый агент получает server (имя), server_title и server_id; дубликаты
+/// имён на разных серверах сохраняются. Недоступные серверы пропускаются
+/// (warn в лог). Явный сервер (X-OpenCode-Server / ?server=) сужает выдачу.
+async fn gateway_agents(state: &Arc<AppState>, headers: &axum::http::HeaderMap, query: &str) -> Response {
+    let client = match reqwest::Client::builder().timeout(Duration::from_secs(3)).build() {
+        Ok(c) => c,
+        Err(e) => return with_cors((StatusCode::INTERNAL_SERVER_ERROR, format!("client: {e}")).into_response()),
+    };
+    let (servers, _default) = {
+        let db = state.db.lock().await;
+        load_servers(&db)
+    };
+    if servers.is_empty() {
+        return with_cors(
+            (StatusCode::NOT_FOUND, Json(json!({ "error": "нет настроенных серверов OpenCode" }))).into_response(),
+        );
+    }
+
+    // Явный выбор сервера: имя или id. Промаш — 404 со списком известных.
+    let only = server_from_request(headers, query);
+    let targets: Vec<ServerInfo> = match &only {
+        Some(x) => match servers.iter().find(|s| s.name.eq_ignore_ascii_case(x) || &s.id == x) {
+            Some(s) => vec![s.clone()],
+            None => {
+                let known: Vec<String> = servers.iter().map(|s| s.name.clone()).collect();
+                tracing::warn!("gateway: 404 /api/agent — сервер {} не найден (известны: {})", x, known.join(", "));
+                return with_cors((StatusCode::NOT_FOUND, Json(json!({ "error": "сервер OpenCode не найден", "known_servers": known }))).into_response());
+            }
+        },
+        None => servers,
+    };
+
+    // Запрос к серверу: GET {url}/api/agent с Basic; query — без служебных
+    // параметров шлюза (base/server/onec_token).
+    let fwd_query = forward_query(query);
+    let futs = targets.into_iter().map(|s| {
+        let client = client.clone();
+        let fwd_query = fwd_query.clone();
+        async move {
+            let mut url = format!("{}/api/agent", s.url);
+            if !fwd_query.is_empty() {
+                url.push_str(&format!("?{fwd_query}"));
+            }
+            let resp = match client
+                .get(url)
+                .header(header::AUTHORIZATION, basic_auth(&s.username, &s.password))
+                .send()
+                .await
+            {
+                Ok(r) => r,
+                Err(e) => {
+                    tracing::warn!("gateway: /api/agent сервер {} недоступен: {e}", s.name);
+                    return None;
                 }
-                let new_body = serde_json::to_vec(&v).unwrap_or_default();
-                resp = Response::builder()
-                    .status(status)
-                    .header(header::CONTENT_TYPE, "application/json")
-                    .body(axum::body::Body::from(new_body))
-                    .unwrap_or_else(|_| (StatusCode::INTERNAL_SERVER_ERROR, "filter").into_response());
+            };
+            let status = resp.status();
+            if !status.is_success() {
+                tracing::warn!("gateway: /api/agent сервер {} → HTTP {}", s.name, status.as_u16());
+                return None;
+            }
+            let body: bytes::Bytes = match resp.bytes().await {
+                Ok(b) => b,
+                Err(e) => {
+                    tracing::warn!("gateway: /api/agent сервер {}: тело ответа: {e}", s.name);
+                    return None;
+                }
+            };
+            let mut v = match serde_json::from_slice::<Value>(&body) {
+                Ok(v) => v,
+                Err(e) => {
+                    tracing::warn!("gateway: /api/agent сервер {}: не JSON: {e}", s.name);
+                    return None;
+                }
+            };
+            if !filter_agents(&mut v, &s) {
+                tracing::warn!("gateway: /api/agent сервер {}: нет массива data в ответе", s.name);
+                return None;
+            }
+            // Поля привязки к серверу (для дубликатов имён).
+            let title = s.display_title();
+            if let Some(data) = v.get_mut("data").and_then(|d| d.as_array_mut()) {
+                for a in data.iter_mut() {
+                    a["server"] = json!(s.name);
+                    a["server_title"] = json!(title);
+                    a["server_id"] = json!(s.id);
+                }
+            }
+            Some(v)
+        }
+    });
+
+    let results = futures::future::join_all(futs).await;
+    let any_responded = results.iter().any(|r| r.is_some());
+    let mut data: Vec<Value> = Vec::new();
+    for r in results.into_iter().flatten() {
+        if let Some(arr) = r.get("data").and_then(|d| d.as_array()) {
+            data.extend(arr.iter().cloned());
+        }
+    }
+
+    // Ни один сервер не ответил — 502; ответили, но агентов нет — 409 (как раньше).
+    if data.is_empty() {
+        if !any_responded {
+            return with_cors((StatusCode::BAD_GATEWAY, Json(json!({ "error": "серверы OpenCode недоступны" }))).into_response());
+        }
+        return with_cors(
+            (StatusCode::CONFLICT, Json(json!({ "error": "нет доступных агентов" }))).into_response(),
+        );
+    }
+
+    with_cors(Json(json!({ "data": data })).into_response())
+}
+
+/// Query-пары запроса без служебных параметров шлюза (base/server/onec_token) —
+/// то, что форвардится в OpenCode.
+fn forward_query(query: &str) -> String {
+    query
+        .split('&')
+        .filter(|p| !p.is_empty() && !p.starts_with("base=") && !p.starts_with("server=") && !p.starts_with("onec_token="))
+        .collect::<Vec<_>>()
+        .join("&")
+}
+
+/// Имя (или id) сервера OpenCode из запроса: X-OpenCode-Server → ?server=.
+fn server_from_request(headers: &axum::http::HeaderMap, query: &str) -> Option<String> {
+    if let Some(v) = headers.get("x-opencode-server").and_then(|v| v.to_str().ok()) {
+        let t = v.trim();
+        if !t.is_empty() {
+            return Some(t.to_string());
+        }
+    }
+    for pair in query.split('&') {
+        if let Some((k, v)) = pair.split_once('=') {
+            if k == "server" && !v.is_empty() {
+                return Some(urldecode(v));
             }
         }
     }
-    resp
+    None
 }
 
 /// Базовый URL 1С для имени базы (мапа agent/bases.conf + ONEC_BASES из .env).
@@ -599,6 +741,17 @@ async fn gateway_any(
     // (реестр). Иначе GET-опросы формы (message/form/wait) уходят на сервер по
     // умолчанию и дают 404 SessionNotFound — форма не может передать X-1C-Base
     // (заголовок занят Basic-конструктором HTTPСоединения).
+    // Агенты: GET /api/agent — агрегация по всем включённым серверам (с полями
+    // server/server_title/server_id). Маршрутизация по базе здесь не нужна;
+    // явный X-OpenCode-Server/?server= сужает выдачу до одного сервера.
+    if method == Method::GET && path == "/api/agent" {
+        tracing::info!(
+            "gateway: GET /api/agent — клиент={} (агрегация)",
+            jwt_info_global.as_ref().map(|(s, _, _, _)| s.clone()).unwrap_or_else(|| "AI-1C".into())
+        );
+        return gateway_agents(&state, &headers, &query).await;
+    }
+
     let session_id = path
         .strip_prefix("/api/session/")
         .or_else(|| path.strip_prefix("/api/experimental/session/"))
@@ -609,9 +762,28 @@ async fn gateway_any(
         let db = state.db.lock().await;
         let (servers, default) = load_servers(&db);
         let from_registry = session_id.as_deref().and_then(lookup_session).map(|e| e.server_id);
+        // Явный выбор сервера (X-OpenCode-Server / ?server=): имя или id.
+        // Промаш — сразу 404, без fallback на базу/default: молчаливый переход
+        // на другой сервер создаст сессию не там. Реестр сессий важнее:
+        // запрос к существующей сессии всегда идёт туда, где она создана.
+        let explicit = server_from_request(&headers, &query);
         let base = base_from_request(&headers, &query, bearer.as_deref());
         let server = match from_registry {
             Some(sid) => servers.iter().find(|s| s.id == sid).cloned(),
+            None if explicit.is_some() => {
+                let x = explicit.as_ref().unwrap();
+                match servers.iter().find(|s| s.name.eq_ignore_ascii_case(x) || &s.id == x) {
+                    Some(s) => Some(s.clone()),
+                    None => {
+                        let known: Vec<String> = servers.iter().map(|s| s.name.clone()).collect();
+                        tracing::warn!(
+                            "gateway: 404 {} {} — сервер {} не найден (известны: {})",
+                            method, path, x, known.join(", ")
+                        );
+                        return with_cors((StatusCode::NOT_FOUND, Json(json!({ "error": "сервер OpenCode не найден", "known_servers": known }))).into_response());
+                    }
+                }
+            }
             None => match &base {
                 Some(b) => servers
                     .iter()
@@ -666,7 +838,7 @@ async fn gateway_any(
     }
 
     // Прокси (SSE — по Content-Type ответа).
-    let mut resp = proxy_raw(
+    let resp = proxy_raw(
         &reqwest::Client::new(),
         method.clone(),
         &server.url,
@@ -691,13 +863,6 @@ async fn gateway_any(
                 });
             }
         }
-    }
-
-    // Агенты: GET /api/agent → выкидываем штатных build/plan, фильтруем по
-    // visible_agents (пусто = все), подставляем title из frontmatter. Пустой
-    // список после фильтрации → 409 «нет доступных агентов».
-    if method == Method::GET && path == "/api/agent" {
-        resp = rewrite_agent_response(resp, &server);
     }
 
     // POST /api/session: запоминаем созданную сессию (id из ответа).
@@ -777,15 +942,9 @@ async fn proxy_raw(
     body: Option<bytes::Bytes>,
 ) -> Response {
     let mut url = format!("{server_url}{path}");
-    if !query.is_empty() {
-        let q: String = query
-            .split('&')
-            .filter(|p| !p.starts_with("base=") && !p.starts_with("onec_token="))
-            .collect::<Vec<_>>()
-            .join("&");
-        if !q.is_empty() {
-            url.push_str(&format!("?{q}"));
-        }
+    let q = forward_query(query); // без служебных base/server/onec_token
+    if !q.is_empty() {
+        url.push_str(&format!("?{q}"));
     }
 
     let mut req = client.request(method.clone(), &url);
