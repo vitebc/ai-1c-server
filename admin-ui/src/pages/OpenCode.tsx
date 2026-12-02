@@ -1130,9 +1130,30 @@ interface PermsState { global: PermEffect; actions: Record<string, PermEffect>; 
 
 /// Встроенные действия OpenCode v2 (docs/permissions) — фиксированный список строк.
 const BUILTIN_ACTIONS = [
-  'shell', 'edit', 'read', 'glob', 'grep', 'patch',
+  'shell', 'edit', 'read', 'glob', 'grep', 'patch', 'write',
   'webfetch', 'websearch', 'skill', 'subagent', 'question', 'external_directory',
+  'browser', 'generate_image', 'execute',
 ];
+
+/// Подсказки (tooltip) для встроенных действий — по docs.opencode.ai/tools.
+const BUILTIN_ACTION_HINTS: Record<string, string> = {
+  shell: 'Выполнение команд в терминале (bash/sh). Default: ask.',
+  edit: 'Точечное редактирование существующего файла (поиск и замена текста).',
+  write: 'Создание нового файла или полная перезапись содержимого. Проверяется политикой edit.',
+  patch: 'Патч-редактирование файла (unified diff). Проверяется политикой edit.',
+  read: 'Чтение содержимого файла или каталога (включая изображения и PDF).',
+  glob: 'Поиск файлов по glob-паттерну (например, src/**/*.ts).',
+  grep: 'Поиск текста в файлах по регулярному выражению (ripgrep).',
+  webfetch: 'Загрузка содержимого HTTP/HTTPS-страницы как текст/Markdown.',
+  websearch: 'Поиск информации в интернете (выбранная поисковая интеграция).',
+  skill: 'Загрузка специализированного скилла в контекст сессии по запросу.',
+  subagent: 'Создание дочерней сессии (subagent) для параллельной работы над задачей.',
+  question: 'Задание уточняющих вопросов пользователю во время выполнения.',
+  external_directory: 'Доступ к файлам вне рабочего каталога проекта.',
+  browser: 'Браузерная панель OpenChamber: открыть страницу, прочитать, кликнуть и ввести текст.',
+  generate_image: 'Генерация нового изображения или редактирование существующего по описанию.',
+  execute: 'Code Mode: выполнение JavaScript-скрипта для оркестрации тулзов и HTTP-запросов.',
+};
 
 /// Правила разрешений агента из frontmatter.
 interface PermRule { action: string; resource: string; effect: string; }
@@ -1519,7 +1540,7 @@ function PermissionsEditor({ form, setForm }: { form: AgentForm; setForm: (f: Ag
 
       {permRow(t.opencode.permAllTools, '*', form.perms.global, t.opencode.permAllHint, setGlobal)}
       <div className="border-t border-slate-100 dark:border-slate-800/70 my-1" />
-      {BUILTIN_ACTIONS.map(a => permRow(a, a, form.perms.actions[a] || 'default'))}
+      {BUILTIN_ACTIONS.map(a => permRow(a, a, form.perms.actions[a] || 'default', BUILTIN_ACTION_HINTS[a]))}
 
       <div className="border-t border-slate-100 dark:border-slate-800/70 my-2 pt-2">
         <span className="text-xs font-semibold uppercase tracking-wide text-slate-400 dark:text-slate-500">{t.opencode.permMcpServers}</span>

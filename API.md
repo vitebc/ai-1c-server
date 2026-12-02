@@ -401,6 +401,20 @@ server_id), реестр сессий и RLS-мост инструментов 1
 если провайдер/модель сняты, ключ `model` сбрасывается. Нестандартный ключ
 `models[]` при сборке удаляется. «Перечитать» — отмена локальных изменений.
 
+**Вкладка Агенты → Разрешения тулзов (UI):** редактор frontmatter-ключа
+`permissions` агента. Встроенные действия OpenCode v2 (`BUILTIN_ACTIONS` в
+`admin-ui/src/pages/OpenCode.tsx`): `shell`, `edit`, `read`, `glob`, `grep`,
+`patch`, `write`, `webfetch`, `websearch`, `skill`, `subagent`, `question`,
+`external_directory`, `browser`, `generate_image`, `execute`. Каждая строка
+несёт tooltip с описанием на русском (наведение курсора); описания — в
+`BUILTIN_ACTION_HINTS` по docs.opencode.ai/tools. Эффекты: Default = правила
+нет (штатная политика OpenCode), Allow/Ask/Deny — правило `resource: "*"`.
+Последнее совпавшее правило выигрывает. Секции ниже встроенных: MCP-серверы
+(`action "<имя>_*"`), инструменты 1С (`action "onec_<имя>"`, гейт каждого
+инструмента плагина 1c-tools) и кастомные ключи (добавляются вручную,
+например `mcp-1c_*`). Правила с нестандартным `resource` (≠ `"*"`) из
+исходного frontmatter сохраняются как есть.
+
 **Маршрутизация к серверу OpenCode:** реестр сессий (запрос к
 `/api/session/{id}/...` всегда идёт туда, где сессия создана) → явный сервер
 (заголовок `X-OpenCode-Server` или query `?server=`, имя или id — промаш = 404

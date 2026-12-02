@@ -321,7 +321,7 @@ export const t = {
     permsTitle: 'Разрешения тулзов',
     permsHint: 'Правила OpenCode v2 для этого агента: Default = штатная политика (allow всё, кроме .env → ask), Allow/Ask/Deny — правило resource «*». Последнее совпавшее правило выигрывает.',
     permAllTools: 'Все тулзы',
-    permAllHint: 'Глобальное правило action «*» — переопределяется строками ниже.',
+    permAllHint: 'Глобальное правило action «*» — переопределяется строками ниже. Наведите курсор на строку тулзы, чтобы увидеть её описание.',
     permMcpServers: 'MCP-серверы',
     permNoMcp: 'MCP-серверы в opencode.jsonc не подключены — секция появится после добавления mcp.servers.',
     permOnecTools: 'Инструменты 1С (onec)',
