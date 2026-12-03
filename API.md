@@ -137,6 +137,7 @@ curl -s -X POST http://localhost:9224/api/mcp-aggregated/mcp -H "$T" \
 | GET | `/app/bug-reports/{id}` | репорт + последний heartbeat клиента: `{report, client\|null}` |
 | PUT | `/app/bug-reports/{id}` | `{status}` — смена статуса (400 при неизвестном) |
 | DELETE | `/app/bug-reports/{id}` | удалить запись + файлы вложений `data/bug_reports/{id}/` |
+| POST | `/app/bug-reports/clear` | удалить **все** репорты + каталоги вложений: `{"ok": true, "deleted": n}` (кнопка «Очистить все» на вкладке) |
 | GET | `/app/bug-reports/{id}/files/{name}` | файл вложения (только имена из `attachments` репорта; png/jpg/webp/gif) |
 | POST | `/reindex` | заглушка (`"Reindex triggered (stub)"`) |
 
