@@ -133,6 +133,11 @@ curl -s -X POST http://localhost:9224/api/mcp-aggregated/mcp -H "$T" \
 | GET/PUT | `/app/settings` | настройки обновления: `{enabled, base_url, channel, require_signature, pubkey}` |
 | GET | `/app/update-preview?version=&platform=&arch=&channel=` | как ответит клиенту `/api/update/check` (`{status: 200\|204, body?}`) |
 | GET | `/app/overview` | `{releases[], clients[], settings}` одной сводкой |
+| GET | `/app/bug-reports?status=&search=&limit=` | баг-репорты из приложения: `{reports[], counts{status: n}}`; фильтры — `status` (`new\|in_progress\|resolved\|closed\|wontfix`), `search` (LIKE по title/message/client_id/user_name), `limit` (≤1000, дефолт 200) |
+| GET | `/app/bug-reports/{id}` | репорт + последний heartbeat клиента: `{report, client\|null}` |
+| PUT | `/app/bug-reports/{id}` | `{status}` — смена статуса (400 при неизвестном) |
+| DELETE | `/app/bug-reports/{id}` | удалить запись + файлы вложений `data/bug_reports/{id}/` |
+| GET | `/app/bug-reports/{id}/files/{name}` | файл вложения (только имена из `attachments` репорта; png/jpg/webp/gif) |
 | POST | `/reindex` | заглушка (`"Reindex triggered (stub)"`) |
 
 ### Базы 1С (публикации)
@@ -168,6 +173,7 @@ dev :9025); основной сервер :9224 их не отдаёт. Файл
 | GET | `/api/update/check?version=&platform=&arch=&channel=` | Tauri updater (dynamic server): 200 + flat `{version, notes, pub_date, url, signature, required}` или **204 No Content**. `platform`/`arch` — явными или из User-Agent; semver-сравнение с `version`; берётся лучший опубликованный релиз (канал по умолчанию из настроек) |
 | GET/HEAD | `/api/update/download/{file}` | файл релиза (`Content-Disposition: attachment`, счётчик загрузок) |
 | POST | `/api/update/heartbeat` | `{client_id, version?, platform?, hostname?, user_name?}` — upsert в `app_clients` |
+| POST | `/api/bug-reports` | баг-репорт из приложения (без JWT, как heartbeat): `{client_id?, title (1..200), message (≤64КБ), version?, platform?, hostname?, user_name?, attachments[] (имена), files{} (имя → base64)}`. Вложения png/jpg/webp/gif ≤10 МБ, не более 5; контекст клиента дополняется из `app_clients` по `client_id`. Ответ `{"id": N}`; файлы — `data/bug_reports/{id}/`. Маршрут продублирован на основном сервере (:9224/:9225) |
 
 Настройки в `server_settings`: `app_update_enabled` (по умолчанию выкл),
 `app_update_base_url` (дефолт = URL шлюза), `app_update_channel` (stable),

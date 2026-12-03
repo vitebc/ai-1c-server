@@ -70,6 +70,13 @@ start/stop/status/restart. Выкатка в prod — `scripts/deploy.sh`.
   релизы Tauri-клиента в `app_releases`, файлы в `data/releases/`. Публичные
   роуты `/api/update/{check,download/*,heartbeat}` — **только на шлюзе :9020**
   (без JWT); админка — `/api/admin/app/*` (секция RBAC `app`).
+- **Баг-репорты из приложения** — `src/api/admin/bug_reports.rs`: таблица
+  `bug_reports` (миграция 017), вложения png/jpg/webp/gif в
+  `data/bug_reports/<id>/`. Приём — публичный `POST /api/bug-reports` без JWT
+  (шлюз :9020 рядом с heartbeat + продублирован на основном сервере; контекст
+  клиента дополняется из `app_clients` по `client_id`). Админка —
+  `/api/admin/app/bug-reports*` (секция `app`), вкладка «Баг-репорты» на
+  странице Приложение.
 - **Базы 1С (публикации)** — `src/api/admin/bases_published.rs`: отдельный
   реестр веб-публикаций (`bases_published`, миграция 016; Имя/Заголовок/URL/Статус),
   не связан с мапой bases.conf и search-мапой (раздел «Базы 1С»). CRUD —
@@ -184,7 +191,8 @@ main.rs           — точка входа, clap CLI
 client_versions, clients, server_settings, audit_log),
 `002_add_instruction.sql`, `003_config_parent.sql`, `004_users.sql`,
 `005_model_providers.sql`, `008_opencode.sql` (opencode_servers),
-`015_app_releases.sql` (app_releases, app_clients — приложение).
+`015_app_releases.sql` (app_releases, app_clients — приложение),
+017_bug_reports.sql (bug_reports — баг-репорты из приложения).
 
 ## RBAC (кратко; полная документация — `RBAC.md`, код — `src/auth/mod.rs`)
 
