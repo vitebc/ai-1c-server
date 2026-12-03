@@ -138,7 +138,7 @@ async fn fs_list(State(state): State<Arc<AppState>>, req: axum::extract::Request
     );
 
     // Проксируем на OpenCode /api/fs/list (не experimental).
-    gateway::proxy_raw_pub(
+    let resp = gateway::proxy_raw_pub(
         &reqwest::Client::new(),
         axum::http::Method::GET,
         &server.url,
@@ -148,7 +148,8 @@ async fn fs_list(State(state): State<Arc<AppState>>, req: axum::extract::Request
         None,
         None,
     )
-    .await
+    .await;
+    gateway::with_cors_pub(resp)
 }
 
 /// POST /api/fs/{server}/mkdir?path=... — создать пустой каталог (с файлом .keep).
@@ -204,7 +205,7 @@ async fn fs_mkdir(State(state): State<Arc<AppState>>, req: axum::extract::Reques
     // Тело пустое (mkdir не принимает body).
     let _ = to_bytes(body, 10 * 1024 * 1024).await; // сливаем body, чтобы не было ошибки
 
-    gateway::proxy_raw_pub(
+    let resp = gateway::proxy_raw_pub(
         &reqwest::Client::new(),
         axum::http::Method::POST,
         &server.url,
@@ -214,7 +215,8 @@ async fn fs_mkdir(State(state): State<Arc<AppState>>, req: axum::extract::Reques
         Some(bytes::Bytes::new()), // пустое тело
         Some("application/octet-stream"),
     )
-    .await
+    .await;
+    gateway::with_cors_pub(resp)
 }
 
 /// Общая логика: авторизация → резолв сервера → прокси на OpenCode.
@@ -290,7 +292,7 @@ async fn handle(state: &Arc<AppState>, req: axum::extract::Request, op: &str) ->
     let method = if op == "write" { axum::http::Method::POST } else { axum::http::Method::GET };
     let upstream = format!("/api/experimental/fs/{op}");
 
-    gateway::proxy_raw_pub(
+    let resp = gateway::proxy_raw_pub(
         &reqwest::Client::new(),
         method,
         &server.url,
@@ -300,7 +302,8 @@ async fn handle(state: &Arc<AppState>, req: axum::extract::Request, op: &str) ->
         body_bytes,
         ct,
     )
-    .await
+    .await;
+    gateway::with_cors_pub(resp)
 }
 
 /// URL-кодирование значения query (path может содержать спецсимволы).
@@ -373,10 +376,27 @@ fn join_path(base_dir: &str, rel_path: &str) -> String {
     }
 }
 
+/// Preflight OPTIONS → 204 + CORS (до проверки токена).
+async fn cors_preflight() -> Response {
+    gateway::with_cors_pub(StatusCode::NO_CONTENT.into_response())
+}
+
 pub fn routes() -> Router<Arc<AppState>> {
     Router::new()
-        .route("/api/fs/{server}/write", axum::routing::post(fs_write))
-        .route("/api/fs/{server}/read", axum::routing::get(fs_read))
-        .route("/api/fs/{server}/list", axum::routing::get(fs_list))
-        .route("/api/fs/{server}/mkdir", axum::routing::post(fs_mkdir))
+        .route(
+            "/api/fs/{server}/write",
+            axum::routing::post(fs_write).options(cors_preflight),
+        )
+        .route(
+            "/api/fs/{server}/read",
+            axum::routing::get(fs_read).options(cors_preflight),
+        )
+        .route(
+            "/api/fs/{server}/list",
+            axum::routing::get(fs_list).options(cors_preflight),
+        )
+        .route(
+            "/api/fs/{server}/mkdir",
+            axum::routing::post(fs_mkdir).options(cors_preflight),
+        )
 }
