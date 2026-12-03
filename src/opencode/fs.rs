@@ -1,0 +1,182 @@
+//! Свои FS-эндпоинты шлюза: POST /api/fs/{server}/write?path= и
+//! GET /api/fs/{server}/read?path=.
+//!
+//! Обёртка над экспериментальным FS-API OpenCode (/api/experimental/fs/*):
+//! клиент не ходит на контейнер напрямую (контейнеры не опубликованы), а
+//! шлюз резолвит сервер по имени/id из пути и проксирует запрос.
+//!
+//! Почему свои роуты, а не общий fallback-прокси: OpenCode fs/write принимает
+//! ТОЛЬКО Content-Type: text/plain, а gateway_any форвардит тело с
+//! application/json → апстрим отвечает «Unsupported content-type». Здесь шлюз
+//! сам ставит нужный CT.
+//!
+//! Авторизация — та же, что у gateway_any: JWT пользователя 1С (Bearer или
+//! ?onec_token=) ИЛИ статический X-AI1C-Token. Промаш сервера в пути → 404 с
+//! known_servers, без fallback на default.
+
+use axum::{
+    extract::State,
+    http::{header, HeaderMap, StatusCode},
+    response::{IntoResponse, Response},
+    Json, Router,
+};
+use serde_json::json;
+use std::sync::Arc;
+
+use crate::api::AppState;
+use crate::opencode::{basic_auth, gateway};
+
+/// Авторизация шлюза: JWT 1С (Bearer / ?onec_token=) ИЛИ X-AI1C-Token.
+/// Возвращает имя клиента для лога («sub» или «AI-1C»). None → 401.
+async fn authorize(state: &Arc<AppState>, headers: &HeaderMap, query: &str) -> Result<String, Response> {
+    let bearer = headers
+        .get(header::AUTHORIZATION)
+        .and_then(|v| v.to_str().ok())
+        .and_then(|v| v.strip_prefix("Bearer "))
+        .map(|t| t.trim().to_string())
+        .or_else(|| gateway::query_param_pub(query, "onec_token"));
+
+    let db = state.db.lock().await;
+    if let Some(t) = &bearer {
+        if let Some((sub, _, _, _)) = gateway::decode_onec_jwt_pub(&db, t) {
+            return Ok(sub);
+        }
+    }
+    if let Some(expected) = crate::opencode::ai1c_token(&db) {
+        if headers
+            .get("x-ai1c-token")
+            .and_then(|v| v.to_str().ok())
+            .map(|p| gateway::constant_time_eq_pub(p, &expected))
+            .unwrap_or(false)
+        {
+            return Ok("AI-1C".into());
+        }
+    }
+
+    let reason = match &bearer {
+        Some(_) => "неверный JWT",
+        None => "нет маркера (JWT / X-AI1C-Token)",
+    };
+    tracing::warn!("gateway-fs: 401 — {reason}");
+    Err(gateway::with_cors_pub(
+        (StatusCode::UNAUTHORIZED, Json(json!({ "error": format!("доступ только для формы 1С / AI-1C ({reason})") }))).into_response(),
+    ))
+}
+
+/// Сервер OpenCode по имени или id из пути {server}. Промаш → 404 + known_servers.
+async fn resolve_server(state: &Arc<AppState>, name: &str) -> Result<gateway::ServerInfo, Response> {
+    let db = state.db.lock().await;
+    let (servers, _) = gateway::load_servers_pub(&db);
+    match servers.iter().find(|s| s.name.eq_ignore_ascii_case(name) || &s.id == name) {
+        Some(s) => Ok(s.clone()),
+        None => {
+            let known: Vec<String> = servers.iter().map(|s| s.name.clone()).collect();
+            tracing::warn!("gateway-fs: 404 сервер {name} не найден (известны: {})", known.join(", "));
+            Err(gateway::with_cors_pub((
+                StatusCode::NOT_FOUND,
+                Json(json!({ "error": "сервер OpenCode не найден", "known_servers": known })),
+            ).into_response()))
+        }
+    }
+}
+
+/// POST /api/fs/{server}/write?path=... — тело = содержимое файла.
+async fn fs_write(State(state): State<Arc<AppState>>, req: axum::extract::Request) -> Response {
+    handle(&state, req, "write").await
+}
+
+/// GET /api/fs/{server}/read?path=... — ответ апстрима прокидывается как есть.
+async fn fs_read(State(state): State<Arc<AppState>>, req: axum::extract::Request) -> Response {
+    handle(&state, req, "read").await
+}
+
+/// Общая логика: авторизация → резолв сервера → прокси на OpenCode.
+async fn handle(state: &Arc<AppState>, req: axum::extract::Request, op: &str) -> Response {
+    use axum::body::to_bytes;
+    let (parts, body) = req.into_parts();
+    let headers = parts.headers.clone();
+    let path = parts.uri.path().to_string();
+    let query = parts.uri.query().map(|q| q.to_string()).unwrap_or_default();
+
+    // server из пути: /api/fs/{server}/{op}
+    let server_name = path
+        .strip_prefix("/api/fs/")
+        .and_then(|rest| rest.split('/').next())
+        .filter(|s| !s.is_empty())
+        .map(|s| s.to_string());
+    let Some(server_name) = server_name else {
+        return gateway::with_cors_pub((StatusCode::BAD_REQUEST, Json(json!({ "error": "нет имени сервера в пути" }))).into_response());
+    };
+
+    // path из query (обязателен).
+    let file_path = match gateway::query_param_pub(&query, "path") {
+        Some(p) if !p.is_empty() => p,
+        _ => {
+            return gateway::with_cors_pub((StatusCode::BAD_REQUEST, Json(json!({ "error": "нет параметра path" }))).into_response());
+        }
+    };
+
+    let client = match authorize(state, &headers, &query).await {
+        Ok(c) => c,
+        Err(resp) => return resp,
+    };
+
+    tracing::info!(
+        "gateway-fs: {} /api/experimental/fs/{op}?path={} — клиент={} → {}",
+        if op == "write" { "POST" } else { "GET" },
+        file_path, client, server_name
+    );
+
+    let server = match resolve_server(state, &server_name).await {
+        Ok(s) => s,
+        Err(resp) => return resp,
+    };
+
+    // write: тело = содержимое файла (text/plain). read: без тела.
+    let body_bytes = if op == "write" {
+        match to_bytes(body, 10 * 1024 * 1024).await {
+            Ok(b) => Some(b),
+            Err(_) => {
+                return gateway::with_cors_pub((StatusCode::PAYLOAD_TOO_LARGE, "body too large").into_response());
+            }
+        }
+    } else {
+        None
+    };
+
+    // OpenCode fs/write принимает ТОЛЬКО application/octet-stream (проверено:
+    // text/plain и application/json → 415 Unsupported content-type).
+    let ct = if op == "write" { Some("application/octet-stream") } else { None };
+    let method = if op == "write" { axum::http::Method::POST } else { axum::http::Method::GET };
+    let upstream = format!("/api/experimental/fs/{op}");
+
+    gateway::proxy_raw_pub(
+        &reqwest::Client::new(),
+        method,
+        &server.url,
+        &upstream,
+        &format!("path={}", urlencoded(&file_path)),
+        &basic_auth(&server.username, &server.password),
+        body_bytes,
+        ct,
+    )
+    .await
+}
+
+/// URL-кодирование значения query (path может содержать спецсимволы).
+fn urlencoded(s: &str) -> String {
+    let mut out = String::with_capacity(s.len());
+    for b in s.bytes() {
+        match b {
+            b'A'..=b'Z' | b'a'..=b'z' | b'0'..=b'9' | b'-' | b'_' | b'.' | b'*' => out.push(b as char),
+            _ => out.push_str(&format!("%{b:02X}")),
+        }
+    }
+    out
+}
+
+pub fn routes() -> Router<Arc<AppState>> {
+    Router::new()
+        .route("/api/fs/{server}/write", axum::routing::post(fs_write))
+        .route("/api/fs/{server}/read", axum::routing::get(fs_read))
+}

@@ -8,6 +8,7 @@
 //!   сессий и RLS-мостом `/onec/rpc` для плагина `1c-tools`.
 
 pub mod admin;
+pub mod fs;
 pub mod gateway;
 
 use std::path::PathBuf;

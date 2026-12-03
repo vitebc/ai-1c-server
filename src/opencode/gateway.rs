@@ -38,12 +38,16 @@ const CORS_METHODS: &str = "GET, POST, PATCH, DELETE, OPTIONS";
 const CORS_HEADERS: &str = "Content-Type, Authorization, X-AI1C-Token, X-OpenCode-Token, X-Onec-Pepek, X-1C-Base, X-OpenCode-Server";
 
 /// Добавляет CORS-заголовки в любой ответ (включая ошибки 401/404).
-fn with_cors(mut resp: Response) -> Response {
+pub fn with_cors_pub(mut resp: Response) -> Response {
     let h = resp.headers_mut();
     h.insert(header::ACCESS_CONTROL_ALLOW_ORIGIN, CORS_ORIGIN.parse().unwrap());
     h.insert(header::ACCESS_CONTROL_ALLOW_METHODS, CORS_METHODS.parse().unwrap());
     h.insert(header::ACCESS_CONTROL_ALLOW_HEADERS, CORS_HEADERS.parse().unwrap());
     resp
+}
+
+fn with_cors(resp: Response) -> Response {
+    with_cors_pub(resp)
 }
 
 /// Preflight OPTIONS → 200 + CORS (до проверки токена: браузер не шлёт
@@ -168,19 +172,19 @@ pub fn drop_session(session_id: &str) -> bool {
 // ─── маршрутизация по базе ──────────────────────────────────────────
 
 #[derive(Debug, Clone)]
-struct ServerInfo {
-    id: String,
-    name: String,
+pub struct ServerInfo {
+    pub id: String,
+    pub name: String,
     /// Человекочитаемое имя сервера (поле title; пусто = name).
-    title: String,
-    url: String,
-    username: String,
-    password: String,
-    bases: Vec<OnecBase>,
+    pub title: String,
+    pub url: String,
+    pub username: String,
+    pub password: String,
+    pub bases: Vec<OnecBase>,
     /// Агенты, отдаваемые клиенту (GET /api/agent). Пусто = все.
-    visible_agents: Vec<String>,
+    pub visible_agents: Vec<String>,
     /// Каталог конфигов сервера (agents/*.md) — для чтения title из frontmatter.
-    config_dir: String,
+    pub config_dir: String,
 }
 
 /// Человекочитаемое имя сервера: title из БД, fallback — name.
@@ -194,7 +198,15 @@ impl ServerInfo {
     }
 }
 
+pub fn load_servers_pub(db: &crate::db::Database) -> (Vec<ServerInfo>, Option<ServerInfo>) {
+    load_servers_inner(db)
+}
+
 fn load_servers(db: &crate::db::Database) -> (Vec<ServerInfo>, Option<ServerInfo>) {
+    load_servers_inner(db)
+}
+
+fn load_servers_inner(db: &crate::db::Database) -> (Vec<ServerInfo>, Option<ServerInfo>) {
     let pick = |r: &rusqlite::Row| -> rusqlite::Result<(String, String, String, String, String, String, String, String, String)> {
         Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?, r.get(4)?, r.get(5)?, r.get(6)?, r.get(7)?, r.get(8)?))
     };
@@ -563,7 +575,7 @@ fn urldecode(s: &str) -> String {
 
 /// JWT пользователя 1С: HS256, секрет = jwt_secret админки (единый с бэкендом),
 /// aud=mcp обязателен. Возвращает (sub, exp, base, base_url).
-fn decode_onec_jwt(db: &crate::db::Database, token: &str) -> Option<(String, u64, Option<String>, Option<String>)> {
+pub fn decode_onec_jwt_pub(db: &crate::db::Database, token: &str) -> Option<(String, u64, Option<String>, Option<String>)> {
     use jsonwebtoken::{DecodingKey, Validation};
     let secret = crate::auth::jwt_secret_pub(db);
     if secret.is_empty() {
@@ -714,7 +726,7 @@ async fn gateway_any(
     // Всё остальное (браузер, curl без маркера) — 401.
     {
         let db = state.db.lock().await;
-        let jwt_info = bearer.as_deref().and_then(|t| decode_onec_jwt(&db, t));
+        let jwt_info = bearer.as_deref().and_then(|t| decode_onec_jwt_pub(&db, t));
         let ai1c_ok = match crate::opencode::ai1c_token(&db) {
             Some(expected) => headers
                 .get("x-ai1c-token")
@@ -845,7 +857,7 @@ async fn gateway_any(
     }
 
     // Прокси (SSE — по Content-Type ответа).
-    let resp = proxy_raw(
+    let resp = proxy_raw_pub(
         &reqwest::Client::new(),
         method.clone(),
         &server.url,
@@ -853,6 +865,7 @@ async fn gateway_any(
         &query,
         &basic_auth(&server.username, &server.password),
         (!bytes.is_empty()).then_some(bytes.clone()),
+        None,
     )
     .await;
 
@@ -938,8 +951,9 @@ fn peek_json(resp: &Response) -> Option<(StatusCode, bytes::Bytes)> {
 }
 
 /// Прокси: стримит SSE, собирает JSON. Ответ-JSON дополнительно кладёт body
-/// в extensions (для записи сессии).
-async fn proxy_raw(
+/// в extensions (для записи сессии). `content_type` — для непустого тела;
+/// None = application/json (дефолт прокси OpenCode API).
+pub async fn proxy_raw_pub(
     client: &reqwest::Client,
     method: Method,
     server_url: &str,
@@ -947,6 +961,7 @@ async fn proxy_raw(
     query: &str,
     auth: &str,
     body: Option<bytes::Bytes>,
+    content_type: Option<&str>,
 ) -> Response {
     let mut url = format!("{server_url}{path}");
     let q = forward_query(query); // без служебных base/server/onec_token
@@ -958,7 +973,8 @@ async fn proxy_raw(
     req = req.header("Authorization", auth);
     if let Some(b) = &body {
         if !b.is_empty() {
-            req = req.header(header::CONTENT_TYPE, "application/json").body(b.clone());
+            let ct = content_type.unwrap_or("application/json");
+            req = req.header(header::CONTENT_TYPE, ct).body(b.clone());
         }
     }
 
@@ -1337,7 +1353,15 @@ async fn onec_rpc(
 }
 
 /// Значение query-параметра (первое вхождение) или None.
+pub fn query_param_pub(query: &str, key: &str) -> Option<String> {
+    query_param_inner(query, key)
+}
+
 fn query_param(query: &str, key: &str) -> Option<String> {
+    query_param_inner(query, key)
+}
+
+fn query_param_inner(query: &str, key: &str) -> Option<String> {
     for pair in query.split('&') {
         if let Some((k, v)) = pair.split_once('=') {
             if k == key && !v.is_empty() {
@@ -1349,7 +1373,15 @@ fn query_param(query: &str, key: &str) -> Option<String> {
 }
 
 /// Сравнение строк за константное время (для секретов).
+pub fn constant_time_eq_pub(a: &str, b: &str) -> bool {
+    constant_time_eq_inner(a, b)
+}
+
 fn constant_time_eq(a: &str, b: &str) -> bool {
+    constant_time_eq_inner(a, b)
+}
+
+fn constant_time_eq_inner(a: &str, b: &str) -> bool {
     let (a, b) = (a.as_bytes(), b.as_bytes());
     if a.len() != b.len() {
         return false;
@@ -1434,7 +1466,7 @@ async fn gateway_auth_me(
         return onec_login_error(StatusCode::UNAUTHORIZED, "invalid_token", "нет Bearer-токена");
     };
     let db = state.db.lock().await;
-    match decode_onec_jwt(&db, &token) {
+    match decode_onec_jwt_pub(&db, &token) {
         Some((sub, exp, base, _)) => with_cors(
             Json(json!({
                 "user": sub,
@@ -1681,6 +1713,9 @@ pub fn app(state: Arc<AppState>) -> Router {
         // Публичные роуты приложения (check/download/heartbeat) обрабатываются
         // в gateway_any ДО проверки допуска — клиент ходит без авторизации.
         .route("/onec/rpc", axum::routing::post(onec_rpc))
+        // Свои FS-эндпоинты: прокси на OpenCode /api/experimental/fs/* с нужным
+        // Content-Type (write — text/plain). Авторизация как у gateway_any.
+        .merge(crate::opencode::fs::routes())
         // Всё остальное — прокси OpenCode API (REST + SSE).
         .fallback(any(gateway_any))
         .layer(DefaultBodyLimit::max(10 * 1024 * 1024))
