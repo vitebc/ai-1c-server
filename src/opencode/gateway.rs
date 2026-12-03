@@ -972,7 +972,9 @@ pub async fn proxy_raw_pub(
     let mut req = client.request(method.clone(), &url);
     req = req.header("Authorization", auth);
     if let Some(b) = &body {
-        if !b.is_empty() {
+        // Для write (content_type задан) — CT ставим всегда, даже при пустом теле:
+        // OpenCode fs/write требует application/octet-stream и отклоняет запрос без CT.
+        if !b.is_empty() || content_type.is_some() {
             let ct = content_type.unwrap_or("application/json");
             req = req.header(header::CONTENT_TYPE, ct).body(b.clone());
         }
