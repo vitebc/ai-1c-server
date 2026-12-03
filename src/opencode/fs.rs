@@ -90,6 +90,72 @@ async fn fs_read(State(state): State<Arc<AppState>>, req: axum::extract::Request
     handle(&state, req, "read").await
 }
 
+/// POST /api/fs/{server}/mkdir?path=... — создать пустой каталог (с файлом .keep).
+async fn fs_mkdir(State(state): State<Arc<AppState>>, req: axum::extract::Request) -> Response {
+    use axum::body::to_bytes;
+    let (parts, body) = req.into_parts();
+    let headers = parts.headers.clone();
+    let path = parts.uri.path().to_string();
+    let query = parts.uri.query().map(|q| q.to_string()).unwrap_or_default();
+
+    // server из пути: /api/fs/{server}/mkdir
+    let server_name = path
+        .strip_prefix("/api/fs/")
+        .and_then(|rest| rest.split('/').next())
+        .filter(|s| !s.is_empty())
+        .map(|s| s.to_string());
+    let Some(server_name) = server_name else {
+        return gateway::with_cors_pub((StatusCode::BAD_REQUEST, Json(json!({ "error": "нет имени сервера в пути" }))).into_response());
+    };
+
+    // path из query (обязателен).
+    let dir_path = match gateway::query_param_pub(&query, "path") {
+        Some(p) if !p.is_empty() => p,
+        _ => {
+            return gateway::with_cors_pub((StatusCode::BAD_REQUEST, Json(json!({ "error": "нет параметра path" }))).into_response());
+        }
+    };
+
+    let client = match authorize(&state, &headers, &query).await {
+        Ok(c) => c,
+        Err(resp) => return resp,
+    };
+
+    let server = match resolve_server(&state, &server_name).await {
+        Ok(s) => s,
+        Err(resp) => return resp,
+    };
+
+    // Базовый каталог проекта из /api/location.
+    let base_dir = match get_base_dir(&server).await {
+        Ok(d) => d,
+        Err(resp) => return resp,
+    };
+    let full_dir = join_path(&base_dir, &dir_path);
+    // Создаём файл .keep внутри каталога — OpenCode сам создаст родительские.
+    let keep_file = format!("{}/.keep", full_dir.trim_end_matches('/'));
+
+    tracing::info!(
+        "gateway-fs: POST /api/experimental/fs/write?path={} (mkdir) — клиент={} → {}",
+        keep_file, client, server_name
+    );
+
+    // Тело пустое (mkdir не принимает body).
+    let _ = to_bytes(body, 10 * 1024 * 1024).await; // сливаем body, чтобы не было ошибки
+
+    gateway::proxy_raw_pub(
+        &reqwest::Client::new(),
+        axum::http::Method::POST,
+        &server.url,
+        "/api/experimental/fs/write",
+        &format!("path={}", urlencoded(&keep_file)),
+        &basic_auth(&server.username, &server.password),
+        Some(bytes::Bytes::new()), // пустое тело
+        Some("application/octet-stream"),
+    )
+    .await
+}
+
 /// Общая логика: авторизация → резолв сервера → прокси на OpenCode.
 async fn handle(state: &Arc<AppState>, req: axum::extract::Request, op: &str) -> Response {
     use axum::body::to_bytes;
@@ -250,4 +316,5 @@ pub fn routes() -> Router<Arc<AppState>> {
     Router::new()
         .route("/api/fs/{server}/write", axum::routing::post(fs_write))
         .route("/api/fs/{server}/read", axum::routing::get(fs_read))
+        .route("/api/fs/{server}/mkdir", axum::routing::post(fs_mkdir))
 }
