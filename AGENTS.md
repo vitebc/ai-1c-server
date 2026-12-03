@@ -192,7 +192,7 @@ client_versions, clients, server_settings, audit_log),
 `002_add_instruction.sql`, `003_config_parent.sql`, `004_users.sql`,
 `005_model_providers.sql`, `008_opencode.sql` (opencode_servers),
 `015_app_releases.sql` (app_releases, app_clients — приложение),
-017_bug_reports.sql (bug_reports — баг-репорты из приложения).
+`017_bug_reports.sql` (bug_reports — баг-репорты из приложения).
 
 ## RBAC (кратко; полная документация — `RBAC.md`, код — `src/auth/mod.rs`)
 
