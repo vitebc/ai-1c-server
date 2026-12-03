@@ -7,6 +7,8 @@
 //!   `{version, notes, pub_date, url, signature}` (200) или 204 No Content.
 //! * `GET|HEAD /api/update/download/{file}` — статика из data/releases/.
 //! * `POST /api/update/heartbeat` — факт жизни клиента (app_clients).
+//! * `POST /api/bug-reports` — баг-репорт из приложения (bug_reports),
+//!   вложения png/jpg/webp/gif в data/bug_reports/&lt;id&gt;/ (base64 в JSON-теле).
 
 use std::sync::Arc;
 
@@ -384,6 +386,162 @@ pub async fn heartbeat(
         ],
     );
     Json(json!({ "ok": true })).into_response()
+}
+
+// ─── баг-репорты (публичный приём из приложения) ─────────────────────
+
+/// Каталог вложений репорта: `data/bug_reports/<id>/`.
+pub fn bug_report_dir(data_dir: &str, id: i64) -> String {
+    format!(
+        "{}/bug_reports/{}",
+        data_dir.trim_end_matches('/'),
+        id
+    )
+}
+
+#[derive(Debug, Deserialize)]
+pub struct BugReportBody {
+    pub client_id: Option<String>,
+    #[serde(default)]
+    pub version: Option<String>,
+    #[serde(default)]
+    pub platform: Option<String>,
+    #[serde(default)]
+    pub hostname: Option<String>,
+    #[serde(default)]
+    pub user_name: Option<String>,
+    pub title: String,
+    pub message: String,
+    /// Имя файла (без каталогов), 1..64 символа. Содержимое приходит в том же
+    /// JSON-теле как base64 в `files` (ключ = имя).
+    #[serde(default)]
+    pub attachments: Vec<String>,
+    #[serde(default)]
+    pub files: std::collections::HashMap<String, String>,
+}
+
+/// POST /api/bug-reports — публичный приём баг-репорта из приложения (без JWT,
+/// как heartbeat). Валидация строгая: title 1..200, message <=64КБ, вложения
+/// png/jpg/webp/gif <=10 МБ каждое, не более 5. Ответ: `{"id": N}`.
+pub async fn create_bug_report(
+    state: Arc<AppState>,
+    body: BugReportBody,
+) -> Response {
+    let title = body.title.trim().to_string();
+    if title.is_empty() || title.len() > 200 {
+        return (StatusCode::BAD_REQUEST, "title must be 1..200 chars").into_response();
+    }
+    let message = body.message.trim().to_string();
+    if message.is_empty() || message.len() > 64 * 1024 {
+        return (StatusCode::BAD_REQUEST, "message must be 1..65536 chars").into_response();
+    }
+    let client_id = body.client_id.unwrap_or_default().trim().to_string();
+    if client_id.len() > 128 {
+        return (StatusCode::BAD_REQUEST, "invalid client_id").into_response();
+    }
+
+    // Вложения: имя + base64 из `files`. Имя — только basename, безопасные символы.
+    let mut files: Vec<(String, Vec<u8>)> = Vec::new();
+    for name in &body.attachments {
+        let n = name.trim().to_string();
+        if n.is_empty()
+            || n.len() > 64
+            || n.contains('/')
+            || n.contains('\\')
+            || n.starts_with('.')
+        {
+            return (StatusCode::BAD_REQUEST, format!("invalid attachment name: {n}")).into_response();
+        }
+        let ext = n.rsplit('.').next().unwrap_or("").to_lowercase();
+        if !["png", "jpg", "jpeg", "webp", "gif"].contains(&ext.as_str()) {
+            return (StatusCode::BAD_REQUEST, format!("attachment type not allowed: {n}")).into_response();
+        }
+        let b64 = match body.files.get(&n) {
+            Some(s) => s,
+            None => return (StatusCode::BAD_REQUEST, format!("missing file content: {n}")).into_response(),
+        };
+        let bytes = match base64_decode(b64) {
+            Some(b) if !b.is_empty() && b.len() <= 10 * 1024 * 1024 => b,
+            _ => return (StatusCode::BAD_REQUEST, format!("invalid or too large file: {n}")).into_response(),
+        };
+        files.push((n, bytes));
+    }
+    if files.len() > 5 {
+        return (StatusCode::BAD_REQUEST, "too many attachments (max 5)").into_response();
+    }
+
+    // Контекст клиента: из тела запроса; если клиент_id известен — дополняем/
+    // сверяем с app_clients (версия могла обновиться после последнего heartbeat).
+    let mut version = body.version.clone().unwrap_or_default();
+    let mut platform = body.platform.clone().unwrap_or_default();
+    let mut hostname = body.hostname.clone().unwrap_or_default();
+    let mut user_name = body.user_name.clone().unwrap_or_default();
+
+    let id: i64 = {
+        let db = state.db.lock().await;
+        if !client_id.is_empty() {
+            if let Ok((cv, cp, ch, cu)) = db.conn.query_row(
+                "SELECT version, platform, hostname, user_name FROM app_clients WHERE client_id = ?1",
+                [client_id.as_str()],
+                |row| {
+                    Ok((
+                        row.get::<_, String>(0)?,
+                        row.get::<_, String>(1)?,
+                        row.get::<_, String>(2)?,
+                        row.get::<_, String>(3)?,
+                    ))
+                },
+            ) {
+                if version.is_empty() { version = cv; }
+                if platform.is_empty() { platform = cp; }
+                if hostname.is_empty() { hostname = ch; }
+                if user_name.is_empty() { user_name = cu; }
+            }
+        }
+        let attachments = serde_json::to_string(&files.iter().map(|(n, _)| n.as_str()).collect::<Vec<_>>())
+            .unwrap_or_else(|_| "[]".into());
+        let res = db.conn.execute(
+            "INSERT INTO bug_reports (client_id, version, platform, hostname, user_name, title, message, attachments)
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)",
+            rusqlite::params![client_id, version, platform, hostname, user_name, title, message, attachments],
+        );
+        match res {
+            Ok(_) => db.conn.last_insert_rowid(),
+            Err(e) => {
+                tracing::error!("bug report insert failed: {e}");
+                return StatusCode::INTERNAL_SERVER_ERROR.into_response();
+            }
+        }
+    };
+
+    // Файлы — best-effort после записи (репорт сохранён даже при ошибке диска).
+    if !files.is_empty() {
+        let dir = bug_report_dir(&state.data_dir, id);
+        if let Err(e) = tokio::fs::create_dir_all(&dir).await {
+            tracing::error!("bug report dir failed: {e}");
+        } else {
+            for (name, bytes) in &files {
+                if let Err(e) = tokio::fs::write(format!("{dir}/{name}"), bytes).await {
+                    tracing::warn!("bug report file write failed: {name}: {e}");
+                }
+            }
+        }
+    }
+
+    tracing::info!(
+        "bug report #{} from client {} ({} {}): {}",
+        id, client_id, version, platform, title
+    );
+    Json(json!({ "id": id })).into_response()
+}
+
+fn base64_decode(s: &str) -> Option<Vec<u8>> {
+    use base64::Engine;
+    let clean = s.trim().to_string();
+    if clean.is_empty() { return None; }
+    base64::engine::general_purpose::STANDARD
+        .decode(clean.as_bytes())
+        .ok()
 }
 
 // ─── тесты ───────────────────────────────────────────────────────────

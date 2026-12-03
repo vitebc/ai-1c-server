@@ -671,6 +671,13 @@ async fn gateway_any(
             Err(_) => with_cors((StatusCode::BAD_REQUEST, "invalid JSON").into_response()),
         };
     }
+    if path == "/api/bug-reports" && method == Method::POST {
+        let body: Result<crate::updater::BugReportBody, _> = serde_json::from_slice(&bytes);
+        return match body {
+            Ok(b) => with_cors(crate::updater::create_bug_report(state.clone(), b).await),
+            Err(_) => with_cors((StatusCode::BAD_REQUEST, "invalid JSON").into_response()),
+        };
+    }
 
     // Заполняется блоком допуска ниже (декодированный JWT формы, если есть).
     #[allow(unused_assignments)]

@@ -61,6 +61,14 @@ pub fn routes(state: Arc<AppState>) -> Router {
         .route("/api/mcp-skills/rpc", get(mcp_skills::sse_handler).post(mcp_skills::handle_mcp_skills))
         // Базы 1С (публикации): публичный список только включённых (без JWT).
         .route("/api/bases", get(admin::bases_published::public_list))
+        // Баг-репорты из приложения: публичный приём без JWT (как heartbeat),
+        // дублирует маршрут шлюза :9020 — клиент ходит на любой из инстансов.
+        .route(
+            "/api/bug-reports",
+            axum::routing::post(|axum::extract::State(state): axum::extract::State<Arc<AppState>>, axum::Json(body): axum::Json<crate::updater::BugReportBody>| {
+                crate::updater::create_bug_report(state, body)
+            }),
+        )
         .nest("/api/admin", admin::routes())
         // Catch-all AFTER specific routes: unknown /api/* stays 404
         // instead of falling through to the SPA index.html.

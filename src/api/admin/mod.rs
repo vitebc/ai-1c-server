@@ -18,6 +18,7 @@ pub mod agent_backend;
 pub mod agent_files;
 pub mod app;
 pub mod bases_published;
+pub mod bug_reports;
 mod bsl_ls;
 mod client_versions;
 mod clients;
@@ -302,6 +303,18 @@ pub fn routes() -> Router<Arc<AppState>> {
         .route("/app/clients", get(app::list_clients).post(app::clear_clients))
         .route("/app/settings", get(app::get_settings).put(app::put_settings))
         .route("/app/update-preview", get(app::update_preview))
+        // Баг-репорты из приложения (приём — публичный POST /api/bug-reports на шлюзе).
+        .route(
+            "/app/bug-reports",
+            get(bug_reports::list),
+        )
+        .route(
+            "/app/bug-reports/{id}",
+            get(bug_reports::get)
+                .put(bug_reports::update_status)
+                .delete(bug_reports::delete),
+        )
+        .route("/app/bug-reports/{id}/files/{name}", get(bug_reports::file))
         .route("/status", get(status))
         .route("/dashboard", get(dashboard))
         .route("/settings", get(settings::list).put(settings::upsert))

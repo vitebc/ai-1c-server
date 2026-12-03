@@ -772,6 +772,11 @@ pub async fn bearer_auth(
         return next.run(req).await;
     }
 
+    // Публичный приём баг-репортов из приложения (без JWT, как heartbeat на шлюзе).
+    if path == "/api/bug-reports" && req.method() == axum::http::Method::POST {
+        return next.run(req).await;
+    }
+
     let bearer: Option<String> = req
         .headers()
         .get(axum::http::header::AUTHORIZATION)
