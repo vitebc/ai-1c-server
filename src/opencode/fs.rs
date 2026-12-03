@@ -132,7 +132,20 @@ async fn handle(state: &Arc<AppState>, req: axum::extract::Request, op: &str) ->
         Err(resp) => return resp,
     };
 
-    // write: тело = содержимое файла (text/plain). read: без тела.
+    // Базовый каталог проекта из /api/location — путь относим к нему.
+    let base_dir = match get_base_dir(&server).await {
+        Ok(d) => d,
+        Err(resp) => return resp,
+    };
+    let full_path = join_path(&base_dir, &file_path);
+
+    tracing::info!(
+        "gateway-fs: {} /api/experimental/fs/{op}?path={} (base={}) — клиент={} → {}",
+        if op == "write" { "POST" } else { "GET" },
+        full_path, base_dir, client, server_name
+    );
+
+    // write: тело = содержимое файла. read: без тела.
     let body_bytes = if op == "write" {
         match to_bytes(body, 10 * 1024 * 1024).await {
             Ok(b) => Some(b),
@@ -155,7 +168,7 @@ async fn handle(state: &Arc<AppState>, req: axum::extract::Request, op: &str) ->
         method,
         &server.url,
         &upstream,
-        &format!("path={}", urlencoded(&file_path)),
+        &format!("path={}", urlencoded(&full_path)),
         &basic_auth(&server.username, &server.password),
         body_bytes,
         ct,
@@ -173,6 +186,64 @@ fn urlencoded(s: &str) -> String {
         }
     }
     out
+}
+
+/// Базовый каталог проекта OpenCode из /api/location (поле directory).
+/// Запрашивается каждый раз — каталог может меняться.
+async fn get_base_dir(server: &gateway::ServerInfo) -> Result<String, Response> {
+    let client = reqwest::Client::new();
+    let url = format!("{}/api/location", server.url);
+    let resp = client
+        .get(&url)
+        .header("Authorization", basic_auth(&server.username, &server.password))
+        .send()
+        .await
+        .map_err(|e| {
+            gateway::with_cors_pub((
+                StatusCode::BAD_GATEWAY,
+                Json(json!({ "error": format!("OpenCode location: {e}") })),
+            ).into_response())
+        })?;
+
+    if !resp.status().is_success() {
+        return Err(gateway::with_cors_pub((
+            StatusCode::BAD_GATEWAY,
+            Json(json!({ "error": format!("OpenCode location: HTTP {}", resp.status()) })),
+        ).into_response()));
+    }
+
+    let v: serde_json::Value = resp
+        .json()
+        .await
+        .map_err(|e| {
+            gateway::with_cors_pub((
+                StatusCode::BAD_GATEWAY,
+                Json(json!({ "error": format!("OpenCode location: invalid JSON: {e}") })),
+            ).into_response())
+        })?;
+
+    v.get("directory")
+        .and_then(|d| d.as_str())
+        .map(|s| s.to_string())
+        .filter(|s| !s.is_empty())
+        .ok_or_else(|| {
+            gateway::with_cors_pub((
+                StatusCode::BAD_GATEWAY,
+                Json(json!({ "error": "OpenCode location: нет поля directory" })),
+            ).into_response())
+        })
+}
+
+/// Склеивает базовый каталог и относительный путь.
+/// Если path начинается с `/` — относим к base_dir как есть (без дублирования слеша).
+/// Если path без `/` — просто конкатенация со слешем.
+fn join_path(base_dir: &str, rel_path: &str) -> String {
+    let base = base_dir.trim_end_matches('/');
+    if rel_path.starts_with('/') {
+        format!("{base}{}", rel_path)
+    } else {
+        format!("{base}/{}", rel_path)
+    }
 }
 
 pub fn routes() -> Router<Arc<AppState>> {
