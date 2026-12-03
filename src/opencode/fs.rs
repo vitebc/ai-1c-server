@@ -90,6 +90,67 @@ async fn fs_read(State(state): State<Arc<AppState>>, req: axum::extract::Request
     handle(&state, req, "read").await
 }
 
+/// GET /api/fs/{server}/list?path=... — список файлов/каталогов.
+async fn fs_list(State(state): State<Arc<AppState>>, req: axum::extract::Request) -> Response {
+    let (parts, _body) = req.into_parts();
+    let headers = parts.headers.clone();
+    let path = parts.uri.path().to_string();
+    let query = parts.uri.query().map(|q| q.to_string()).unwrap_or_default();
+
+    // server из пути: /api/fs/{server}/list
+    let server_name = path
+        .strip_prefix("/api/fs/")
+        .and_then(|rest| rest.split('/').next())
+        .filter(|s| !s.is_empty())
+        .map(|s| s.to_string());
+    let Some(server_name) = server_name else {
+        return gateway::with_cors_pub((StatusCode::BAD_REQUEST, Json(json!({ "error": "нет имени сервера в пути" }))).into_response());
+    };
+
+    // path из query (необязателен — по умолчанию базовый каталог).
+    let dir_path = gateway::query_param_pub(&query, "path");
+
+    let client = match authorize(&state, &headers, &query).await {
+        Ok(c) => c,
+        Err(resp) => return resp,
+    };
+
+    let server = match resolve_server(&state, &server_name).await {
+        Ok(s) => s,
+        Err(resp) => return resp,
+    };
+
+    // Базовый каталог проекта из /api/location.
+    let base_dir = match get_base_dir(&server).await {
+        Ok(d) => d,
+        Err(resp) => return resp,
+    };
+
+    // Если path задан — склеиваем с base_dir, иначе используем base_dir как есть.
+    let full_path = match &dir_path {
+        Some(p) if !p.is_empty() => join_path(&base_dir, p),
+        _ => base_dir.clone(),
+    };
+
+    tracing::info!(
+        "gateway-fs: GET /api/fs/list?path={} — клиент={} → {}",
+        full_path, client, server_name
+    );
+
+    // Проксируем на OpenCode /api/fs/list (не experimental).
+    gateway::proxy_raw_pub(
+        &reqwest::Client::new(),
+        axum::http::Method::GET,
+        &server.url,
+        "/api/fs/list",
+        &format!("path={}", urlencoded(&full_path)),
+        &basic_auth(&server.username, &server.password),
+        None,
+        None,
+    )
+    .await
+}
+
 /// POST /api/fs/{server}/mkdir?path=... — создать пустой каталог (с файлом .keep).
 async fn fs_mkdir(State(state): State<Arc<AppState>>, req: axum::extract::Request) -> Response {
     use axum::body::to_bytes;
@@ -316,5 +377,6 @@ pub fn routes() -> Router<Arc<AppState>> {
     Router::new()
         .route("/api/fs/{server}/write", axum::routing::post(fs_write))
         .route("/api/fs/{server}/read", axum::routing::get(fs_read))
+        .route("/api/fs/{server}/list", axum::routing::get(fs_list))
         .route("/api/fs/{server}/mkdir", axum::routing::post(fs_mkdir))
 }
