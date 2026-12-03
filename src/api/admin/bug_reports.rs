@@ -167,6 +167,27 @@ pub async fn update_status(
     Ok(Json(json!({ "ok": true, "id": id, "status": status })))
 }
 
+/// POST /api/admin/app/bug-reports/clear — удалить все репорты + каталоги вложений.
+pub async fn clear_all(State(state): State<Arc<AppState>>) -> Result<Json<Value>, super::AppError> {
+    let ids: Vec<i64> = {
+        let db = state.db.lock().await;
+        let mut stmt = db.conn.prepare("SELECT id FROM bug_reports").map_err(super::AppError::from)?;
+        let rows = stmt.query_map([], |row| row.get(0)).map_err(super::AppError::from)?;
+        rows.flatten().collect()
+    };
+    let db = state.db.lock().await;
+    let n = db.conn.execute("DELETE FROM bug_reports", []).map_err(super::AppError::from)?;
+    drop(db);
+    // Каталоги вложений — best-effort.
+    for id in &ids {
+        let dir = crate::updater::bug_report_dir(&state.data_dir, *id);
+        if let Err(e) = tokio::fs::remove_dir_all(&dir).await {
+            tracing::warn!("bug report files remove failed: {e}");
+        }
+    }
+    Ok(Json(json!({ "ok": true, "deleted": n })))
+}
+
 /// DELETE /api/admin/app/bug-reports/{id} — запись + файлы вложений.
 pub async fn delete(
     State(state): State<Arc<AppState>>,

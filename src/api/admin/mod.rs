@@ -308,6 +308,7 @@ pub fn routes() -> Router<Arc<AppState>> {
             "/app/bug-reports",
             get(bug_reports::list),
         )
+        .route("/app/bug-reports/clear", post(bug_reports::clear_all))
         .route(
             "/app/bug-reports/{id}",
             get(bug_reports::get)

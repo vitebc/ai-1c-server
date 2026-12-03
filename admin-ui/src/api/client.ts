@@ -194,6 +194,7 @@ export const api = {
   setBugReportStatus: (id: number, status: string) =>
     request<{ ok: boolean }>(`/app/bug-reports/${id}`, { method: 'PUT', body: JSON.stringify({ status }) }),
   deleteBugReport: (id: number) => request<{ ok: boolean }>(`/app/bug-reports/${id}`, { method: 'DELETE' }),
+  clearBugReports: () => request<{ ok: boolean; deleted: number }>('/app/bug-reports/clear', { method: 'POST' }),
   bugReportFileUrl: (id: number, name: string) =>
     `${BASE}/api/admin/app/bug-reports/${id}/files/${encodeURIComponent(name)}`,
 

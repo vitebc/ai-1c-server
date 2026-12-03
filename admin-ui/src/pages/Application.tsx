@@ -417,6 +417,7 @@ function ReportsTab({ setError }: { setError: (s: string) => void }) {
   const [search, setSearch] = useState('');
   const [detail, setDetail] = useState<BugReportDetail | null>(null);
   const [del, setDel] = useState<BugReport | null>(null);
+  const [clearing, setClearing] = useState(false);
 
   const load = useCallback(async () => {
     try {
@@ -465,6 +466,7 @@ function ReportsTab({ setError }: { setError: (s: string) => void }) {
           <Btn variant="outline" type="submit"><Search size={14} /></Btn>
         </form>
         <span className="ml-auto text-xs text-slate-400 flex items-center gap-1"><Bug size={13} /> {reports.length}</span>
+        <Btn variant="danger-outline" disabled={reports.length === 0} onClick={() => setClearing(true)}><Trash2 size={14} /> {t.appSec.clearReports}</Btn>
       </div>
       <TableShell
         colSpan={7}
@@ -499,6 +501,11 @@ function ReportsTab({ setError }: { setError: (s: string) => void }) {
         <Confirm title={t.common.deleteConfirmLabel} message={t.appSec.deleteReportConfirm(del.id)} danger double
           onConfirm={async () => { await api.deleteBugReport(del.id).catch(e => setError(errText(e, 'Ошибка'))); setDel(null); load(); }}
           onClose={() => setDel(null)} />
+      )}
+      {clearing && (
+        <Confirm title={t.appSec.clearReports} message={t.appSec.clearReportsConfirm} danger double
+          onConfirm={async () => { await api.clearBugReports().catch(e => setError(errText(e, 'Ошибка'))); setClearing(false); load(); }}
+          onClose={() => setClearing(false)} />
       )}
     </div>
   );
