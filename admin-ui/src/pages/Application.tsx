@@ -1,12 +1,35 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { Upload, Trash2, Pencil, Eye, EyeOff, RefreshCw } from 'lucide-react';
+import { Upload, Trash2, Pencil, Eye, EyeOff, RefreshCw, Search, Bug } from 'lucide-react';
 import { api, getToken } from '../api/client';
-import type { AppClient, AppRelease, AppSettings } from '../types';
+import type { AppClient, AppRelease, AppSettings, BugReport, BugReportDetail, BugReportStatus } from '../types';
 import { t } from '../i18n';
 import { errText } from '../errors';
 import { PageHeader, TableShell, Th, Td, Row, Badge, IconBtn, Btn, Modal, Field, TextInput, TextArea, Select, Alert, Confirm, Segmented, Card, CardBody, CardTitle } from '../components/ui';
 
-type Tab = 'releases' | 'clients' | 'settings';
+type Tab = 'releases' | 'reports' | 'clients' | 'settings';
+
+const REPORT_STATUSES: BugReportStatus[] = ['new', 'in_progress', 'resolved', 'closed', 'wontfix'];
+
+function statusLabel(s: string): string {
+  switch (s) {
+    case 'new': return t.appSec.statusNew;
+    case 'in_progress': return t.appSec.statusInProgress;
+    case 'resolved': return t.appSec.statusResolved;
+    case 'closed': return t.appSec.statusClosed;
+    case 'wontfix': return t.appSec.statusWontfix;
+    default: return s;
+  }
+}
+
+function statusTone(s: string): 'red' | 'amber' | 'green' | 'neutral' | 'sky' {
+  switch (s) {
+    case 'new': return 'red';
+    case 'in_progress': return 'amber';
+    case 'resolved': return 'green';
+    case 'closed': return 'neutral';
+    default: return 'sky';
+  }
+}
 
 function fmtSize(bytes: number): string {
   if (!bytes) return '—';
@@ -46,6 +69,7 @@ export default function Application() {
         <Segmented<Tab>
           options={[
             { key: 'releases', label: `${t.appSec.tabReleases} (${releases.length})` },
+            { key: 'reports', label: t.appSec.tabReports },
             { key: 'clients', label: `${t.appSec.tabClients} (${clients.length})` },
             { key: 'settings', label: t.appSec.tabSettings },
           ]}
@@ -54,6 +78,7 @@ export default function Application() {
         />
       </div>
       {tab === 'releases' && <ReleasesTab releases={releases} onSaved={load} setError={setError} />}
+      {tab === 'reports' && <ReportsTab setError={setError} />}
       {tab === 'clients' && <ClientsTab clients={clients} onSaved={load} setError={setError} />}
       {tab === 'settings' && settings && <SettingsTab settings={settings} onSaved={load} setError={setError} />}
     </div>
@@ -375,6 +400,160 @@ function EditReleaseModal({ item, onClose, onSaved, setError }: {
         <div className="flex justify-end gap-2 pt-1">
           <Btn variant="ghost" type="button" onClick={onClose}>{t.common.cancel}</Btn>
           <Btn variant="primary" type="button" disabled={busy} onClick={submit}>{t.common.save}</Btn>
+        </div>
+      </div>
+    </Modal>
+  );
+}
+
+// ─── Баг-репорты ─────────────────────────────────────────────────────
+
+const REPORT_POLL_MS = 5000;
+
+function ReportsTab({ setError }: { setError: (s: string) => void }) {
+  const [reports, setReports] = useState<BugReport[]>([]);
+  const [counts, setCounts] = useState<Record<string, number>>({});
+  const [status, setStatus] = useState('all');
+  const [search, setSearch] = useState('');
+  const [detail, setDetail] = useState<BugReportDetail | null>(null);
+  const [del, setDel] = useState<BugReport | null>(null);
+
+  const load = useCallback(async () => {
+    try {
+      const data = await api.getBugReports({ status: status === 'all' ? undefined : status });
+      setReports(data.reports);
+      setCounts(data.counts || {});
+    } catch (e) { setError(errText(e, 'Ошибка загрузки')); }
+  }, [status]);
+
+  useEffect(() => { load(); }, [load]);
+  useEffect(() => {
+    const timer = setInterval(load, REPORT_POLL_MS);
+    return () => clearInterval(timer);
+  }, [load]);
+
+  async function submitSearch(e: React.FormEvent) {
+    e.preventDefault();
+    try {
+      const data = await api.getBugReports({ status: status === 'all' ? undefined : status, search: search || undefined });
+      setReports(data.reports);
+      setCounts(data.counts || {});
+    } catch (e) { setError(errText(e, 'Ошибка поиска')); }
+  }
+
+  async function changeStatus(r: BugReport, s: BugReportStatus) {
+    try {
+      await api.setBugReportStatus(r.id, s);
+      load();
+      if (detail?.report.id === r.id) setDetail({ ...detail, report: { ...detail.report, status: s } });
+    } catch (e) { setError(errText(e, 'Ошибка')); }
+  }
+
+  const newCount = counts['new'] || 0;
+
+  return (
+    <div>
+      <div className="flex gap-2 mb-3 flex-wrap items-center">
+        <Select value={status} onChange={e => setStatus(e.target.value)} className="!w-auto" title={t.appSec.reportStatus}>
+          <option value="all">{t.appSec.allStatuses}{newCount > 0 ? ` (${newCount})` : ''}</option>
+          {REPORT_STATUSES.map(s => (
+            <option key={s} value={s}>{statusLabel(s)}{counts[s] ? ` (${counts[s]})` : ''}</option>
+          ))}
+        </Select>
+        <form onSubmit={submitSearch} className="flex gap-1">
+          <TextInput value={search} onChange={e => setSearch(e.target.value)} placeholder={t.appSec.searchPh} className="!w-64" />
+          <Btn variant="outline" type="submit"><Search size={14} /></Btn>
+        </form>
+        <span className="ml-auto text-xs text-slate-400 flex items-center gap-1"><Bug size={13} /> {reports.length}</span>
+      </div>
+      <TableShell
+        colSpan={7}
+        empty={reports.length === 0 ? { text: t.appSec.noReports } : null}
+        head={<><Th>{t.appSec.reportTitle}</Th><Th>{t.appSec.reportClient}</Th><Th>{t.clients.version}</Th><Th>{t.appSec.platform}</Th><Th>{t.appSec.reportStatus}</Th><Th>{t.appSec.reportCreated}</Th><Th right>{t.common.actions}</Th></>}
+      >
+        {reports.map(r => (
+          <Row key={r.id}>
+            <Td>
+              <button type="button" className="text-left hover:underline text-xs font-medium line-clamp-1" onClick={() => api.getBugReport(r.id).then(setDetail).catch(e => setError(errText(e, 'Ошибка')))}>
+                #{r.id} · {r.title}
+              </button>
+            </Td>
+            <Td><span className="text-xs">{r.hostname ? `${r.hostname}${r.user_name ? ` (${r.user_name})` : ''}` : (r.client_id ? r.client_id.slice(0, 8) + '…' : '—')}</span></Td>
+            <Td><span className="text-xs font-mono">{r.version || '—'}</span></Td>
+            <Td><span className="text-xs text-slate-500">{r.platform || '—'}</span></Td>
+            <Td><Badge tone={statusTone(r.status)}>{statusLabel(r.status)}</Badge></Td>
+            <Td><span className="text-xs text-slate-500">{r.created_at}</span></Td>
+            <Td className="text-right">
+              <div className="flex items-center justify-end gap-1">
+                <Select value={r.status} onChange={e => changeStatus(r, e.target.value as BugReportStatus)} className="!w-auto !text-xs" title={t.appSec.reportStatus}>
+                  {REPORT_STATUSES.map(s => <option key={s} value={s}>{statusLabel(s)}</option>)}
+                </Select>
+                <IconBtn title={t.common.delete} onClick={() => setDel(r)}><Trash2 size={14} /></IconBtn>
+              </div>
+            </Td>
+          </Row>
+        ))}
+      </TableShell>
+      {detail && <ReportDetailModal detail={detail} onClose={() => setDetail(null)} onStatus={(s) => changeStatus(detail.report, s)} />}
+      {del && (
+        <Confirm title={t.common.deleteConfirmLabel} message={t.appSec.deleteReportConfirm(del.id)} danger double
+          onConfirm={async () => { await api.deleteBugReport(del.id).catch(e => setError(errText(e, 'Ошибка'))); setDel(null); load(); }}
+          onClose={() => setDel(null)} />
+      )}
+    </div>
+  );
+}
+
+function ReportDetailModal({ detail, onClose, onStatus }: {
+  detail: BugReportDetail; onClose: () => void; onStatus: (s: BugReportStatus) => void;
+}) {
+  const r = detail.report;
+  const c = detail.client;
+  return (
+    <Modal title={`#${r.id} · ${r.title}`} onClose={onClose} wide>
+      <div className="space-y-3">
+        <div className="flex items-center gap-2 flex-wrap">
+          <Badge tone={statusTone(r.status)}>{statusLabel(r.status)}</Badge>
+          <span className="text-xs text-slate-500">{t.appSec.reportCreated}: {r.created_at}</span>
+          {r.updated_at !== r.created_at && <span className="text-xs text-slate-400">{t.appSec.reportUpdated}: {r.updated_at}</span>}
+        </div>
+        <Field label={t.appSec.reportMsg}>
+          <pre className="whitespace-pre-wrap break-words rounded-lg bg-slate-100 dark:bg-slate-950 p-3 text-xs max-h-64 overflow-y-auto">{r.message}</pre>
+        </Field>
+        {r.attachments.length > 0 && (
+          <Field label={t.appSec.attachments}>
+            <div className="flex gap-2 flex-wrap">
+              {r.attachments.map(name => (
+                <a key={name} href={api.bugReportFileUrl(r.id, name)} target="_blank" rel="noreferrer"
+                  className="block rounded-lg border border-slate-300 dark:border-slate-700 overflow-hidden">
+                  <img src={api.bugReportFileUrl(r.id, name)} alt={name} className="h-24 w-auto object-cover" />
+                </a>
+              ))}
+            </div>
+          </Field>
+        )}
+        <Card>
+          <CardBody>
+            <CardTitle>{t.appSec.clientInfo}</CardTitle>
+            {c || r.client_id ? (
+              <div className="grid grid-cols-2 gap-x-6 gap-y-1 text-xs">
+                <p>ID: <span className="font-mono break-all">{r.client_id || '—'}</span></p>
+                <p>{t.clients.version}: <span className="font-mono">{c?.version || r.version || '—'}</span></p>
+                <p>{t.appSec.platform}: {c?.platform || r.platform || '—'}</p>
+                <p>{t.appSec.clientHost}: {c?.hostname || r.hostname || '—'}{c?.user_name ? ` (${c.user_name})` : ''}</p>
+                <p>{t.appSec.firstSeen}: {c?.first_seen_at || '—'}</p>
+                <p>{t.appSec.lastSeen}: {c?.last_seen_at || '—'}</p>
+              </div>
+            ) : (
+              <p className="text-xs text-slate-400">—</p>
+            )}
+          </CardBody>
+        </Card>
+        <div className="flex items-center justify-between pt-1">
+          <Select value={r.status} onChange={e => onStatus(e.target.value as BugReportStatus)} className="!w-auto" title={t.appSec.reportStatus}>
+            {REPORT_STATUSES.map(s => <option key={s} value={s}>{statusLabel(s)}</option>)}
+          </Select>
+          <Btn variant="ghost" onClick={onClose}>{t.common.close}</Btn>
         </div>
       </div>
     </Modal>

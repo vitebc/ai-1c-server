@@ -180,6 +180,23 @@ export const api = {
     const s = qs.toString();
     return request<{ status: number; body?: Record<string, unknown> | null; note?: string; error?: string }>(`/app/update-preview${s ? `?${s}` : ''}`);
   },
+  // ─── Баг-репорты из приложения ──────────────────────────────────────
+  getBugReports: (params?: { status?: string; search?: string; limit?: number }) => {
+    const q = new URLSearchParams();
+    if (params?.status) q.set('status', params.status);
+    if (params?.search) q.set('search', params.search);
+    if (params?.limit) q.set('limit', String(params.limit));
+    const s = q.toString();
+    return request<import('../types').BugReportList>(`/app/bug-reports${s ? `?${s}` : ''}`);
+  },
+  getBugReport: (id: number) =>
+    request<import('../types').BugReportDetail>(`/app/bug-reports/${id}`),
+  setBugReportStatus: (id: number, status: string) =>
+    request<{ ok: boolean }>(`/app/bug-reports/${id}`, { method: 'PUT', body: JSON.stringify({ status }) }),
+  deleteBugReport: (id: number) => request<{ ok: boolean }>(`/app/bug-reports/${id}`, { method: 'DELETE' }),
+  bugReportFileUrl: (id: number, name: string) =>
+    `${BASE}/api/admin/app/bug-reports/${id}/files/${encodeURIComponent(name)}`,
+
   getBslLs: () => request<BslLsState>('/bsl-ls'),
   updateBslLs: (data: { config: { java_path: string; jar_path: string; port: number; enabled: boolean } }) =>
     request<BslLsState>('/bsl-ls/config', { method: 'POST', body: JSON.stringify(data) }),

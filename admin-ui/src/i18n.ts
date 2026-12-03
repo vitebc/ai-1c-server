@@ -124,6 +124,17 @@ export const t = {
     previewOk: (v: string) => `200 OK — будет предложено обновление до ${v}`,
     checkUrl: 'URL проверки для tauri.conf.json',
     clientConfigHint: 'В tauri.conf.json клиента: plugins.updater.endpoints = ["http://<сервер>:9020/api/update/check?version={{current_version}}&platform={{target}}&arch={{arch}}"], pubkey из настроек, bundle.createUpdaterArtifacts = true.',
+    // Баг-репорты
+    tabReports: 'Баг-репорты',
+    noReports: 'Репортов нет — приложение шлёт их на POST /api/bug-reports (шлюз :9020).',
+    reportTitle: 'Заголовок', reportMsg: 'Сообщение', reportClient: 'Клиент',
+    reportStatus: 'Статус', reportCreated: 'Создан', reportUpdated: 'Обновлён',
+    statusNew: 'Новый', statusInProgress: 'В работе', statusResolved: 'Решён',
+    statusClosed: 'Закрыт', statusWontfix: 'Не исправлять',
+    allStatuses: 'Все статусы', searchPh: 'Поиск по заголовку, тексту, клиенту…',
+    attachments: 'Вложения', noAttachments: 'Нет вложений',
+    clientInfo: 'Клиент (heartbeat)',
+    deleteReportConfirm: (id: number) => `Удалить репорт №${id}? Файлы вложений будут удалены.`,
   },
   models: {
     title: 'Провайдеры моделей', add: 'Добавить провайдера', editTitle: 'Редактировать провайдера',

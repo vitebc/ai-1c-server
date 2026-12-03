@@ -109,6 +109,34 @@ export interface AppOverview {
   settings: AppSettings;
 }
 
+// Баг-репорты из приложения.
+export type BugReportStatus = 'new' | 'in_progress' | 'resolved' | 'closed' | 'wontfix';
+
+export interface BugReport {
+  id: number;
+  client_id: string;
+  version: string;
+  platform: string;
+  hostname: string;
+  user_name: string;
+  title: string;
+  message: string;
+  attachments: string[];
+  status: BugReportStatus;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface BugReportList {
+  reports: BugReport[];
+  counts: Record<string, number>;
+}
+
+export interface BugReportDetail {
+  report: BugReport;
+  client: AppClient | null;
+}
+
 export interface ServerStatus {
   id: string;
   name: string;
