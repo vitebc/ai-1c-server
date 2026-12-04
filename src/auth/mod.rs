@@ -777,6 +777,11 @@ pub async fn bearer_auth(
         return next.run(req).await;
     }
 
+    // Страница скачивания: публичный JSON последнего релиза (без JWT).
+    if path == "/api/download" {
+        return next.run(req).await;
+    }
+
     let bearer: Option<String> = req
         .headers()
         .get(axum::http::header::AUTHORIZATION)
