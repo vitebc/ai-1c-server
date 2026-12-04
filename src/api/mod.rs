@@ -61,6 +61,14 @@ pub fn routes(state: Arc<AppState>) -> Router {
         .route("/api/mcp-skills/rpc", get(mcp_skills::sse_handler).post(mcp_skills::handle_mcp_skills))
         // Базы 1С (публикации): публичный список только включённых (без JWT).
         .route("/api/bases", get(admin::bases_published::public_list))
+        // Страница скачивания: публичный JSON последнего релиза (без JWT).
+        // HTML-страница /download.html вешается в main.rs (нужен admin_dir).
+        .route(
+            "/api/download",
+            axum::routing::get(|axum::extract::State(state): axum::extract::State<Arc<AppState>>| {
+                crate::updater::download_page(state)
+            }),
+        )
         // Баг-репорты из приложения: публичный приём без JWT (как heartbeat),
         // дублирует маршрут шлюза :9020 — клиент ходит на любой из инстансов.
         .route(

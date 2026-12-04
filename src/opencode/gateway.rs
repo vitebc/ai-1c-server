@@ -671,6 +671,10 @@ async fn gateway_any(
         let q: crate::updater::CheckQuery = serde_urlencoded::from_str(&query).unwrap_or_default();
         return with_cors(crate::updater::check(state.clone(), headers, q).await);
     }
+    // Страница скачивания: публичный JSON последнего релиза (без JWT).
+    if path == "/api/download" {
+        return with_cors(crate::updater::download_page(state.clone()).await);
+    }
     if let Some(file) = path.strip_prefix("/api/update/download/") {
         if !file.is_empty() && !file.contains('/') {
             return with_cors(crate::updater::download(state.clone(), file.to_string(), method.clone()).await);

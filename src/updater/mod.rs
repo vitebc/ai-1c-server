@@ -1,7 +1,9 @@
 //! Приложение: публичное API автообновления десктоп-клиента (Tauri updater).
 //!
-//! Роуты вешаются ТОЛЬКО на шлюз OpenCode (:9020) — клиент AI 1C ходит туда
-//! и без авторизации. Основной сервер :9224 эти маршруты не получает.
+//! Роуты обновления (check/download/heartbeat) вешаются на шлюз OpenCode
+//! (:9020) — клиент AI 1C ходит туда без авторизации. `GET /api/download`
+//! (JSON для страницы скачивания) продублирован и на основном сервере
+//! (:9224/:9225), как и `POST /api/bug-reports`.
 //!
 //! * `GET /api/update/check?version=&platform=&arch=&channel=` — flat-JSON
 //!   `{version, notes, pub_date, url, signature}` (200) или 204 No Content.
@@ -9,11 +11,12 @@
 //! * `POST /api/update/heartbeat` — факт жизни клиента (app_clients).
 //! * `POST /api/bug-reports` — баг-репорт из приложения (bug_reports),
 //!   вложения png/jpg/webp/gif в data/bug_reports/&lt;id&gt;/ (base64 в JSON-теле).
+//! * `GET /api/download` — публичный JSON последнего релиза для страницы
+//!   скачивания (download.html).
 
 use std::sync::Arc;
 
 use axum::{
-    extract::{Path, Query, State},
     http::{header, StatusCode},
     response::{IntoResponse, Response},
     Json,
@@ -346,6 +349,85 @@ fn mime_from_name(name: &str) -> &'static str {
         "zip" => "application/zip",
         _ => "application/octet-stream",
     }
+}
+
+// ─── страница скачивания (публичный JSON последнего релиза) ─────────
+
+/// GET /api/download — публичный JSON для страницы скачивания (без JWT).
+/// Последний опубликованный релиз текущего канала по всем platform/arch.
+pub async fn download_page(state: Arc<AppState>) -> Response {
+    // Один lock: читаем канал, base_url и все опубликованные релизы канала.
+    let (channel, base_url, all_releases) = {
+        let db = state.db.lock().await;
+        let conn = &db.conn;
+        let channel = get_setting(conn, SET_CHANNEL).unwrap_or_else(|| "stable".into());
+        let base_url = get_setting(conn, SET_BASE_URL)
+            .filter(|s| !s.trim().is_empty())
+            .unwrap_or_else(|| crate::opencode::gateway_url_default());
+
+        let mut releases: Vec<ReleaseRow> = Vec::new();
+        if let Ok(mut stmt) = conn.prepare(&format!(
+            "{} WHERE channel = ?1 AND published = 1 ORDER BY id",
+            RELEASE_SELECT
+        )) {
+            if let Ok(rows) = stmt.query_map([&channel], |row| row_to_release(row)) {
+                for row in rows.flatten() {
+                    releases.push(row);
+                }
+            }
+        } else {
+            tracing::error!("download page: prepare failed");
+            return (StatusCode::INTERNAL_SERVER_ERROR, "internal error").into_response();
+        }
+        (channel, base_url, releases)
+    };
+
+    // Последний релиз: max semver, при равенстве — больший id.
+    let mut best: Option<&ReleaseRow> = None;
+    for row in &all_releases {
+        let Some(v) = semver::Version::parse(&row.version).ok() else { continue };
+        let take = best.map_or(true, |b| {
+            let bv = row_version(b);
+            v > bv || (v == bv && row.id > b.id)
+        });
+        if take {
+            best = Some(row);
+        }
+    }
+
+    let Some(best) = best else {
+        return Json(json!({ "releases": [] })).into_response();
+    };
+
+    // Все файлы (platform/arch) для этой версии в том же канале.
+    let files: Vec<Value> = all_releases
+        .iter()
+        .filter(|r| r.version == best.version)
+        .map(|r| {
+            json!({
+                "platform": r.platform,
+                "arch": r.arch,
+                "file_name": r.file_name,
+                "original_name": r.original_name,
+                "size": r.size,
+                "sha256": r.sha256,
+                "url": format!(
+                    "{}/api/update/download/{}",
+                    base_url.trim_end_matches('/'),
+                    r.file_name
+                ),
+            })
+        })
+        .collect();
+
+    Json(json!({
+        "version": best.version,
+        "channel": channel,
+        "notes": best.notes,
+        "pub_date": to_rfc3339(&best.created_at),
+        "releases": files,
+    }))
+    .into_response()
 }
 
 // ─── heartbeat ───────────────────────────────────────────────────────

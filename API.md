@@ -175,6 +175,9 @@ dev :9025); основной сервер :9224 их не отдаёт. Файл
 | GET/HEAD | `/api/update/download/{file}` | файл релиза (`Content-Disposition: attachment`, счётчик загрузок) |
 | POST | `/api/update/heartbeat` | `{client_id, version?, platform?, hostname?, user_name?}` — upsert в `app_clients` |
 | POST | `/api/bug-reports` | баг-репорт из приложения (без JWT, как heartbeat): `{client_id?, title (1..200), message (≤64КБ), version?, platform?, hostname?, user_name?, attachments[] (имена), files{} (имя → base64)}`. Вложения png/jpg/webp/gif ≤10 МБ, не более 5; контекст клиента дополняется из `app_clients` по `client_id`. Ответ `{"id": N}`; файлы — `data/bug_reports/{id}/`. Маршрут продублирован на основном сервере (:9224/:9225) |
+| GET | `/api/download` | **Публичный JSON для страницы скачивания** (без JWT). Последний опубликованный релиз текущего канала: `{version, channel, notes, pub_date, releases: [{platform, arch, file_name, original_name, size, sha256, url}]}`. `url` — полный путь к файлу (`{base_url}/api/update/download/{file}`). Пустой `releases: []`, если опубликованных релизов нет. Маршрут на основном сервере (:9224/:9225) и на шлюзе (:9020/:9025) |
+
+**Страница скачивания** — `GET /download.html` (публичный HTML, без JWT). Самодостаточная страница в тёмной теме админки: ходит на `/api/download`, показывает последний релиз (версия, дата, заметки) и карточки по платформам с кнопкой «Скачать», размером и sha256. Файл — `admin-ui/public/download.html` (попадает в `dist` при сборке). Ссылка для раздачи: `http://<host>:9224/download.html` (prod) / `:9225` (dev).
 
 Настройки в `server_settings`: `app_update_enabled` (по умолчанию выкл),
 `app_update_base_url` (дефолт = URL шлюза), `app_update_channel` (stable),

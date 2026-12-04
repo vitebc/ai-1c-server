@@ -161,8 +161,27 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
                 // Unknown /api/* stays 404 (see api routes).
                 let assets_dir = ServeDir::new(format!("{admin_dir}/assets"));
                 let index_path = format!("{admin_dir}/index.html");
+                let download_path = format!("{admin_dir}/download.html");
                 app = app
                     .nest_service("/assets", assets_dir)
+                    // Страница скачивания: отдельный HTML из dist (public/download.html).
+                    .route(
+                        "/download.html",
+                        axum::routing::get(move || {
+                            let download_path = download_path.clone();
+                            async move {
+                                match tokio::fs::read(&download_path).await {
+                                    Ok(bytes) => (
+                                        StatusCode::OK,
+                                        [("content-type", "text/html; charset=utf-8")],
+                                        bytes,
+                                    )
+                                        .into_response(),
+                                    Err(_) => (StatusCode::NOT_FOUND, "Not found").into_response(),
+                                }
+                            }
+                        }),
+                    )
                     .fallback(move |uri: Uri| {
                         let index_path = index_path.clone();
                         async move {
