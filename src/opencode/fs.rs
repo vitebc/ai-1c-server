@@ -376,27 +376,10 @@ fn join_path(base_dir: &str, rel_path: &str) -> String {
     }
 }
 
-/// Preflight OPTIONS → 204 + CORS (до проверки токена).
-async fn cors_preflight() -> Response {
-    gateway::with_cors_pub(StatusCode::NO_CONTENT.into_response())
-}
-
 pub fn routes() -> Router<Arc<AppState>> {
     Router::new()
-        .route(
-            "/api/fs/{server}/write",
-            axum::routing::post(fs_write).options(cors_preflight),
-        )
-        .route(
-            "/api/fs/{server}/read",
-            axum::routing::get(fs_read).options(cors_preflight),
-        )
-        .route(
-            "/api/fs/{server}/list",
-            axum::routing::get(fs_list).options(cors_preflight),
-        )
-        .route(
-            "/api/fs/{server}/mkdir",
-            axum::routing::post(fs_mkdir).options(cors_preflight),
-        )
+        .route("/api/fs/{server}/write", axum::routing::post(fs_write))
+        .route("/api/fs/{server}/read", axum::routing::get(fs_read))
+        .route("/api/fs/{server}/list", axum::routing::get(fs_list))
+        .route("/api/fs/{server}/mkdir", axum::routing::post(fs_mkdir))
 }

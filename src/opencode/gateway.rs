@@ -1705,6 +1705,14 @@ async fn gateway_health() -> Response {
     })).into_response())
 }
 
+/// CORS middleware: перехватывает OPTIONS до маршрутизации → 204 + CORS-заголовки.
+async fn cors_middleware(req: axum::extract::Request, next: axum::middleware::Next) -> Response {
+    if req.method() == Method::OPTIONS {
+        return with_cors(StatusCode::NO_CONTENT.into_response());
+    }
+    next.run(req).await
+}
+
 pub fn app(state: Arc<AppState>) -> Router {
     Router::new()
         .route("/health", axum::routing::get(gateway_health))
@@ -1712,8 +1720,7 @@ pub fn app(state: Arc<AppState>) -> Router {
         // Вход в 1С из приложения: публичные роуты (до получения JWT).
         .route(
             "/api/auth/login",
-            post(gateway_auth_login)
-                .options(|| async { cors_preflight() }),
+            post(gateway_auth_login),
         )
         .route("/api/auth/me", get(gateway_auth_me))
         // Публичные роуты приложения (check/download/heartbeat) обрабатываются
@@ -1725,5 +1732,6 @@ pub fn app(state: Arc<AppState>) -> Router {
         // Всё остальное — прокси OpenCode API (REST + SSE).
         .fallback(any(gateway_any))
         .layer(DefaultBodyLimit::max(10 * 1024 * 1024))
+        .layer(axum::middleware::from_fn(cors_middleware))
         .with_state(state)
 }
