@@ -261,6 +261,12 @@ pub async fn file(
         .status(StatusCode::OK)
         .header(header::CONTENT_TYPE, mime)
         .header(header::CONTENT_LENGTH, bytes.len().to_string())
+        // inline: браузер рендерит картинку в новой вкладке (клик по превью),
+        // а не начинает скачивание.
+        .header(
+            header::CONTENT_DISPOSITION,
+            format!("inline; filename=\"{}\"", name),
+        )
         .body(axum::body::Body::from(bytes))
         .unwrap_or_else(|_| StatusCode::INTERNAL_SERVER_ERROR.into_response())
 }

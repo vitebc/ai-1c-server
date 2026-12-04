@@ -511,6 +511,29 @@ function ReportsTab({ setError }: { setError: (s: string) => void }) {
   );
 }
 
+// Превью вложения: клик открывает полноразмерную картинку в новой вкладке.
+// <img> сам по себе не может унести Authorization — поэтому превью рисуем
+// только если загрузка прошла; при ошибке (401/404) показываем заглушку с именем.
+function AttachmentThumb({ url, name }: { url: string; name: string }) {
+  const [ok, setOk] = useState(true);
+  if (!ok) {
+    return (
+      <a href={url} target="_blank" rel="noreferrer"
+        className="flex items-center gap-2 rounded-lg border border-slate-300 dark:border-slate-700 px-3 py-2 text-xs hover:bg-slate-100 dark:hover:bg-slate-900">
+        <span className="text-slate-400">⚠</span>
+        <span className="font-mono break-all max-w-[280px]">{name}</span>
+      </a>
+    );
+  }
+  return (
+    <a href={url} target="_blank" rel="noreferrer" title={name}
+      className="block rounded-lg border border-slate-300 dark:border-slate-700 overflow-hidden hover:opacity-80 transition-opacity">
+      <img src={url} alt={name} loading="lazy" onError={() => setOk(false)}
+        className="h-24 w-auto max-w-[240px] object-cover" />
+    </a>
+  );
+}
+
 function ReportDetailModal({ detail, onClose, onStatus }: {
   detail: BugReportDetail; onClose: () => void; onStatus: (s: BugReportStatus) => void;
 }) {
@@ -531,10 +554,7 @@ function ReportDetailModal({ detail, onClose, onStatus }: {
           <Field label={t.appSec.attachments}>
             <div className="flex gap-2 flex-wrap">
               {r.attachments.map(name => (
-                <a key={name} href={api.bugReportFileUrl(r.id, name)} target="_blank" rel="noreferrer"
-                  className="block rounded-lg border border-slate-300 dark:border-slate-700 overflow-hidden">
-                  <img src={api.bugReportFileUrl(r.id, name)} alt={name} className="h-24 w-auto object-cover" />
-                </a>
+                <AttachmentThumb key={name} url={api.bugReportFileUrl(r.id, name)} name={name} />
               ))}
             </div>
           </Field>
