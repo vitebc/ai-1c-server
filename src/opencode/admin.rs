@@ -1393,15 +1393,39 @@ pub async fn tools_sync(
         .send()
         .await
         .map_err(|e| (StatusCode::BAD_GATEWAY, format!("1С: {e}")).into_response())?;
+    // ВАЖНО: статус ошибки НЕ прокидываем из ответа 1С — при 401 от базы
+    // клиент админки сбрасывает токен сессии и показывает экран логина.
+    // Ошибки 1С всегда → 502 (BAD_GATEWAY).
     let status = resp.status();
+    if !status.is_success() {
+        let text = resp.text().await.unwrap_or_default();
+        let hint = if status.as_u16() == 401 && text.trim().is_empty() {
+            " — проверьте onec_user/onec_password в настройках сервера OpenCode (в базе нет такого пользователя или неверный пароль)".to_string()
+        } else {
+            String::new()
+        };
+        let detail = if text.trim().is_empty() {
+            String::new()
+        } else {
+            format!(" — {}", text.chars().take(500).collect::<String>())
+        };
+        return Err((
+            StatusCode::BAD_GATEWAY,
+            format!("1С tools/list ({rpc_url}): HTTP {status}{hint}{detail}"),
+        )
+            .into_response());
+    }
     let body: Value = resp
         .json()
         .await
-        .map_err(|e| (status, format!("1С: ответ не JSON: {e}")).into_response())?;
-    if !status.is_success() || body.get("error").is_some() {
+        .map_err(|e| (StatusCode::BAD_GATEWAY, format!("1С tools/list: ответ не JSON: {e}")).into_response())?;
+    if body.get("error").is_some() {
         return Err((
-            status,
-            format!("1С tools/list: {}", serde_json::to_string(&body).unwrap_or_default()),
+            StatusCode::BAD_GATEWAY,
+            format!(
+                "1С tools/list: {}",
+                serde_json::to_string(&body["error"]).unwrap_or_default()
+            ),
         )
             .into_response());
     }
@@ -1565,12 +1589,29 @@ pub async fn tools_test(
         .await
         .map_err(|e| (StatusCode::BAD_GATEWAY, format!("1С: {e}")).into_response())?;
     let status = resp.status();
+    // Статус 1С не прокидываем (см. tools_sync): ошибки → 502.
+    if !status.is_success() {
+        let text = resp.text().await.unwrap_or_default();
+        return Err((
+            StatusCode::BAD_GATEWAY,
+            format!(
+                "1С tools/call ({rpc_url}): HTTP {}{}",
+                status,
+                if text.trim().is_empty() {
+                    String::new()
+                } else {
+                    format!(" — {}", text.chars().take(500).collect::<String>())
+                }
+            ),
+        )
+            .into_response());
+    }
     let body: Value = resp
         .json()
         .await
-        .map_err(|e| (status, format!("1С: ответ не JSON: {e}")).into_response())?;
+        .map_err(|e| (StatusCode::BAD_GATEWAY, format!("1С tools/call: ответ не JSON: {e}")).into_response())?;
     Ok(Json(json!({
-        "ok": status.is_success(),
+        "ok": true,
         "status": status.as_u16(),
         "elapsed_ms": started.elapsed().as_millis() as u64,
         "result": body,

@@ -20,6 +20,28 @@ export function setToken(token: string | null) {
   window.dispatchEvent(new Event('ai1c:token'));
 }
 
+/** При 401 проверяем, жива ли сессия (GET /auth/me): если да — не сбрасываем
+ *  токен, а возвращаем ошибку про 401 на конкретном запросе. Иначе сервер мог
+ *  вернуть 401 «насквозь» из внешнего сервиса (например, 1С) и мы бы случайно
+ *  выкинули пользователя на экран логина. */
+async function handle401(path: string): Promise<never> {
+  const token = getToken();
+  if (token) {
+    try {
+      const me = await fetch(`${BASE}/api/admin/auth/me`, {
+        headers: { Authorization: `Bearer ${token}` },
+      });
+      if (me.ok) {
+        throw new Error(`Сервер вернул 401 на запросе ${path} — проверьте настройки и повторите`);
+      }
+    } catch (e) {
+      if (e instanceof Error && e.message.includes('401')) throw e;
+    }
+  }
+  setToken(null);
+  throw new Error('Unauthorized: invalid or missing API token');
+}
+
 async function request<T>(path: string, options?: RequestInit): Promise<T> {
   const headers: Record<string, string> = {
     'Content-Type': 'application/json',
@@ -29,8 +51,7 @@ async function request<T>(path: string, options?: RequestInit): Promise<T> {
   if (token) headers['Authorization'] = `Bearer ${token}`;
   const res = await fetch(`${BASE}/api/admin${path}`, { ...options, headers });
   if (res.status === 401) {
-    setToken(null);
-    throw new Error('Unauthorized: invalid or missing API token');
+    throw await handle401(path);
   }
   if (!res.ok) {
     const text = await res.text().catch(() => '');
@@ -65,8 +86,7 @@ export async function authFetch(path: string, options?: RequestInit): Promise<Re
   if (token) headers['Authorization'] = `Bearer ${token}`;
   const res = await fetch(`${BASE}/api/admin${path}`, { ...options, headers });
   if (res.status === 401) {
-    setToken(null);
-    throw new Error('Unauthorized: session expired, please log in again');
+    throw await handle401(path);
   }
   return res;
 }
