@@ -3,7 +3,8 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Скачать AI 1C</title>
+  <title>AI 1C — скачать</title>
+  <link rel="icon" type="image/png" href="/icon.png" />
   <style>
     :root {
       --bg: #0F2233;
@@ -44,10 +45,8 @@
 
     .head { display: flex; align-items: center; gap: 14px; margin-bottom: 8px; }
     .logo {
-      width: 44px; height: 44px; border-radius: 12px;
-      background: linear-gradient(135deg, var(--accent), #7C6BD5);
-      display: flex; align-items: center; justify-content: center;
-      font-weight: 700; font-size: 18px; color: #fff; letter-spacing: .5px;
+      width: 52px; height: 52px; border-radius: 13px;
+      object-fit: cover; display: block;
       flex-shrink: 0;
     }
     .title { font-size: 20px; font-weight: 600; letter-spacing: -.2px; }
@@ -109,9 +108,7 @@
     }
     @keyframes spin { to { transform: rotate(360deg); } }
 
-    .foot { text-align: center; color: var(--muted); font-size: 11.5px; margin-top: 24px; }
-    .foot a { color: var(--text-3); text-decoration: none; }
-    .foot a:hover { color: var(--accent); }
+
 
     @media (max-width: 480px) {
       .card { padding: 24px; }
@@ -129,9 +126,7 @@
         <div class="state-title">Загрузка…</div>
       </div>
     </div>
-    <div class="foot">
-      AI 1C Enterprise &middot; <a href="/">админка</a>
-    </div>
+
   </div>
 
   <script>
@@ -193,9 +188,9 @@
 
       card.innerHTML = `
         <div class="head">
-          <div class="logo">AI</div>
+          <img class="logo" src="/icon.png" alt="AI 1C" />
           <div>
-            <div class="title">AI 1C Enterprise</div>
+            <div class="title">AI 1C</div>
             <div class="subtitle">Десктопный клиент</div>
           </div>
         </div>

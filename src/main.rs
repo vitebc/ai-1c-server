@@ -162,9 +162,10 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
                 let assets_dir = ServeDir::new(format!("{admin_dir}/assets"));
                 let index_path = format!("{admin_dir}/index.html");
                 let download_path = format!("{admin_dir}/download.html");
+                let icon_path = format!("{admin_dir}/icon.png");
                 app = app
                     .nest_service("/assets", assets_dir)
-                    // Страница скачивания: отдельный HTML из dist (public/download.html).
+                    // Страница скачивания (public/download.html).
                     .route(
                         "/download.html",
                         axum::routing::get(move || {
@@ -174,6 +175,24 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
                                     Ok(bytes) => (
                                         StatusCode::OK,
                                         [("content-type", "text/html; charset=utf-8")],
+                                        bytes,
+                                    )
+                                        .into_response(),
+                                    Err(_) => (StatusCode::NOT_FOUND, "Not found").into_response(),
+                                }
+                            }
+                        }),
+                    )
+                    // Иконка приложения (public/icon.png) — для страницы скачивания и favicon.
+                    .route(
+                        "/icon.png",
+                        axum::routing::get(move || {
+                            let icon_path = icon_path.clone();
+                            async move {
+                                match tokio::fs::read(&icon_path).await {
+                                    Ok(bytes) => (
+                                        StatusCode::OK,
+                                        [("content-type", "image/png")],
                                         bytes,
                                     )
                                         .into_response(),
