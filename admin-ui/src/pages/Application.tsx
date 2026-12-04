@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Upload, Trash2, Pencil, Eye, EyeOff, RefreshCw, Search, Bug } from 'lucide-react';
-import { api, getToken } from '../api/client';
+import { api, authFetch, getToken } from '../api/client';
 import type { AppClient, AppRelease, AppSettings, BugReport, BugReportDetail, BugReportStatus } from '../types';
 import { t } from '../i18n';
 import { errText } from '../errors';
@@ -512,25 +512,43 @@ function ReportsTab({ setError }: { setError: (s: string) => void }) {
 }
 
 // Превью вложения: клик открывает полноразмерную картинку в новой вкладке.
-// <img> сам по себе не может унести Authorization — поэтому превью рисуем
-// только если загрузка прошла; при ошибке (401/404) показываем заглушку с именем.
-function AttachmentThumb({ url, name }: { url: string; name: string }) {
-  const [ok, setOk] = useState(true);
-  if (!ok) {
+// <img> не может унести Authorization — грузим файл через authFetch (JWT)
+// и рисуем из ObjectURL; при ошибке (401/404) показываем заглушку с именем.
+function AttachmentThumb({ id, name }: { id: number; name: string }) {
+  const [src, setSrc] = useState<string | null>(null);
+  const [failed, setFailed] = useState(false);
+
+  useEffect(() => {
+    let objectUrl: string | null = null;
+    authFetch(`/app/bug-reports/${id}/files/${encodeURIComponent(name)}`)
+      .then(res => {
+        if (!res.ok) throw new Error(String(res.status));
+        return res.blob();
+      })
+      .then(blob => { objectUrl = URL.createObjectURL(blob); setSrc(objectUrl); })
+      .catch(() => setFailed(true));
+    return () => { if (objectUrl) URL.revokeObjectURL(objectUrl); };
+  }, [id, name]);
+
+  if (failed) {
     return (
-      <a href={url} target="_blank" rel="noreferrer"
-        className="flex items-center gap-2 rounded-lg border border-slate-300 dark:border-slate-700 px-3 py-2 text-xs hover:bg-slate-100 dark:hover:bg-slate-900">
+      <span className="flex items-center gap-2 rounded-lg border border-slate-300 dark:border-slate-700 px-3 py-2 text-xs">
         <span className="text-slate-400">⚠</span>
         <span className="font-mono break-all max-w-[280px]">{name}</span>
-      </a>
+      </span>
+    );
+  }
+  if (!src) {
+    return (
+      <div className="h-24 w-36 rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-100 dark:bg-slate-900 animate-pulse" />
     );
   }
   return (
-    <a href={url} target="_blank" rel="noreferrer" title={name}
+    <button type="button" title={name} onClick={() => window.open(src, '_blank')}
       className="block rounded-lg border border-slate-300 dark:border-slate-700 overflow-hidden hover:opacity-80 transition-opacity">
-      <img src={url} alt={name} loading="lazy" onError={() => setOk(false)}
+      <img src={src} alt={name} loading="lazy"
         className="h-24 w-auto max-w-[240px] object-cover" />
-    </a>
+    </button>
   );
 }
 
@@ -554,7 +572,7 @@ function ReportDetailModal({ detail, onClose, onStatus }: {
           <Field label={t.appSec.attachments}>
             <div className="flex gap-2 flex-wrap">
               {r.attachments.map(name => (
-                <AttachmentThumb key={name} url={api.bugReportFileUrl(r.id, name)} name={name} />
+                <AttachmentThumb key={name} id={r.id} name={name} />
               ))}
             </div>
           </Field>
