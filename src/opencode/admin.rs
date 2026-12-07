@@ -295,10 +295,21 @@ pub async fn get_by_id(
     }
 }
 
+/// Ответ создания: строка сервера + порт, compose-сервис и предупреждения
+/// (ошибки compose/.env/docker не блокируют создание — только лог/ответ).
+#[derive(Debug, Serialize)]
+pub struct CreateServerResponse {
+    pub server: ServerRow,
+    pub port: u16,
+    pub compose_service: String,
+    #[serde(default)]
+    pub warnings: Vec<String>,
+}
+
 pub async fn create(
     State(state): State<Arc<AppState>>,
     Json(body): Json<ServerBody>,
-) -> Result<Json<ServerRow>, axum::response::Response> {
+) -> Result<Json<CreateServerResponse>, axum::response::Response> {
     use axum::response::IntoResponse;
     if !valid_name(&body.name) {
         return Err(BadRequest(
@@ -337,6 +348,24 @@ pub async fn create(
         ))
         .into_response());
     }
+    // Порт и URL: следующий свободный (начальный из настроек шлюза).
+    let port = next_port(&db, &root);
+    let url = format!("http://127.0.0.1:{port}");
+    // Пароль Basic-auth: заданный или сгенерированный (в .env для compose).
+    let password = body.password.clone().filter(|p| !p.trim().is_empty()).unwrap_or_else(|| {
+        format!("oc-{}", uuid::Uuid::new_v4().simple())
+    });
+    // Compose: сервис + профиль. Дефолт — server-<name> / <name>.
+    let compose_service = body
+        .compose_service
+        .clone()
+        .filter(|s| !s.trim().is_empty())
+        .unwrap_or_else(|| format!("server-{}", body.name));
+    let compose_profile = body
+        .compose_profile
+        .clone()
+        .filter(|s| !s.trim().is_empty())
+        .unwrap_or_else(|| body.name.clone());
     db.conn
         .execute(
             "INSERT INTO opencode_servers (id, name, title, config_dir, url, username, password, bases, compose_service, compose_profile, onec_user, onec_password, enabled, is_default, visible_agents, code_indexes)
@@ -346,12 +375,12 @@ pub async fn create(
                 body.name,
                 body.title.unwrap_or_default(),
                 config_dir.to_string_lossy().to_string(),
-                body.url.trim_end_matches('/'),
+                url,
                 body.username.unwrap_or_else(|| "opencode".into()),
-                body.password.clone().unwrap_or_default(),
+                password,
                 serde_json::to_string(&body.bases.clone().unwrap_or_default()).unwrap_or_else(|_| "[]".into()),
-                body.compose_service.clone().unwrap_or_default(),
-                body.compose_profile.clone().unwrap_or_default(),
+                compose_service,
+                compose_profile,
                 body.onec_user.clone().unwrap_or_default(),
                 body.onec_password.clone().unwrap_or_default(),
                 body.enabled as i32,
@@ -368,11 +397,45 @@ pub async fn create(
         );
     }
     drop(db);
-    // Подготовить каталог конфигурации.
+    // Подготовить каталоги: config/<name> + projects/<name>.
     let _ = std::fs::create_dir_all(&config_dir);
-    get_by_id(State(state), AxPath(id))
+    let _ = std::fs::create_dir_all(root.join("projects").join(&body.name));
+    // Compose-сервис, пароль в .env, автозапуск контейнера.
+    let mut warnings: Vec<String> = Vec::new();
+    if let Err(e) = add_compose_service(&root, &compose_service, &compose_profile, &body.name, port) {
+        warnings.push(format!("compose: {e}"));
+    }
+    if let Err(e) = set_env_password(&root, &body.name, &password) {
+        warnings.push(format!(".env: {e}"));
+    }
+    let up_out = compose(
+        &root,
+        &[
+            "up",
+            "-d",
+            "--profile",
+            &compose_profile,
+            &compose_service,
+        ],
+    )
+    .await;
+    match up_out {
+        Ok((true, _)) => {}
+        Ok((false, text)) => warnings.push(format!("docker compose up: {}", text.trim())),
+        Err(e) => warnings.push(format!("docker compose up: {e}")),
+    }
+    if !warnings.is_empty() {
+        tracing::warn!("opencode create {}: {}", body.name, warnings.join("; "));
+    }
+    let Json(row) = get_by_id(State(state), AxPath(id))
         .await
-        .map_err(|_| AppError::msg("не удалось сохранить сервер").into_response())
+        .map_err(|_| AppError::msg("не удалось сохранить сервер").into_response())?;
+    Ok(Json(CreateServerResponse {
+        server: row,
+        port,
+        compose_service,
+        warnings,
+    }))
 }
 
 pub async fn update(
@@ -472,20 +535,245 @@ pub async fn delete(
     AxPath(id): AxPath<String>,
 ) -> Result<Json<Value>, axum::response::Response> {
     use axum::response::IntoResponse;
+    // Сначала читаем строку (compose-сервис/профиль/имя), потом удаляем.
+    let (row, root) = {
+        let db = state.db.lock().await;
+        let row = match read_row(&db, &id) {
+            Some(r) => r,
+            None => return Err(NotFound.into_response()),
+        };
+        (row, project_root(&db))
+    };
     let db = state.db.lock().await;
-    let changes = db
-        .conn
-        .execute("DELETE FROM opencode_servers WHERE id = ?1 OR name = ?1", [&id])
+    db.conn
+        .execute("DELETE FROM opencode_servers WHERE id = ?1", [&row.id])
         .map_err(|e| AppError::msg(e.to_string()).into_response())?;
-    if changes == 0 {
-        return Err(NotFound.into_response());
+    drop(db);
+    // Очистка compose: остановить контейнер, удалить сервис + volume + пароль из .env.
+    // Каталог config/<name> не трогаем (файлы конфигурации остаются).
+    let mut warnings: Vec<String> = Vec::new();
+    if !row.compose_service.is_empty() {
+        let args = [
+            "rm",
+            "-f",
+            "--profile",
+            row.compose_profile.as_str(),
+            &row.compose_service,
+        ];
+        match compose(&root, &args).await {
+            Ok((false, text)) => warnings.push(format!("docker compose rm: {}", text.trim())),
+            Err(e) => warnings.push(format!("docker compose rm: {e}")),
+            _ => {}
+        }
+        if let Err(e) = remove_compose_service(&root, &row.compose_service, &row.name) {
+            warnings.push(format!("compose: {e}"));
+        }
+        if let Err(e) = remove_env_password(&root, &row.name) {
+            warnings.push(format!(".env: {e}"));
+        }
     }
-    Ok(Json(json!({ "ok": true, "id": id })))
+    if !warnings.is_empty() {
+        tracing::warn!("opencode delete {}: {}", row.name, warnings.join("; "));
+    }
+    Ok(Json(json!({ "ok": true, "id": row.id, "warnings": warnings })))
 }
 
 // ─── compose lifecycle / logs ───────────────────────────────────────
 
 const CMD_TIMEOUT: Duration = Duration::from_secs(120);
+
+/// Начальный порт для новых серверов (server_settings `opencode_base_port`,
+/// дефолт 4040). Фактический порт = max(начальный, max_занятый + 1).
+pub fn base_port(db: &crate::db::Database) -> u16 {
+    db.conn
+        .query_row(
+            "SELECT value FROM server_settings WHERE key = 'opencode_base_port'",
+            [],
+            |row| row.get::<_, String>(0),
+        )
+        .ok()
+        .and_then(|v| v.trim().parse().ok())
+        .unwrap_or(4040)
+}
+
+/// Занятые порты OpenCode: все `ports: ["NNNN:..."]` из docker-compose.yml
+/// (корень + dev/) и хост-порты из URL строк opencode_servers.
+pub fn used_ports(db: &crate::db::Database, root: &Path) -> Vec<u16> {
+    let mut ports = std::collections::BTreeSet::new();
+    for f in [root.join("docker-compose.yml"), root.join("dev/docker-compose.yml")] {
+        if let Ok(text) = std::fs::read_to_string(&f) {
+            // Строки вида: ports: ["4040:4096"]
+            for line in text.lines() {
+                let line = line.trim();
+                let Some(rest) = line.strip_prefix("ports:") else { continue };
+                let rest = rest.trim().trim_start_matches('[').trim();
+                // "4040:4096" (возможно в кавычках, дальше — запятая/закрытие)
+                let digits: String = rest.chars().take_while(|c| c.is_ascii_digit()).collect();
+                if !digits.is_empty() {
+                    if let Ok(p) = digits.parse::<u16>() {
+                        ports.insert(p);
+                    }
+                }
+            }
+        }
+    }
+    if let Ok(urls) = db
+        .conn
+        .prepare("SELECT url FROM opencode_servers")
+        .and_then(|mut s| s.query_map([], |r| r.get::<_, String>(0)).map(|rows| rows.flatten().collect::<Vec<_>>()))
+    {
+        for u in urls {
+            if let Some(host_port) = u.split(':').last() {
+                if let Ok(p) = host_port.trim_end_matches('/').parse::<u16>() {
+                    ports.insert(p);
+                }
+            }
+        }
+    }
+    ports.into_iter().collect()
+}
+
+/// Следующий свободный порт: max(начальный, max_занятый + 1).
+pub fn next_port(db: &crate::db::Database, root: &Path) -> u16 {
+    let base = base_port(db);
+    let used = used_ports(db, root);
+    let mut p = base;
+    while used.contains(&p) {
+        p += 1;
+    }
+    p
+}
+
+/// Добавить сервис в docker-compose.yml (корень проекта) по шаблону
+/// существующих: блок services + named volume. Возвращает имя сервиса.
+fn add_compose_service(
+    root: &Path,
+    service: &str,
+    profile: &str,
+    name: &str,
+    port: u16,
+) -> Result<(), String> {
+    let path = root.join("docker-compose.yml");
+    let text = std::fs::read_to_string(&path).map_err(|e| format!("не читается {}: {e}", path.display()))?;
+    if text.contains(&format!("\n  {service}:\n")) {
+        return Err(format!("сервис {service} уже есть в docker-compose.yml"));
+    }
+    let block = format!(
+        "\n  {service}:\n    <<: *common\n    container_name: 1c-opencode-{container}\n    profiles: [\"{profile}\"]\n    command: [\"serve\", \"--port\", \"4096\", \"--hostname\", \"0.0.0.0\"]\n    ports: [\"{port}:4096\"]\n    environment:\n      OPENCODE_PASSWORD: \"${{{env_key}}}\n    volumes:\n      - ./projects/{name}:/work\n      - opencode-{name}:/root/.local/share/opencode\n      - ./config/{name}:/root/.config/opencode\n    working_dir: /work",
+        container = service.strip_prefix("server-").unwrap_or(service),
+        env_key = name.to_uppercase().replace('-', "_"),
+    );
+    // Вставка в конец секции services — перед топ-уровневым ключом (volumes:).
+    let mut out = text.trim_end_matches('\n').to_string();
+    if let Some(pos) = out.find("\nvolumes:") {
+        out.insert_str(pos + 1, &block);
+    } else {
+        // Нет секции volumes — добавляем её вместе с блоком.
+        out.push_str(&block);
+        out.push_str("\n\nvolumes:\n");
+    }
+    if !out.contains(&format!("  opencode-{name}:\n")) && !out.contains(&format!("  opencode-{name}:")) {
+        // Добавляем named volume в конец файла (в секцию volumes).
+        out.push_str(&format!("  opencode-{name}:\n"));
+    }
+    std::fs::write(&path, &out).map_err(|e| format!("не пишется {}: {e}", path.display()))?;
+    Ok(())
+}
+
+/// Удалить сервис из docker-compose.yml: блок в services + named volume.
+fn remove_compose_service(root: &Path, service: &str, name: &str) -> Result<(), String> {
+    let path = root.join("docker-compose.yml");
+    if !path.is_file() {
+        return Ok(()); // compose нет — нечего чистить
+    }
+    let text = std::fs::read_to_string(&path).map_err(|e| e.to_string())?;
+    let mut out = text.clone();
+    // Блок сервиса: от "  <service>:" до следующего топ-уровневого ключа или конца services.
+    if let Some(start) = out.find(&format!("\n  {service}:\n")) {
+        let rest = &out[start + 1..];
+        // Конец блока — первая строка с indent <= 2, начинающаяся с буквы (новый сервис/ключ),
+        // или "\nvolumes:".
+        let end_rel = rest
+            .find("\nvolumes:")
+            .or_else(|| {
+                rest.split('\n')
+                    .enumerate()
+                    .skip(1)
+                    .find(|(_, line)| {
+                        !line.is_empty()
+                            && !line.starts_with("  ")
+                            && line.chars().next().map_or(false, |c| c.is_ascii_alphabetic())
+                    })
+                    .map(|(i, _)| i + rest[..i].matches('\n').count())
+            });
+        let end = start + 1 + match end_rel {
+            Some(e) => e,
+            None => rest.len(),
+        };
+        out.replace_range(start..end, "\n");
+    }
+    // Named volume.
+    for line in [format!("\n  opencode-{name}:"), format!("  opencode-{name}:")] {
+        if let Some(pos) = out.find(&line) {
+            let line_end = out[pos..].find('\n').map(|e| pos + e).unwrap_or(out.len());
+            out.replace_range(pos..line_end, "");
+            break;
+        }
+    }
+    std::fs::write(&path, &out).map_err(|e| e.to_string())?;
+    Ok(())
+}
+
+/// Строка пароля в .env (корень проекта): `<ИМЯ_UPPER>_OPENCODE_PASSWORD=...`.
+fn env_password_key(name: &str) -> String {
+    format!("{}_OPENCODE_PASSWORD", name.to_uppercase().replace('-', "_"))
+}
+
+fn set_env_password(root: &Path, name: &str, password: &str) -> Result<(), String> {
+    let path = root.join(".env");
+    let key = env_password_key(name);
+    let mut text = std::fs::read_to_string(&path).unwrap_or_default();
+    if let Some(pos) = text.find(&format!("{key}=")) {
+        // Есть строка — заменяем до конца строки.
+        let line_end = text[pos..].find('\n').map(|e| pos + e).unwrap_or(text.len());
+        text.replace_range(pos..line_end, &format!("{key}={password}"));
+    } else {
+        if !text.ends_with('\n') && !text.is_empty() {
+            text.push('\n');
+        }
+        text.push_str(&format!("{key}={password}\n"));
+    }
+    std::fs::write(&path, &text).map_err(|e| e.to_string())?;
+    Ok(())
+}
+
+fn remove_env_password(root: &Path, name: &str) -> Result<(), String> {
+    let path = root.join(".env");
+    if !path.is_file() {
+        return Ok(());
+    }
+    let key = env_password_key(name);
+    let text = std::fs::read_to_string(&path).map_err(|e| e.to_string())?;
+    if let Some(pos) = text.find(&format!("{key}=")) {
+        let line_start = text[..pos].rfind('\n').map(|e| e + 1).unwrap_or(0);
+        let line_end = text[pos..].find('\n').map(|e| pos + e).unwrap_or(text.len());
+        let mut out = text.clone();
+        out.replace_range(line_start..line_end, "");
+        std::fs::write(&path, &out).map_err(|e| e.to_string())?;
+    }
+    Ok(())
+}
+
+/// Следующий свободный порт (для UI-предпросмотра) + начальный из настроек.
+pub async fn next_port_preview(State(state): State<Arc<AppState>>) -> Json<Value> {
+    let (base, used, next) = {
+        let db = state.db.lock().await;
+        let root = project_root(&db);
+        (base_port(&db), used_ports(&db, &root), next_port(&db, &root))
+    };
+    Json(json!({ "base_port": base, "used_ports": used, "next_port": next }))
+}
+
 
 async fn compose(root: &Path, args: &[&str]) -> Result<(bool, String), String> {
     let mut cmd = tokio::process::Command::new("docker");
@@ -2580,6 +2868,7 @@ pub async fn mcp_options(
 pub fn routes() -> Router<Arc<AppState>> {
     Router::new()
         .route("/servers", get(list).post(create))
+        .route("/servers/next-port", get(next_port_preview))
         .route(
             "/servers/{id}",
             get(get_by_id).put(update).delete(delete),

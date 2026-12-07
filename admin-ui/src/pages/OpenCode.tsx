@@ -153,6 +153,7 @@ function GatewayTab() {
   // Настройки (server_settings).
   const [gwUrl, setGwUrl] = useState('');
   const [rootDir, setRootDir] = useState('');
+  const [basePort, setBasePort] = useState('');
   const [pw, setPw] = useState('');          // PEPK-токен контейнера (только /onec/rpc)
   const [ai1c, setAi1c] = useState('');      // токен AI-1C (анонимный режим)
   const [ai1cSet, setAi1cSet] = useState(false);
@@ -165,6 +166,7 @@ function GatewayTab() {
       setSt(s);
       setGwUrl(s.gateway_url || '');
       setRootDir(s.project_root || '');
+      try { setBasePort(String((await api.getOpencodeNextPort()).base_port)); } catch { /* пусто = дефолт */ }
       const vt = await api.getAi1cToken();
       setAi1cSet(vt.token_set);
     } catch (e) { setErr(errText(e, 'Ошибка статуса')); }
@@ -177,6 +179,8 @@ function GatewayTab() {
     try {
       if (gwUrl.trim()) await api.putSetting('opencode_gateway_url', gwUrl.trim());
       if (rootDir.trim()) await api.putSetting('opencode_project_root', rootDir.trim());
+      const bp = parseInt(basePort, 10);
+      if (Number.isFinite(bp) && bp > 0) await api.putSetting('opencode_base_port', String(bp));
       if (pw !== '') await api.putSetting('opencode_gateway_password', pw);
       setPw('');
       // Токен AI-1C: пустая строка = не трогать; «__clear__» = очистить; иначе — установить.
@@ -250,6 +254,9 @@ function GatewayTab() {
               <FolderOpen size={15} /> {t.mcp.browse}
             </Btn>
           </div>
+        </Field>
+        <Field label={t.opencode.basePortSetting} hint={t.opencode.basePortHint}>
+          <TextInput mono value={basePort} onChange={e => setBasePort(e.target.value.replace(/[^0-9]/g, ''))} placeholder="4040" className="w-32" />
         </Field>
         <Field label={t.opencode.pepekSetting} hint={t.opencode.pepekHint}>
           <TextInput type="password" value={pw} onChange={e => setPw(e.target.value)} placeholder={st.password_set ? '•••••• (установлен)' : ''} />
@@ -364,6 +371,11 @@ const emptyForm: ServerForm = {
   visible_agents: [], code_indexes: [],
 };
 
+/// Следующий свободный порт (для предпросмотра в форме нового сервера).
+async function loadNextPort(): Promise<number | null> {
+  try { return (await api.getOpencodeNextPort()).next_port; } catch { return null; }
+}
+
 /// Старый формат строки ["имя"] → новый {name, title}.
 function normalizeBases(bases: Array<string | OnecBase> | undefined): OnecBase[] {
   return (bases || []).map(b => typeof b === 'string' ? { name: b, title: '' } : { name: b.name, title: b.title || '' });
@@ -379,8 +391,19 @@ function ServersTab({ servers, onChanged, onPick, selId }: { servers: OpencodeSe
   const [browseDir, setBrowseDir] = useState(false);
 
   const [agentNames, setAgentNames] = useState<string[]>([]);
+  const [nextPort, setNextPort] = useState<number | null>(null);
 
-  function openNew() { setEditingId(null); setForm({ ...emptyForm }); setAgentNames([]); }
+  async function openNew() {
+    setEditingId(null);
+    setForm({ ...emptyForm });
+    setAgentNames([]);
+    // Предпросмотр следующего свободного порта (начальный — из настроек шлюза).
+    const p = await loadNextPort();
+    if (p !== null) {
+      setNextPort(p);
+      setForm(f => f ? { ...f, url: `http://127.0.0.1:${p}` } : f);
+    }
+  }
   async function openEdit(s: OpencodeServer) {
     setEditingId(s.id);
     setForm({
@@ -408,13 +431,16 @@ function ServersTab({ servers, onChanged, onPick, selId }: { servers: OpencodeSe
         enabled: form.enabled, is_default: form.is_default,
         visible_agents: form.visible_agents, code_indexes: form.code_indexes,
       };
-      if (editingId) await api.updateOpencodeServer(editingId, payload);
-      else {
+      if (editingId) {
+        await api.updateOpencodeServer(editingId, payload);
+        setMsg('Сохранено');
+      } else {
         const created = await api.createOpencodeServer(payload);
-        onPick(created.id);
+        onPick(created.server.id);
+        const w = (created.warnings || []).join('; ');
+        setMsg(`Сервер добавлен: порт ${created.port}, compose-сервис ${created.compose_service}.${w ? ` ⚠ ${w}` : ''}`);
       }
       setForm(null);
-      setMsg('Сохранено');
       onChanged();
     } catch (e) { setErr(errText(e, 'Ошибка')); }
   }
@@ -500,7 +526,16 @@ function ServersTab({ servers, onChanged, onPick, selId }: { servers: OpencodeSe
                 </Btn>
               </div>
             </Field>
-            <Field label={t.opencode.url}><TextInput value={form.url} mono onChange={e => setForm({ ...form, url: e.target.value })} /></Field>
+            <Field label={t.opencode.url}>
+              <div className="flex gap-2">
+                {!editingId && nextPort !== null && (
+                  <span className="inline-flex items-center px-2.5 rounded-lg border border-slate-300 dark:border-slate-700 text-xs text-slate-500 dark:text-slate-400 shrink-0" title={t.opencode.portHint}>
+                    {t.opencode.portLabel}: <span className="font-medium ml-1">{nextPort}</span>
+                  </span>
+                )}
+                <TextInput value={form.url} mono onChange={e => setForm({ ...form, url: e.target.value })} />
+              </div>
+            </Field>
             <Field label={t.opencode.username}><TextInput value={form.username} mono onChange={e => setForm({ ...form, username: e.target.value })} /></Field>
             <Field label={editingId ? t.opencode.passwordKeep : t.opencode.password}><TextInput type="password" value={form.password} onChange={e => setForm({ ...form, password: e.target.value })} /></Field>
             <Field label={t.opencode.bases} hint={t.opencode.basesHint}>

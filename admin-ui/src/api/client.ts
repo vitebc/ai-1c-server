@@ -390,7 +390,9 @@ export const api = {
     request<{ ts: string; level: string; target: string; msg: string }[]>(`/opencode/logs?limit=${limit}`),
   getOpencodeServers: () => request<import('../types').OpencodeServer[]>('/opencode/servers'),
   createOpencodeServer: (data: Partial<import('../types').OpencodeServer>) =>
-    request<import('../types').OpencodeServer>('/opencode/servers', { method: 'POST', body: JSON.stringify(data) }),
+    request<{ server: import('../types').OpencodeServer; port: number; compose_service: string; warnings: string[] }>('/opencode/servers', { method: 'POST', body: JSON.stringify(data) }),
+  getOpencodeNextPort: () =>
+    request<{ base_port: number; used_ports: number[]; next_port: number }>('/opencode/servers/next-port'),
   updateOpencodeServer: (id: string, data: Partial<import('../types').OpencodeServer>) =>
     request<import('../types').OpencodeServer>(`/opencode/servers/${id}`, { method: 'PUT', body: JSON.stringify(data) }),
   deleteOpencodeServer: (id: string) => request<void>(`/opencode/servers/${id}`, { method: 'DELETE' }),
