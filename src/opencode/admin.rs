@@ -408,13 +408,14 @@ pub async fn create(
     if let Err(e) = set_env_password(&root, &body.name, &password) {
         warnings.push(format!(".env: {e}"));
     }
+    // --profile перед подкомандой (docker compose [options] <command>).
     let up_out = compose(
         &root,
         &[
-            "up",
-            "-d",
             "--profile",
             &compose_profile,
+            "up",
+            "-d",
             &compose_service,
         ],
     )
@@ -553,11 +554,12 @@ pub async fn delete(
     // Каталог config/<name> не трогаем (файлы конфигурации остаются).
     let mut warnings: Vec<String> = Vec::new();
     if !row.compose_service.is_empty() {
+        // --profile перед подкомандой (docker compose [options] <command>).
         let args = [
-            "rm",
-            "-f",
             "--profile",
             row.compose_profile.as_str(),
+            "rm",
+            "-f",
             &row.compose_service,
         ];
         match compose(&root, &args).await {
@@ -597,24 +599,48 @@ pub fn base_port(db: &crate::db::Database) -> u16 {
 }
 
 /// Занятые порты OpenCode: все `ports: ["NNNN:..."]` из docker-compose.yml
-/// (корень + dev/) и хост-порты из URL строк opencode_servers.
+/// (корень + dev/ — оба окружения делят один хост, порты должны различаться)
+/// и хост-порты из URL строк opencode_servers.
 pub fn used_ports(db: &crate::db::Database, root: &Path) -> Vec<u16> {
     let mut ports = std::collections::BTreeSet::new();
-    for f in [root.join("docker-compose.yml"), root.join("dev/docker-compose.yml")] {
-        if let Ok(text) = std::fs::read_to_string(&f) {
-            // Строки вида: ports: ["4040:4096"]
-            for line in text.lines() {
-                let line = line.trim();
-                let Some(rest) = line.strip_prefix("ports:") else { continue };
-                let rest = rest.trim().trim_start_matches('[').trim();
-                // "4040:4096" (возможно в кавычках, дальше — запятая/закрытие)
-                let digits: String = rest.chars().take_while(|c| c.is_ascii_digit()).collect();
-                if !digits.is_empty() {
-                    if let Ok(p) = digits.parse::<u16>() {
-                        ports.insert(p);
+    // Оба compose-файла: корень (prod) и dev/ — независимо от того, где root
+    // (root может быть и prod-корнем, и самим dev-каталогом).
+    let mut candidates: Vec<PathBuf> = vec![root.join("docker-compose.yml")];
+    for cand in [
+        Some(root.join("dev/docker-compose.yml")),
+        root.parent().map(|p| p.join("dev/docker-compose.yml")),
+        root.parent().map(|p| p.join("docker-compose.yml")),
+    ]
+    .into_iter()
+    .flatten()
+    {
+        if !candidates.contains(&cand) && cand.is_file() {
+            candidates.push(cand);
+        }
+    }
+    for f in &candidates {
+        match std::fs::read_to_string(f) {
+            Ok(text) => {
+                // Строки вида: ports: ["4040:4096"] (хост-порт до двоеточия).
+                for line in text.lines() {
+                    let line = line.trim();
+                    let Some(rest) = line.strip_prefix("ports:") else { continue };
+                    let rest = rest.trim().trim_start_matches('[').trim();
+                    // "4040:4096" (возможно в кавычках, дальше — запятая/закрытие):
+                    // цифры хост-порта до первого двоеточия.
+                    let digits: String = rest
+                        .chars()
+                        .take_while(|c| c.is_ascii_digit() || *c == '"' || *c == '\'')
+                        .filter(|c| c.is_ascii_digit())
+                        .collect();
+                    if !digits.is_empty() {
+                        if let Ok(p) = digits.parse::<u16>() {
+                            ports.insert(p);
+                        }
                     }
                 }
             }
+            Err(_) => {}
         }
     }
     if let Ok(urls) = db
@@ -658,23 +684,28 @@ fn add_compose_service(
     if text.contains(&format!("\n  {service}:\n")) {
         return Err(format!("сервис {service} уже есть в docker-compose.yml"));
     }
+    // Литерал ${KEY} в compose-шаблоне (конкатенация, без фигурных скобок в format!).
+    let env_key_upper = name.to_uppercase().replace('-', "_");
+    let env_ref = String::from("$").to_owned() + "{" + &env_key_upper + "}";
     let block = format!(
-        "\n  {service}:\n    <<: *common\n    container_name: 1c-opencode-{container}\n    profiles: [\"{profile}\"]\n    command: [\"serve\", \"--port\", \"4096\", \"--hostname\", \"0.0.0.0\"]\n    ports: [\"{port}:4096\"]\n    environment:\n      OPENCODE_PASSWORD: \"${{{env_key}}}\n    volumes:\n      - ./projects/{name}:/work\n      - opencode-{name}:/root/.local/share/opencode\n      - ./config/{name}:/root/.config/opencode\n    working_dir: /work",
+        "\n  {service}:\n    <<: *common\n    container_name: 1c-opencode-{container}\n    profiles: [\"{profile}\"]\n    command: [\"serve\", \"--port\", \"4096\", \"--hostname\", \"0.0.0.0\"]\n    ports: [\"{port}:4096\"]\n    environment:\n      OPENCODE_PASSWORD: \"{env_ref}\"\n    volumes:\n      - ./projects/{name}:/work\n      - opencode-{name}:/root/.local/share/opencode\n      - ./config/{name}:/root/.config/opencode\n    working_dir: /work\n",
         container = service.strip_prefix("server-").unwrap_or(service),
-        env_key = name.to_uppercase().replace('-', "_"),
     );
+    let volume_line = format!("  opencode-{name}:\n");
     // Вставка в конец секции services — перед топ-уровневым ключом (volumes:).
     let mut out = text.trim_end_matches('\n').to_string();
     if let Some(pos) = out.find("\nvolumes:") {
         out.insert_str(pos + 1, &block);
+        // Named volume в конец файла (в секцию volumes).
+        if !out.contains(&volume_line) {
+            out.push_str("\n");
+            out.push_str(&volume_line);
+        }
     } else {
         // Нет секции volumes — добавляем её вместе с блоком.
         out.push_str(&block);
-        out.push_str("\n\nvolumes:\n");
-    }
-    if !out.contains(&format!("  opencode-{name}:\n")) && !out.contains(&format!("  opencode-{name}:")) {
-        // Добавляем named volume в конец файла (в секцию volumes).
-        out.push_str(&format!("  opencode-{name}:\n"));
+        out.push_str("\nvolumes:\n");
+        out.push_str(&volume_line);
     }
     std::fs::write(&path, &out).map_err(|e| format!("не пишется {}: {e}", path.display()))?;
     Ok(())
@@ -712,12 +743,17 @@ fn remove_compose_service(root: &Path, service: &str, name: &str) -> Result<(), 
         };
         out.replace_range(start..end, "\n");
     }
-    // Named volume.
-    for line in [format!("\n  opencode-{name}:"), format!("  opencode-{name}:")] {
-        if let Some(pos) = out.find(&line) {
+    // Named volume (строка с indent 2; может быть последней строкой без \n —
+    // ищем по началу строки через предшествующий перевод).
+    let vol_prefix = format!("  opencode-{name}:");
+    while let Some(pos) = out.find(&vol_prefix) {
+        // Начало строки: предыдущий '\n' или начало файла.
+        let line_start = out[..pos].rfind('\n').map(|e| e + 1).unwrap_or(0);
+        if &out[line_start..line_start + vol_prefix.len()] == vol_prefix {
             let line_end = out[pos..].find('\n').map(|e| pos + e).unwrap_or(out.len());
-            out.replace_range(pos..line_end, "");
-            break;
+            out.replace_range(line_start..line_end, "");
+        } else {
+            break; // совпадение не в начале строки (например, внутри другого имени)
         }
     }
     std::fs::write(&path, &out).map_err(|e| e.to_string())?;
@@ -834,6 +870,7 @@ async fn lifecycle(
         ))
         .into_response());
     }
+    // --profile перед подкомандой (docker compose [options] <command>).
     let mut args: Vec<String> = vec![];
     if !profile.is_empty() {
         args.push("--profile".into());
