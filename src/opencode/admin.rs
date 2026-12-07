@@ -1669,6 +1669,9 @@ fn generate_plugin(
 // который подставляет JWT пользователя 1С из реестра сессий (per-user RLS).
 // Доступ к каждому тулзу гейтится правилами permissions: action «onec_<имя>»,
 // resource «*» — настраивается в админке, вкладка Агенты → Разрешения.
+// Префикс сервера (onec_{server}_) намеренно НЕ используется: UI и правила
+// агентов работают с onec_<имя>; у каждого OpenCode-сервера одна база,
+// контейнеры раздельные — изоляция по базам не нужна.
 import {{ Plugin }} from "@opencode/plugin";
 
 const GATEWAY = {gateway_url_json};
@@ -1705,9 +1708,9 @@ export default Plugin.define({{
           options: {{ namespace: "onec", codemode: false }},
           execute: async (input: any, context: any) => {{
             try {{
-              // Разрешения OpenCode: правило action «onec_{server}_<имя>» (или
+              // Разрешения OpenCode: правило action «onec_<имя>» (или
               // глобальное «*») — allow/ask/deny как у штатных тулзов.
-              await ctx.permission.assert({{ sessionID: context.sessionID, action: "onec_{server}_" + t.name, resources: ["*"] }});
+              await ctx.permission.assert({{ sessionID: context.sessionID, action: "onec_" + t.name, resources: ["*"] }});
               const headers: Record<string, string> = {{ "Content-Type": "application/json", "X-OpenCode-Token": TOKEN }};
               if (PEPK) headers["X-Onec-Pepek"] = PEPK;
               const r = await fetch(GATEWAY + "/onec/rpc", {{
