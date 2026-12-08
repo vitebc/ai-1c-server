@@ -17,6 +17,7 @@ echo "== Копирование в $PROD =="
 mkdir -p "$PROD"
 cp target/release/ai-1c-admin-v2 "$PROD/"
 cp -r migrations "$PROD/"
+cp -r admin-ui/dist "$PROD/"
 # data/ не копируем — используется общая БД из adminka/data
 
 echo "== Создание systemd сервиса =="
@@ -28,7 +29,7 @@ After=network.target
 [Service]
 Type=simple
 WorkingDirectory=$PROD
-ExecStart=$PROD/ai-1c-admin-v2 --data-dir $HOME/.config/ai-1c-server/adminka/data --http-port 9010
+ExecStart=$PROD/ai-1c-admin-v2 --data-dir $HOME/.config/ai-1c-server/adminka/data --http-port 9010 --admin-dir $PROD/dist
 Restart=on-failure
 RestartSec=5
 Environment=RUST_LOG=info
