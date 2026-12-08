@@ -1527,6 +1527,13 @@ pub async fn session_rounds(
     proxy_backend_path(&state, &format!("sessions/{session_id}/rounds"), &qs).await
 }
 
+pub async fn session_stats(
+    State(state): State<Arc<AppState>>,
+    Path(session_id): Path<u64>,
+) -> Json<Value> {
+    proxy_backend_path(&state, &format!("sessions/{session_id}/stats"), &HashMap::new()).await
+}
+
 // ─── База знаний (RAG) ───
 //
 // Прокси к /rag/* бэкенда: состояние корпуса, список и просмотр документов,

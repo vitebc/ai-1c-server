@@ -1,8 +1,8 @@
 import { Fragment, useCallback, useEffect, useState } from 'react';
-import { BarChart3, Users, Database, Bot, Clock, Zap, RefreshCw, X, AlertTriangle, ChevronDown, ChevronRight, Terminal } from 'lucide-react';
+import { BarChart3, Users, Database, Bot, Clock, Zap, RefreshCw, X, AlertTriangle, ChevronDown, ChevronRight, Terminal, MessageSquare, Wrench } from 'lucide-react';
 import Markdown from 'react-markdown';
 import { api } from '../api/client';
-import type { Me, StatsRequest, StatsSummary, ChatSessionItem, ChatSessionDetail, AgentRoundStep, OpencodeStatsData } from '../types';
+import type { Me, StatsRequest, StatsSummary, ChatSessionItem, ChatSessionDetail, AgentRoundStep, OpencodeStatsData, SessionStats } from '../types';
 import { t } from '../i18n';
 import { PageHeader, Card, CardBody, CardTitle, Badge, Btn, Select, Segmented, IconBtn } from '../components/ui';
 
@@ -18,6 +18,8 @@ function DialogsView({ fUser, fBase, fAgent }: { fUser: string; fBase: string; f
   // Трасс раундов сессии (agent_rounds): пусто для старых запросов.
   const [rounds, setRounds] = useState<AgentRoundStep[] | null>(null);
   const [expanded, setExpanded] = useState<Set<number>>(new Set());
+  // Детальная статистика сессии
+  const [stats, setStats] = useState<SessionStats | null>(null);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -40,11 +42,17 @@ function DialogsView({ fUser, fBase, fAgent }: { fUser: string; fBase: string; f
   const openDialog = async (id: number) => {
     setDetail(null);
     setRounds(null);
+    setStats(null);
     setExpanded(new Set());
     try {
-      const [m, r] = await Promise.all([api.getSessionMessages(id), api.getSessionRounds(id)]);
+      const [m, r, s] = await Promise.all([
+        api.getSessionMessages(id),
+        api.getSessionRounds(id),
+        api.getSessionStats(id),
+      ]);
       if (m.ok && m.data) setDetail(m.data);
       if (r.ok && r.data) setRounds(r.data.steps || []);
+      if (s.ok && s.data) setStats(s.data);
     } catch { /* ignore */ }
   };
 
@@ -73,7 +81,12 @@ function DialogsView({ fUser, fBase, fAgent }: { fUser: string; fBase: string; f
                   <th className="px-3 py-2">{t.stats.base}</th>
                   <th className="px-3 py-2">{t.stats.agent}</th>
                   <th className="px-3 py-2">{t.stats.sessionTitle}</th>
-                  <th className="px-3 py-2 text-right">{t.stats.messagesCol}</th>
+                  <th className="px-3 py-2 text-right" title="Сообщения (пользователь / ассистент)">
+                    <MessageSquare size={12} className="inline mr-1" />Сообщ.
+                  </th>
+                  <th className="px-3 py-2 text-right" title="Вызовы инструментов">
+                    <Wrench size={12} className="inline mr-1" />Инстр.
+                  </th>
                   <th className="px-3 py-2">{t.stats.lastMessage}</th>
                 </tr>
               </thead>
@@ -85,7 +98,15 @@ function DialogsView({ fUser, fBase, fAgent }: { fUser: string; fBase: string; f
                     <td className="px-3 py-2 font-mono">{s.base_name || '—'}</td>
                     <td className="px-3 py-2 font-mono">{s.agent_name || '—'}</td>
                     <td className="px-3 py-2 max-w-[280px] truncate" title={s.title || ''}>{s.title || '—'}</td>
-                    <td className="px-3 py-2 text-right font-mono">{s.message_count}</td>
+                    <td className="px-3 py-2 text-right font-mono whitespace-nowrap">
+                      {s.message_count}
+                      {s.user_message_count != null && s.assistant_message_count != null && (
+                        <span className="text-slate-400 dark:text-slate-500 ml-1">
+                          ({s.user_message_count}П/{s.assistant_message_count}А)
+                        </span>
+                      )}
+                    </td>
+                    <td className="px-3 py-2 text-right font-mono">{s.tool_calls_count ?? '—'}</td>
                     <td className="px-3 py-2 whitespace-nowrap font-mono text-[11px]">
                       {s.last_message_at ? new Date(s.last_message_at).toLocaleString('ru-RU', { day: '2-digit', month: '2-digit', year: '2-digit', hour: '2-digit', minute: '2-digit' }) : '—'}
                     </td>
@@ -138,6 +159,69 @@ function DialogsView({ fUser, fBase, fAgent }: { fUser: string; fBase: string; f
                 </div>
               ))}
             </div>
+
+            {/* Статистика сессии */}
+            {stats && (
+              <div className="border-t border-slate-200 dark:border-slate-700 px-5 py-3 bg-slate-50/50 dark:bg-slate-800/30">
+                <p className="text-[11px] font-semibold uppercase tracking-wide text-slate-400 dark:text-slate-500 mb-2">
+                  Статистика сессии
+                </p>
+                <div className="grid grid-cols-2 gap-3 text-[12px]">
+                  {/* Сообщения */}
+                  <div className="flex items-center gap-2">
+                    <MessageSquare size={14} className="text-blue-500" />
+                    <span className="text-slate-600 dark:text-slate-300">
+                      Сообщения: <strong>{stats.messages.total}</strong>
+                      <span className="text-slate-400 ml-1">({stats.messages.user}П / {stats.messages.assistant}А)</span>
+                    </span>
+                  </div>
+                  {/* Инструменты */}
+                  <div className="flex items-center gap-2">
+                    <Wrench size={14} className="text-emerald-500" />
+                    <span className="text-slate-600 dark:text-slate-300">
+                      Вызовы инструментов: <strong>{stats.tools.total_calls}</strong>
+                      {stats.tools.total_errors > 0 && (
+                        <span className="text-red-500 ml-1">({stats.tools.total_errors} ошибок)</span>
+                      )}
+                    </span>
+                  </div>
+                  {/* Токены */}
+                  {stats.tokens.total > 0 && (
+                    <div className="flex items-center gap-2 col-span-2">
+                      <Zap size={14} className="text-purple-500" />
+                      <span className="text-slate-600 dark:text-slate-300">
+                        Токены: <strong>{stats.tokens.total.toLocaleString()}</strong>
+                        <span className="text-slate-400 ml-1">
+                          ({stats.tokens.prompt.toLocaleString()} in / {stats.tokens.completion.toLocaleString()} out)
+                        </span>
+                      </span>
+                    </div>
+                  )}
+                </div>
+                {/* Топ инструментов */}
+                {stats.tools.by_name.length > 0 && (
+                  <div className="mt-3">
+                    <p className="text-[11px] font-medium text-slate-500 dark:text-slate-400 mb-1.5">Топ инструментов:</p>
+                    <div className="flex flex-wrap gap-1.5">
+                      {stats.tools.by_name.slice(0, 8).map(t => (
+                        <span key={t.name} className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-[11px]">
+                          <span className="font-mono text-slate-700 dark:text-slate-300">{t.name}</span>
+                          <span className="text-slate-400">×{t.count}</span>
+                          {t.error_count > 0 && (
+                            <span className="text-red-500 text-[10px]">({t.error_count}ош)</span>
+                          )}
+                        </span>
+                      ))}
+                      {stats.tools.by_name.length > 8 && (
+                        <span className="text-[11px] text-slate-400 px-2 py-0.5">
+                          +{stats.tools.by_name.length - 8} ещё
+                        </span>
+                      )}
+                    </div>
+                  </div>
+                )}
+              </div>
+            )}
 
             {/* Трасс раундов: шаги LLM + вызовы инструментов (agent_rounds) */}
             {rounds && rounds.length > 0 && (

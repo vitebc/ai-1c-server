@@ -390,11 +390,35 @@ export interface ChatSessionItem {
   created_at: string | null;
   last_message_at: string | null;
   message_count: number;
+  user_message_count?: number;
+  assistant_message_count?: number;
+  tool_calls_count?: number;
 }
 
 export interface ChatSessionDetail {
   session: ChatSessionItem;
   messages: { role: 'user' | 'assistant'; content: string; created_at: string | null }[];
+}
+
+/** Детальная статистика сессии — GET /sessions/{id}/stats. */
+export interface SessionStats {
+  session_id: number;
+  messages: {
+    user: number;
+    assistant: number;
+    total: number;
+  };
+  tools: {
+    total_calls: number;
+    total_errors: number;
+    by_name: { name: string; count: number; error_count: number }[];
+  };
+  tokens: {
+    prompt: number;
+    completion: number;
+    total: number;
+    requests_count: number;
+  };
 }
 
 /** Один шаг агентской петли (раунд LLM или вызов инструмента) — GET /sessions/{id}/rounds. */

@@ -453,6 +453,10 @@ pub fn routes() -> Router<Arc<AppState>> {
             "/agent-backend/sessions/{session_id}/rounds",
             get(agent_backend::session_rounds),
         )
+        .route(
+            "/agent-backend/sessions/{session_id}/stats",
+            get(agent_backend::session_stats),
+        )
         // База знаний (RAG): состояние корпуса, документы, поиск, переинжест.
         .route("/agent-backend/rag/status", get(agent_backend::rag_status))
         .route(

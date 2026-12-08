@@ -327,6 +327,8 @@ export const api = {
     request<{ ok: boolean; data?: import('../types').ChatSessionDetail; error?: string }>(`/agent-backend/sessions/${id}/messages?limit=${limit}`),
   getSessionRounds: (id: number, limit = 500) =>
     request<{ ok: boolean; data?: import('../types').AgentRoundsDetail; error?: string }>(`/agent-backend/sessions/${id}/rounds?limit=${limit}`),
+  getSessionStats: (id: number) =>
+    request<{ ok: boolean; data?: import('../types').SessionStats; error?: string }>(`/agent-backend/sessions/${id}/stats`),
 
   // ─── База знаний (RAG) ───
   getRagStatus: () => request<RagStatus & { error?: string }>('/agent-backend/rag/status'),

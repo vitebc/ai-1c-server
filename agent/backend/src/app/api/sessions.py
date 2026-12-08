@@ -48,6 +48,28 @@ async def list_sessions(
     to = _strip_tz(to)
 
     async with SessionFactory() as s:
+        # Подзапрос для подсчёта сообщений по ролям
+        msg_stats_sq = (
+            select(
+                Message.session_id.label("session_id"),
+                func.count().filter(Message.role == "user").label("user_count"),
+                func.count().filter(Message.role == "assistant").label("assistant_count"),
+            )
+            .group_by(Message.session_id)
+            .subquery()
+        )
+
+        # Подзапрос для подсчёта вызовов инструментов
+        tool_stats_sq = (
+            select(
+                AgentRound.session_id.label("session_id"),
+                func.count().label("tool_calls_count"),
+            )
+            .where(AgentRound.role == "tool")
+            .group_by(AgentRound.session_id)
+            .subquery()
+        )
+
         q = (
             select(
                 ChatSession,
@@ -55,10 +77,22 @@ async def list_sessions(
                 User.display_name,
                 func.count(Message.id),
                 func.max(Message.created_at),
+                func.coalesce(msg_stats_sq.c.user_count, 0),
+                func.coalesce(msg_stats_sq.c.assistant_count, 0),
+                func.coalesce(tool_stats_sq.c.tool_calls_count, 0),
             )
             .join(User, ChatSession.user_id == User.id)
             .outerjoin(Message, Message.session_id == ChatSession.id)
-            .group_by(ChatSession.id, User.onec_id, User.display_name)
+            .outerjoin(msg_stats_sq, msg_stats_sq.c.session_id == ChatSession.id)
+            .outerjoin(tool_stats_sq, tool_stats_sq.c.session_id == ChatSession.id)
+            .group_by(
+                ChatSession.id,
+                User.onec_id,
+                User.display_name,
+                msg_stats_sq.c.user_count,
+                msg_stats_sq.c.assistant_count,
+                tool_stats_sq.c.tool_calls_count,
+            )
         )
         if user_id:
             q = q.where(User.onec_id == user_id)
@@ -91,8 +125,11 @@ async def list_sessions(
                 "created_at": sess.created_at.isoformat() if sess.created_at else None,
                 "last_message_at": last_at.isoformat() if last_at else None,
                 "message_count": count,
+                "user_message_count": user_count,
+                "assistant_message_count": assistant_count,
+                "tool_calls_count": tool_calls_count,
             }
-            for sess, onec_id, display, count, last_at in rows
+            for sess, onec_id, display, count, last_at, user_count, assistant_count, tool_calls_count in rows
         ]
 
     return {"total": total, "items": items}
@@ -192,3 +229,91 @@ async def session_rounds(
         ]
 
     return {"session_id": session_id, "steps": steps}
+
+
+@router.get("/sessions/{session_id}/stats")
+async def session_stats(session_id: int) -> dict:
+    """Детальная статистика сессии: сообщения, инструменты, токены.
+
+    Возвращает агрегированные метрики для отображения в drawer админки.
+    404 — сессия не найдена.
+    """
+    from app.db.models import ChatRequestLog
+
+    async with SessionFactory() as s:
+        sess = await s.get(ChatSession, session_id)
+        if sess is None:
+            raise HTTPException(status_code=404, detail=f"session not found: {session_id}")
+
+        # Статистика сообщений по ролям
+        msg_stats = (
+            await s.execute(
+                select(
+                    func.count().filter(Message.role == "user").label("user_count"),
+                    func.count().filter(Message.role == "assistant").label("assistant_count"),
+                )
+                .where(Message.session_id == session_id)
+            )
+        ).one()
+
+        # Статистика инструментов: количество вызовов по именам
+        tool_stats_rows = (
+            await s.execute(
+                select(
+                    AgentRound.tool_name,
+                    func.count().label("count"),
+                    func.count().filter(AgentRound.is_error == True).label("error_count"),  # noqa: E712
+                )
+                .where(
+                    AgentRound.session_id == session_id,
+                    AgentRound.role == "tool",
+                    AgentRound.tool_name.isnot(None),
+                )
+                .group_by(AgentRound.tool_name)
+                .order_by(func.count().desc())
+            )
+        ).all()
+
+        tool_stats = [
+            {
+                "name": tool_name,
+                "count": count,
+                "error_count": error_count or 0,
+            }
+            for tool_name, count, error_count in tool_stats_rows
+        ]
+
+        # Токены из chat_requests (если есть)
+        tokens_row = (
+            await s.execute(
+                select(
+                    func.coalesce(func.sum(ChatRequestLog.prompt_tokens), 0),
+                    func.coalesce(func.sum(ChatRequestLog.completion_tokens), 0),
+                    func.coalesce(func.sum(ChatRequestLog.total_tokens), 0),
+                    func.count(),
+                )
+                .where(ChatRequestLog.session_id == session_id)
+            )
+        ).one()
+
+        prompt_tokens, completion_tokens, total_tokens, requests_count = tokens_row
+
+    return {
+        "session_id": session_id,
+        "messages": {
+            "user": msg_stats.user_count or 0,
+            "assistant": msg_stats.assistant_count or 0,
+            "total": (msg_stats.user_count or 0) + (msg_stats.assistant_count or 0),
+        },
+        "tools": {
+            "total_calls": sum(t["count"] for t in tool_stats),
+            "total_errors": sum(t["error_count"] for t in tool_stats),
+            "by_name": tool_stats,
+        },
+        "tokens": {
+            "prompt": int(prompt_tokens or 0),
+            "completion": int(completion_tokens or 0),
+            "total": int(total_tokens or 0),
+            "requests_count": requests_count or 0,
+        },
+    }
