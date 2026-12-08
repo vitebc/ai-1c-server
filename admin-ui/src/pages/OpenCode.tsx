@@ -548,8 +548,6 @@ function ServersTab({ servers, onChanged, onPick, selId }: { servers: OpencodeSe
                 <TextInput value={form.url} mono onChange={e => setForm({ ...form, url: e.target.value })} />
               </div>
             </Field>
-            <Field label={t.opencode.username}><TextInput value={form.username} mono onChange={e => setForm({ ...form, username: e.target.value })} /></Field>
-            <Field label={editingId ? t.opencode.passwordKeep : t.opencode.password}><TextInput type="password" value={form.password} onChange={e => setForm({ ...form, password: e.target.value })} /></Field>
             <Field label={t.opencode.bases} hint={t.opencode.basesHint}>
               <BasesEditor bases={form.bases} onChange={v => setForm({ ...form, bases: v })} />
             </Field>

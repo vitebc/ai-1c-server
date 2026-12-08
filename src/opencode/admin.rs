@@ -710,8 +710,9 @@ fn add_compose_service(
         return Err(format!("сервис {service} уже есть в docker-compose.yml"));
     }
     // Литерал ${KEY} в compose-шаблоне (конкатенация, без фигурных скобок в format!).
+    // Ключ = тот же, что пишет set_env_password в .env: <ИМЯ_UPPER>_OPENCODE_PASSWORD.
     let env_key_upper = name.to_uppercase().replace('-', "_");
-    let env_ref = String::from("$").to_owned() + "{" + &env_key_upper + "}";
+    let env_ref = String::from("$").to_owned() + "{" + &env_key_upper + "_OPENCODE_PASSWORD}";
     // Имя контейнера: prod — 1c-opencode-server-<name>, dev — 1c-opencode-dev-<name>.
     let container_name = if is_dev {
         format!("1c-opencode-dev-{name}")
