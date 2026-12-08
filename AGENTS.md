@@ -4,12 +4,13 @@
 Централизованное управление MCP-серверами, конфигурациями 1С
 и развёртывание клиентов в команде разработчиков.
 
-## Монорепо: две части, один репозиторий
+## Монорепо: три части, один репозиторий
 
 | Часть | Что это | Как деплоится |
 |---|---|---|
-| Корень (`src/`, `admin-ui/`, `migrations/`, `mcp/`) | Rust-сервер: MCP-шлюз + админка | `scripts/deploy.sh` → `~/.config/ai-1c-server/adminka`, порт 9224 (prod) / 9225 (dev) |
-| `agent/` | Python-бэкенд ИИ-агента (бывший отдельный репозиторий 1c-ai-agent; история сохранена через `git subtree`) | `agent/scripts/deploy_prod.sh` → `~/.config/ai-1c-server/1c-chat`, порт 8000 (prod) / 8001 (dev) |
+| Корень (`src/`, `admin-ui/`, `migrations/`, `mcp/`) | Rust-сервер: MCP-шлюз + админка (prod) | `scripts/deploy.sh` → `~/.config/ai-1c-server/adminka`, порт 9224 (prod) / 9225 (dev) |
+| `admin-v2/` | Fork Rust-сервера для OpenCode (новая админка) | `scripts/deploy-admin-v2.sh` → `~/.config/ai-1c-server/admin-v2`, порт 9010 |
+| `agent/` | Python-бэкенд ИИ-агента (**FROZEN** 2026-12-08) | `agent/scripts/deploy_prod.sh` → `~/.config/ai-1c-server/1c-chat`, порт 8000 (prod) / 8001 (dev) |
 
 Правила для `agent/` — в `agent/AGENTS.md`, dev/prod бэкенда — в
 `agent/DEV_PROD.md`. Два деплоя намеренно раздельные: бинарник и docker-образ
