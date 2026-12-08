@@ -1299,6 +1299,10 @@ static BASE_USERS_CACHE: std::sync::LazyLock<
 
 const BASE_USERS_TTL: std::time::Duration = std::time::Duration::from_secs(300);
 
+pub fn dotenv_value_pub(root: &Path, key: &str) -> Option<String> {
+    dotenv_value(root, key)
+}
+
 fn dotenv_value(root: &Path, key: &str) -> Option<String> {
     let text = std::fs::read_to_string(root.join(".env")).ok()?;
     for line in text.lines() {

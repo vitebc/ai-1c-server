@@ -64,6 +64,14 @@ export interface BasePublished {
   updated_at: string;
 }
 
+export interface OnecUser {
+  id: string;
+  username: string;
+  source_base: string;
+  created_at: string;
+  updated_at: string;
+}
+
 // Приложение (десктоп-клиент): релизы Tauri updater.
 export interface AppRelease {
   id: number;

@@ -282,6 +282,14 @@ pub fn routes() -> Router<Arc<AppState>> {
             get(bases_published::list).post(bases_published::create),
         )
         .route(
+            "/bases-published/users",
+            get(bases_published::list_users).post(bases_published::sync_users),
+        )
+        .route(
+            "/bases-published/users/{id}",
+            delete(bases_published::delete_user),
+        )
+        .route(
             "/bases-published/{id}",
             get(bases_published::get_by_id)
                 .put(bases_published::update)

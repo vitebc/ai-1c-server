@@ -225,3 +225,208 @@ pub async fn delete(
     }
     Ok(Json(serde_json::json!({ "ok": true, "id": id })))
 }
+
+// ─── onec_users: пользователи 1С из get_users ──────────────────────────────
+
+#[derive(Debug, Serialize)]
+pub struct OnecUserRow {
+    pub id: String,
+    pub username: String,
+    pub source_base: String,
+    pub created_at: String,
+    pub updated_at: String,
+}
+
+fn map_onec_user(row: &rusqlite::Row) -> rusqlite::Result<OnecUserRow> {
+    Ok(OnecUserRow {
+        id: row.get(0)?,
+        username: row.get(1)?,
+        source_base: row.get(2)?,
+        created_at: row.get(3)?,
+        updated_at: row.get(4)?,
+    })
+}
+
+const ONEC_USER_SQL: &str =
+    "SELECT id, username, source_base, created_at, updated_at FROM onec_users";
+
+/// GET /api/admin/bases-published/users — список сохранённых пользователей 1С.
+pub async fn list_users(State(state): State<Arc<AppState>>) -> Json<Vec<OnecUserRow>> {
+    let db = state.db.lock().await;
+    let mut stmt = db
+        .conn
+        .prepare(&format!("{ONEC_USER_SQL} ORDER BY LOWER(username)"))
+        .unwrap();
+    Json(stmt.query_map([], map_onec_user).unwrap().flatten().collect())
+}
+
+/// DELETE /api/admin/bases-published/users/{id} — удалить запись пользователя.
+pub async fn delete_user(
+    State(state): State<Arc<AppState>>,
+    Path(id): Path<String>,
+) -> Result<Json<serde_json::Value>, super::AppError> {
+    let db = state.db.lock().await;
+    let changes = db
+        .conn
+        .execute("DELETE FROM onec_users WHERE id = ?1", [&id])?;
+    if changes == 0 {
+        return Err(super::NotFound.into());
+    }
+    Ok(Json(serde_json::json!({ "ok": true, "id": id })))
+}
+
+/// POST /api/admin/bases-published/users/sync — обходит все включённые базы из
+/// bases_published, вызывает get_users для каждой, добавляет новых пользователей
+/// (INSERT OR IGNORE по LOWER(username)). Существующие не трогаем.
+pub async fn sync_users(
+    State(state): State<Arc<AppState>>,
+) -> Result<Json<serde_json::Value>, axum::response::Response> {
+    use axum::http::StatusCode;
+
+    // Собираем URL и имена всех включённых баз + креденшелы из .env.
+    let (bases, username, password) = {
+        let db = state.db.lock().await;
+        let mut stmt = db
+            .conn
+            .prepare("SELECT name, url FROM bases_published WHERE enabled = 1 ORDER BY name")
+            .unwrap();
+        let bases: Vec<(String, String)> = stmt
+            .query_map([], |row| Ok((row.get(0)?, row.get(1)?)))
+            .unwrap()
+            .flatten()
+            .collect();
+
+        // Креденшелы из .env проекта агента.
+        let root = super::agent_files::project_root(&db);
+        let username = super::agent_files::dotenv_value_pub(&root, "MCP_ONEC_USERNAME")
+            .unwrap_or_default();
+        let password = super::agent_files::dotenv_value_pub(&root, "MCP_ONEC_PASSWORD")
+            .unwrap_or_default();
+
+        (bases, username, password)
+    };
+
+    if username.is_empty() || password.is_empty() {
+        return Err((
+            StatusCode::BAD_REQUEST,
+            Json(serde_json::json!({
+                "error": "в .env проекта нет MCP_ONEC_USERNAME/MCP_ONEC_PASSWORD"
+            })),
+        )
+            .into_response());
+    }
+
+    let client = reqwest::Client::builder()
+        .timeout(std::time::Duration::from_secs(60))
+        .build()
+        .map_err(|e| {
+            (StatusCode::BAD_REQUEST, Json(serde_json::json!({ "error": format!("http client: {e}") })))
+                .into_response()
+        })?;
+
+    let mut total_new = 0u32;
+    let mut errors: Vec<String> = Vec::new();
+
+    for (base_name, base_url) in &bases {
+        let rpc_url = format!("{}/hs/mcp/rpc", base_url.trim_end_matches('/'));
+        let payload = serde_json::json!({
+            "jsonrpc": "2.0",
+            "id": 1,
+            "method": "tools/call",
+            "params": { "name": "get_users", "arguments": {} },
+        });
+
+        let resp = match client
+            .post(&rpc_url)
+            .basic_auth(&username, Some(&password))
+            .json(&payload)
+            .send()
+            .await
+        {
+            Ok(r) => r,
+            Err(e) => {
+                errors.push(format!("{base_name}: недоступна ({e})"));
+                continue;
+            }
+        };
+
+        let status = resp.status();
+        let body: serde_json::Value = match resp.json().await {
+            Ok(v) => v,
+            Err(e) => {
+                errors.push(format!("{base_name}: не-JSON ответ (HTTP {status}): {e}"));
+                continue;
+            }
+        };
+
+        if !status.is_success() {
+            errors.push(format!("{base_name}: HTTP {status}"));
+            continue;
+        }
+
+        // Парсим result.content[0].text → {"users": "a, b, c"}
+        let text = match body
+            .get("result")
+            .and_then(|r| r.get("content"))
+            .and_then(|c| c.get(0))
+            .and_then(|b| b.get("text"))
+            .and_then(|t| t.as_str())
+        {
+            Some(t) => t,
+            None => {
+                errors.push(format!("{base_name}: нет result.content[0].text в ответе"));
+                continue;
+            }
+        };
+
+        let inner: serde_json::Value = match serde_json::from_str(text) {
+            Ok(v) => v,
+            Err(e) => {
+                errors.push(format!("{base_name}: ответ get_users не JSON: {e}"));
+                continue;
+            }
+        };
+
+        let raw_users = match inner.get("users").and_then(|u| u.as_str()) {
+            Some(s) => s,
+            None => {
+                errors.push(format!("{base_name}: нет поля users в ответе"));
+                continue;
+            }
+        };
+
+        // Дедуп внутри ответа базы + INSERT OR IGNORE по LOWER(username).
+        let mut seen: std::collections::HashSet<String> = std::collections::HashSet::new();
+        let db = state.db.lock().await;
+        for part in raw_users.split(',') {
+            let u = part.trim().to_string();
+            if u.is_empty() || !seen.insert(u.to_lowercase()) {
+                continue;
+            }
+            let id = uuid::Uuid::new_v4().to_string();
+            let _ = db.conn.execute(
+                "INSERT OR IGNORE INTO onec_users (id, username, source_base) VALUES (?1, ?2, ?3)",
+                rusqlite::params![id, &u, base_name],
+            );
+            // Проверяем действительно ли вставили (IGNORE может пропустить дубликат).
+            let exists: bool = db
+                .conn
+                .query_row(
+                    "SELECT COUNT(*) > 0 FROM onec_users WHERE LOWER(username) = LOWER(?1)",
+                    [&u],
+                    |row| row.get(0),
+                )
+                .unwrap_or(false);
+            if exists {
+                total_new += 1;
+            }
+        }
+    }
+
+    Ok(Json(serde_json::json!({
+        "ok": true,
+        "bases_processed": bases.len(),
+        "new_users_added": total_new,
+        "errors": errors,
+    })))
+}
