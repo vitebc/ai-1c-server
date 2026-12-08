@@ -787,6 +787,20 @@ fn remove_compose_service(root: &Path, service: &str, name: &str) -> Result<(), 
             break; // совпадение не в начале строки (например, внутри другого имени)
         }
     }
+    // Схлопываем серии пустых строк до одной (иначе каждый цикл create→delete
+    // оставляет «хвост» пустых строк перед volumes:).
+    let mut collapsed = String::with_capacity(out.len());
+    let mut prev_blank = false;
+    for line in out.lines() {
+        let blank = line.trim().is_empty();
+        if blank && prev_blank {
+            continue;
+        }
+        collapsed.push_str(line);
+        collapsed.push('\n');
+        prev_blank = blank;
+    }
+    out = collapsed;
     std::fs::write(&path, &out).map_err(|e| e.to_string())?;
     Ok(())
 }
