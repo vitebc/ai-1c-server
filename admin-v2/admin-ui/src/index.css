@@ -1,0 +1,77 @@
+@import "tailwindcss";
+
+@custom-variant dark (&:where(.dark, .dark *));
+
+@theme {
+  --font-sans: "Inter", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+}
+
+/* ── Тёмная тема: «стальной синий» (тёмный) ────────────────────
+   Эталон — скрин пользователя: левый блок (фон) почти чёрно-синий.
+   Слои снизу вверх: фон #0F2233 → поверхности #163245 → элементы #1F4662.
+   Переопределяем slate-шкалу (и приглушённый blue) только в .dark — все классы
+   dark:bg-slate-* / dark:text-slate-* подхватывают новые цвета, светлая тема не трогается. */
+.dark {
+  --color-slate-50:  #DCE8F1; /* текст на тёмном (светлый) */
+  --color-slate-100: #C3D4E2;
+  --color-slate-200: #9FB6C9;
+  --color-slate-300: #7E9AB1; /* приглушённый текст */
+  --color-slate-400: #5F7E97; /* вторичный текст */
+  --color-slate-500: #46647D; /* подписи, hint'ы */
+  --color-slate-600: #3A5871;
+  --color-slate-700: #2C4B63; /* приглушённые границы/текст */
+  --color-slate-800: #27506E; /* фон элементов (карточки, input, hover) */
+  --color-slate-900: #163245; /* поверхности (сайдбар, модалки) */
+  --color-slate-950: #0F2233; /* основной фон страницы */
+
+  --color-blue-500: #5B9BD5;  /* акцент: кнопки, ссылки — читаемый на тёмном */
+  --color-blue-600: #4A8AC4;
+}
+
+html, body, #root {
+  height: 100%;
+}
+
+body {
+  margin: 0;
+  font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+}
+
+/* Тонкие скроллбары для плотной dev-консоли */
+* {
+  scrollbar-width: thin;
+  scrollbar-color: rgb(148 163 184 / 0.45) transparent;
+}
+*::-webkit-scrollbar { width: 8px; height: 8px; }
+*::-webkit-scrollbar-thumb { background: rgb(148 163 184 / 0.45); border-radius: 8px; }
+*::-webkit-scrollbar-track { background: transparent; }
+
+/* Markdown-превью в скиллах */
+.md-preview {
+  font-size: 0.875rem;
+  line-height: 1.6;
+  word-break: break-word;
+}
+.md-preview h1, .md-preview h2, .md-preview h3 { font-weight: 700; margin: 0.75em 0 0.4em; }
+.md-preview h1 { font-size: 1.15rem; } .md-preview h2 { font-size: 1.05rem; } .md-preview h3 { font-size: 0.95rem; }
+.md-preview p { margin: 0.4em 0; }
+.md-preview ul, .md-preview ol { padding-left: 1.25rem; margin: 0.4em 0; }
+.md-preview ul { list-style: disc; } .md-preview ol { list-style: decimal; }
+.md-preview code { font-family: var(--font-mono); font-size: 0.8em; padding: 0.1em 0.35em; border-radius: 6px; }
+.md-preview pre { padding: 0.75rem; border-radius: 0.6rem; overflow-x: auto; }
+.md-preview pre code { padding: 0; background: transparent; }
+.md-preview table { border-collapse: collapse; width: 100%; font-size: 0.8rem; margin: 0.5em 0; }
+.md-preview th, .md-preview td { border: 1px solid rgb(148 163 184 / 0.35); padding: 4px 8px; text-align: left; }
+.md-preview blockquote { border-left: 3px solid rgb(148 163 184 / 0.5); padding-left: 0.75rem; opacity: 0.85; margin: 0.5em 0; }
+
+.dark .md-preview code { background: rgb(255 255 255 / 0.08); }
+.dark .md-preview pre { background: #0B1A26; }
+:root .md-preview code { background: rgb(15 23 42 / 0.06); }
+:root .md-preview pre { background: #0f172a; color: #e2e8f0; }
+:root .md-preview pre code { color: inherit; }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { transition-duration: 0.01ms !important; animation-duration: 0.01ms !important; }
+}

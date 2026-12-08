@@ -1,0 +1,16 @@
+target/
+admin-ui/node_modules/
+admin-ui/dist/
+*.swp
+*.swo
+.DS_Store
+Thumbs.db
+*.exe
+*.pdb
+*.log
+.env
+data/
+
+server.pid
+server-dev.pid
+main-*.md

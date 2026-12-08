@@ -1,0 +1,221 @@
+<!DOCTYPE html>
+<html lang="ru" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>AI 1C — скачать</title>
+  <link rel="icon" type="image/png" href="/icon.png" />
+  <style>
+    :root {
+      --bg: #0F2233;
+      --surface: #163245;
+      --element: #1F4662;
+      --border: #2C4B63;
+      --text: #DCE8F1;
+      --text-2: #9FB6C9;
+      --text-3: #7E9AB1;
+      --muted: #5F7E97;
+      --accent: #5B9BD5;
+      --accent-hover: #4A8AC4;
+      --success: #4ADE80;
+      --font: "Inter", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+      --mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    }
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    html, body { height: 100%; }
+    body {
+      background: var(--bg);
+      color: var(--text);
+      font-family: var(--font);
+      -webkit-font-smoothing: antialiased;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      min-height: 100vh;
+      padding: 24px;
+    }
+    .wrap { width: 100%; max-width: 560px; }
+
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 32px;
+    }
+
+    .head { display: flex; align-items: center; gap: 14px; margin-bottom: 8px; }
+    .logo {
+      width: 52px; height: 52px; border-radius: 13px;
+      object-fit: cover; display: block;
+      flex-shrink: 0;
+    }
+    .title { font-size: 20px; font-weight: 600; letter-spacing: -.2px; }
+    .subtitle { color: var(--text-3); font-size: 13px; margin-top: 2px; }
+
+    .ver-row { display: flex; align-items: baseline; gap: 10px; margin: 24px 0 6px; }
+    .ver { font-size: 30px; font-weight: 700; letter-spacing: -.5px; }
+    .badge {
+      font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: .8px;
+      color: var(--accent); background: rgba(91,155,213,.12);
+      border: 1px solid rgba(91,155,213,.3);
+      padding: 3px 10px; border-radius: 999px;
+    }
+    .date { color: var(--muted); font-size: 12px; margin-bottom: 4px; }
+
+    .notes {
+      color: var(--text-2); font-size: 13.5px; line-height: 1.6;
+      background: var(--element); border: 1px solid var(--border);
+      border-radius: 10px; padding: 14px 16px; margin: 18px 0 24px;
+      white-space: pre-wrap; word-break: break-word;
+    }
+
+    .label { font-size: 12px; font-weight: 600; text-transform: uppercase; letter-spacing: .8px; color: var(--text-3); margin-bottom: 12px; }
+
+    .dl-list { display: flex; flex-direction: column; gap: 10px; }
+    .dl-item {
+      display: flex; align-items: center; gap: 14px;
+      background: var(--element); border: 1px solid var(--border);
+      border-radius: 12px; padding: 14px 16px;
+      transition: border-color .15s;
+    }
+    .dl-item:hover { border-color: var(--accent); }
+    .dl-info { flex: 1; min-width: 0; }
+    .dl-name { font-size: 14px; font-weight: 600; }
+    .dl-meta { color: var(--muted); font-size: 12px; margin-top: 3px; display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+    .dl-hash { font-family: var(--mono); font-size: 10.5px; color: var(--text-3); opacity: .7; }
+
+    .btn {
+      display: inline-flex; align-items: center; gap: 8px;
+      background: var(--accent); color: #fff;
+      border: none; border-radius: 10px;
+      padding: 10px 18px; font-size: 13.5px; font-weight: 600;
+      cursor: pointer; text-decoration: none; white-space: nowrap;
+      transition: background .15s; flex-shrink: 0;
+    }
+    .btn:hover { background: var(--accent-hover); }
+    .btn svg { width: 16px; height: 16px; }
+
+    /* States */
+    .state { text-align: center; padding: 48px 24px; }
+    .state-icon { font-size: 40px; margin-bottom: 16px; opacity: .8; }
+    .state-title { font-size: 17px; font-weight: 600; margin-bottom: 8px; }
+    .state-text { color: var(--text-3); font-size: 13.5px; line-height: 1.6; max-width: 380px; margin: 0 auto; }
+
+    .spin {
+      width: 36px; height: 36px; margin: 0 auto 20px;
+      border: 3px solid var(--border); border-top-color: var(--accent);
+      border-radius: 50%; animation: spin .8s linear infinite;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+
+
+    @media (max-width: 480px) {
+      .card { padding: 24px; }
+      .ver { font-size: 26px; }
+      .dl-item { flex-direction: column; align-items: stretch; gap: 10px; }
+      .btn { justify-content: center; }
+    }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <div class="card" id="card">
+      <div class="state">
+        <div class="spin"></div>
+        <div class="state-title">Загрузка…</div>
+      </div>
+    </div>
+
+  </div>
+
+  <script>
+    const card = document.getElementById('card');
+    const esc = (s) => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+    const fmtSize = (b) => {
+      if (b == null || isNaN(b)) return '';
+      if (b >= 1073741824) return (b / 1073741824).toFixed(1) + ' ГБ';
+      if (b >= 1048576) return (b / 1048576).toFixed(1) + ' МБ';
+      if (b >= 1024) return (b / 1024).toFixed(0) + ' КБ';
+      return b + ' Б';
+    };
+    const fmtDate = (iso) => {
+      if (!iso) return '';
+      try {
+        const d = new Date(iso);
+        return d.toLocaleDateString('ru-RU', { year: 'numeric', month: 'long', day: 'numeric' });
+      } catch { return iso; }
+    };
+    const platformLabel = (p, a) => {
+      const map = { linux: 'Linux', windows: 'Windows', darwin: 'macOS' };
+      return `${map[p] || p} ${a === 'x86_64' ? 'x64' : a === 'aarch64' ? 'ARM64' : a}`;
+    };
+
+    function renderLoading() {
+      card.innerHTML = `<div class="state"><div class="spin"></div><div class="state-title">Загрузка…</div></div>`;
+    }
+    function renderError(msg) {
+      card.innerHTML = `<div class="state">
+        <div class="state-icon">&#9888;</div>
+        <div class="state-title">Не удалось загрузить</div>
+        <div class="state-text">${esc(msg)}</div>
+      </div>`;
+    }
+    function renderEmpty() {
+      card.innerHTML = `<div class="state">
+        <div class="state-icon">&#128230;</div>
+        <div class="state-title">Релизы не найдены</div>
+        <div class="state-text">Опубликованные релизы пока отсутствуют. Попробуйте позже.</div>
+      </div>`;
+    }
+    function render(data) {
+      const releases = data.releases || [];
+      if (!releases.length) { renderEmpty(); return; }
+      const items = releases.map(r => `
+        <div class="dl-item">
+          <div class="dl-info">
+            <div class="dl-name">${esc(platformLabel(r.platform, r.arch))}</div>
+            <div class="dl-meta">
+              ${r.size != null ? `<span>${fmtSize(r.size)}</span>` : ''}
+              ${r.sha256 ? `<span class="dl-hash" title="${esc(r.sha256)}">${esc(r.sha256.slice(0, 12))}&hellip;</span>` : ''}
+            </div>
+          </div>
+          <a class="btn" href="${esc(r.url)}" download>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+            Скачать
+          </a>
+        </div>`).join('');
+
+      card.innerHTML = `
+        <div class="head">
+          <img class="logo" src="/icon.png" alt="AI 1C" />
+          <div>
+            <div class="title">AI 1C</div>
+            <div class="subtitle">Десктопный клиент</div>
+          </div>
+        </div>
+        <div class="ver-row">
+          <span class="ver">v${esc(data.version)}</span>
+          ${data.channel ? `<span class="badge">${esc(data.channel)}</span>` : ''}
+        </div>
+        ${data.pub_date ? `<div class="date">${esc(fmtDate(data.pub_date))}</div>` : ''}
+        ${data.notes ? `<div class="notes">${esc(data.notes)}</div>` : ''}
+        <div class="label">Выберите платформу</div>
+        <div class="dl-list">${items}</div>`;
+    }
+
+    async function load() {
+      renderLoading();
+      try {
+        const res = await fetch('/api/download', { headers: { 'Accept': 'application/json' } });
+        if (!res.ok) throw new Error('Сервер вернул ошибку ' + res.status);
+        const data = await res.json();
+        render(data);
+      } catch (e) {
+        renderError(e.message || 'Неизвестная ошибка');
+      }
+    }
+    load();
+  </script>
+</body>
+</html>
