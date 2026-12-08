@@ -318,9 +318,9 @@ pub async fn create(
         .into_response());
     }
     let id = uuid::Uuid::new_v4().to_string();
-    let root = {
+    let (root, is_dev) = {
         let db = state.db.lock().await;
-        project_root(&db)
+        (project_root(&db), env_kind(&db) == "dev")
     };
     // Конфиг-каталог: явный путь или <root>/config/<name>.
     let config_dir = body
@@ -402,7 +402,7 @@ pub async fn create(
     let _ = std::fs::create_dir_all(root.join("projects").join(&body.name));
     // Compose-сервис, пароль в .env, автозапуск контейнера.
     let mut warnings: Vec<String> = Vec::new();
-    if let Err(e) = add_compose_service(&root, &compose_service, &compose_profile, &body.name, port) {
+    if let Err(e) = add_compose_service(&root, &compose_service, &compose_profile, &body.name, port, is_dev) {
         warnings.push(format!("compose: {e}"));
     }
     if let Err(e) = set_env_password(&root, &body.name, &password) {
@@ -537,41 +537,49 @@ pub async fn delete(
 ) -> Result<Json<Value>, axum::response::Response> {
     use axum::response::IntoResponse;
     // Сначала читаем строку (compose-сервис/профиль/имя), потом удаляем.
-    let (row, root) = {
+    let (row, root, is_dev) = {
         let db = state.db.lock().await;
         let row = match read_row(&db, &id) {
             Some(r) => r,
             None => return Err(NotFound.into_response()),
         };
-        (row, project_root(&db))
+        (row, project_root(&db), env_kind(&db) == "dev")
     };
     let db = state.db.lock().await;
     db.conn
         .execute("DELETE FROM opencode_servers WHERE id = ?1", [&row.id])
         .map_err(|e| AppError::msg(e.to_string()).into_response())?;
     drop(db);
-    // Очистка compose: остановить контейнер, удалить сервис + volume + пароль из .env.
+    // Очистка compose: удалить сервис + volume + пароль из .env, затем
+    // остановить контейнер по имени (после удаления сервиса compose его не найдёт).
     // Каталог config/<name> не трогаем (файлы конфигурации остаются).
     let mut warnings: Vec<String> = Vec::new();
     if !row.compose_service.is_empty() {
-        // --profile перед подкомандой (docker compose [options] <command>).
-        let args = [
-            "--profile",
-            row.compose_profile.as_str(),
-            "rm",
-            "-f",
-            &row.compose_service,
-        ];
-        match compose(&root, &args).await {
-            Ok((false, text)) => warnings.push(format!("docker compose rm: {}", text.trim())),
-            Err(e) => warnings.push(format!("docker compose rm: {e}")),
-            _ => {}
-        }
         if let Err(e) = remove_compose_service(&root, &row.compose_service, &row.name) {
             warnings.push(format!("compose: {e}"));
         }
         if let Err(e) = remove_env_password(&root, &row.name) {
             warnings.push(format!(".env: {e}"));
+        }
+        // Останавливаем контейнер по имени (имя = как в compose-блоке при создании).
+        let container_name = if is_dev {
+            format!("1c-opencode-dev-{name}", name = row.name)
+        } else {
+            format!(
+                "1c-opencode-{container}",
+                container = row.compose_service.strip_prefix("server-").unwrap_or(&row.compose_service)
+            )
+        };
+        match tokio::process::Command::new("docker")
+            .args(["stop", &container_name])
+            .stdout(std::process::Stdio::piped())
+            .stderr(std::process::Stdio::piped())
+            .output()
+            .await
+        {
+            Ok(out) if out.status.success() => {}
+            Ok(_) => {} // контейнер уже остановлен/не существует — не ошибка
+            Err(e) => warnings.push(format!("docker stop: {e}")),
         }
     }
     if !warnings.is_empty() {
@@ -583,6 +591,22 @@ pub async fn delete(
 // ─── compose lifecycle / logs ───────────────────────────────────────
 
 const CMD_TIMEOUT: Duration = Duration::from_secs(120);
+
+/// Окружение инстанса (server_settings `opencode_env`): "dev" | "prod".
+/// Влияет на имя контейнера при автогенерации compose-сервиса:
+/// prod — `1c-opencode-server-<name>`, dev — `1c-opencode-dev-<name>`.
+pub fn env_kind(db: &crate::db::Database) -> String {
+    db.conn
+        .query_row(
+            "SELECT value FROM server_settings WHERE key = 'opencode_env'",
+            [],
+            |row| row.get::<_, String>(0),
+        )
+        .ok()
+        .map(|v| v.trim().to_lowercase())
+        .filter(|v| v == "dev" || v == "prod")
+        .unwrap_or_else(|| "prod".into())
+}
 
 /// Начальный порт для новых серверов (server_settings `opencode_base_port`,
 /// дефолт 4040). Фактический порт = max(начальный, max_занятый + 1).
@@ -678,6 +702,7 @@ fn add_compose_service(
     profile: &str,
     name: &str,
     port: u16,
+    is_dev: bool,
 ) -> Result<(), String> {
     let path = root.join("docker-compose.yml");
     let text = std::fs::read_to_string(&path).map_err(|e| format!("не читается {}: {e}", path.display()))?;
@@ -687,9 +712,15 @@ fn add_compose_service(
     // Литерал ${KEY} в compose-шаблоне (конкатенация, без фигурных скобок в format!).
     let env_key_upper = name.to_uppercase().replace('-', "_");
     let env_ref = String::from("$").to_owned() + "{" + &env_key_upper + "}";
+    // Имя контейнера: prod — 1c-opencode-server-<name>, dev — 1c-opencode-dev-<name>.
+    let container_name = if is_dev {
+        format!("1c-opencode-dev-{name}")
+    } else {
+        format!("1c-opencode-{}", service.strip_prefix("server-").unwrap_or(service))
+    };
     let block = format!(
-        "\n  {service}:\n    <<: *common\n    container_name: 1c-opencode-{container}\n    profiles: [\"{profile}\"]\n    command: [\"serve\", \"--port\", \"4096\", \"--hostname\", \"0.0.0.0\"]\n    ports: [\"{port}:4096\"]\n    environment:\n      OPENCODE_PASSWORD: \"{env_ref}\"\n    volumes:\n      - ./projects/{name}:/work\n      - opencode-{name}:/root/.local/share/opencode\n      - ./config/{name}:/root/.config/opencode\n    working_dir: /work\n",
-        container = service.strip_prefix("server-").unwrap_or(service),
+        "\n  {service}:\n    <<: *common\n    container_name: {container}\n    profiles: [\"{profile}\"]\n    command: [\"serve\", \"--port\", \"4096\", \"--hostname\", \"0.0.0.0\"]\n    ports: [\"{port}:4096\"]\n    environment:\n      OPENCODE_PASSWORD: \"{env_ref}\"\n    volumes:\n      - ./projects/{name}:/work\n      - opencode-{name}:/root/.local/share/opencode\n      - ./config/{name}:/root/.config/opencode\n    working_dir: /work\n",
+        container = container_name,
     );
     let volume_line = format!("  opencode-{name}:\n");
     // Вставка в конец секции services — перед топ-уровневым ключом (volumes:).
@@ -2778,9 +2809,9 @@ pub async fn stats(
 // ─── статус ─────────────────────────────────────────────────────────
 
 pub async fn status(State(state): State<Arc<AppState>>) -> Json<Value> {
-    let (root, gw_url, port) = {
+    let (root, gw_url, port, env) = {
         let db = state.db.lock().await;
-        (project_root(&db), gateway_url(&db), super::gateway_port())
+        (project_root(&db), gateway_url(&db), super::gateway_port(), env_kind(&db).to_string())
     };
     let alive = super::gateway_alive(port).await;
     // Живость каждого сервера: GET /global/health.
@@ -2849,6 +2880,7 @@ pub async fn status(State(state): State<Arc<AppState>>) -> Json<Value> {
         "project_root": root.to_string_lossy().to_string(),
         "gateway_url": gw_url,
         "port": port,
+        "env": env,
         "alive": alive,
         "password_set": password_set,
         "session_count": session_count,

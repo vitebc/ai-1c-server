@@ -139,7 +139,7 @@ export default function OpenCode() {
 // ─── Шлюз (статус + настройки) ──────────────────────────────────────
 
 interface GatewayStatus {
-  project_root?: string; gateway_url?: string; port?: number;
+  project_root?: string; gateway_url?: string; port?: number; env?: string;
   alive?: boolean; password_set?: boolean; session_count?: number;
   servers: Array<Record<string, any>>;
 }
@@ -154,6 +154,7 @@ function GatewayTab() {
   const [gwUrl, setGwUrl] = useState('');
   const [rootDir, setRootDir] = useState('');
   const [basePort, setBasePort] = useState('');
+  const [env, setEnv] = useState<'prod' | 'dev'>('prod');
   const [pw, setPw] = useState('');          // PEPK-токен контейнера (только /onec/rpc)
   const [ai1c, setAi1c] = useState('');      // токен AI-1C (анонимный режим)
   const [ai1cSet, setAi1cSet] = useState(false);
@@ -166,6 +167,7 @@ function GatewayTab() {
       setSt(s);
       setGwUrl(s.gateway_url || '');
       setRootDir(s.project_root || '');
+      setEnv(s.env === 'dev' ? 'dev' : 'prod');
       try { setBasePort(String((await api.getOpencodeNextPort()).base_port)); } catch { /* пусто = дефолт */ }
       const vt = await api.getAi1cToken();
       setAi1cSet(vt.token_set);
@@ -181,6 +183,7 @@ function GatewayTab() {
       if (rootDir.trim()) await api.putSetting('opencode_project_root', rootDir.trim());
       const bp = parseInt(basePort, 10);
       if (Number.isFinite(bp) && bp > 0) await api.putSetting('opencode_base_port', String(bp));
+      await api.putSetting('opencode_env', env);
       if (pw !== '') await api.putSetting('opencode_gateway_password', pw);
       setPw('');
       // Токен AI-1C: пустая строка = не трогать; «__clear__» = очистить; иначе — установить.
@@ -257,6 +260,15 @@ function GatewayTab() {
         </Field>
         <Field label={t.opencode.basePortSetting} hint={t.opencode.basePortHint}>
           <TextInput mono value={basePort} onChange={e => setBasePort(e.target.value.replace(/[^0-9]/g, ''))} placeholder="4040" className="w-32" />
+        </Field>
+        <Field label={t.opencode.envSetting} hint={t.opencode.envHint}>
+          <div className="flex gap-1">
+            {(['prod', 'dev'] as const).map(v => (
+              <Btn key={v} variant={env === v ? 'primary' : 'outline'} type="button" onClick={() => setEnv(v)} className="w-20">
+                {v}
+              </Btn>
+            ))}
+          </div>
         </Field>
         <Field label={t.opencode.pepekSetting} hint={t.opencode.pepekHint}>
           <TextInput type="password" value={pw} onChange={e => setPw(e.target.value)} placeholder={st.password_set ? '•••••• (установлен)' : ''} />

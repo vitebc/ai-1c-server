@@ -361,6 +361,8 @@ export const t = {
     rootHint: 'Путь к docker-compose.yml и config/<server>. Пусто = /home/test/project/1C-opencode.',
     basePortSetting: 'Начальный порт серверов',
     basePortHint: 'Свободный порт для нового сервера = max(начальный, занятый + 1). Занятые берутся из docker-compose.yml (prod+dev) и URL серверов. Пусто = 4040.',
+    envSetting: 'Окружение',
+    envHint: 'Влияет на имя контейнера при создании сервера: prod — 1c-opencode-server-<name>, dev — 1c-opencode-dev-<name>. По умолчанию prod.',
     pepekSetting: 'PEPK-токен контейнера (плагин 1c-tools)',
     pepekHint: 'Используется только плагином 1c-tools для /onec/rpc. Не влияет на допуск к прокси — его заменяют JWT формы 1С и токен AI-1C.',
     ai1cSetting: 'Токен AI-1C (анонимный режим)',
