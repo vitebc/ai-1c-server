@@ -1,6 +1,10 @@
 # AI 1C Server — API
 
-Базовый URL: `http://<host>:9224`. Все ответы — JSON, кроме статики админки.
+**Prod (новая админка):** `http://<host>:9010`  
+**Prod (старая админка, legacy):** `http://<host>:9224`  
+**Dev:** `http://<host>:9225`
+
+Все ответы — JSON, кроме статики админки.
 
 Полный список роутов собирается в `src/api/admin/mod.rs` (`/api/admin/*`)
 и `src/api/mod.rs` (корень + MCP-шлюз).
@@ -30,10 +34,13 @@ per-user `sections` — только вычитание внутри роли; �
 >5 неудачных логинов с IP за 10 мин → 429 на 5 мин.
 
 ```bash
-JWT=$(curl -s -X POST http://localhost:9224/api/admin/auth/login \
+# Prod (новая админка, :9010)
+JWT=$(curl -s -X POST http://localhost:9010/api/admin/auth/login \
   -H 'Content-Type: application/json' \
   -d '{"username":"admin","password":"...","remember":true}' | python3 -c "import json,sys; print(json.load(sys.stdin)['token'])")
 H="Authorization: Bearer $JWT"   # далее -H "$H"
+
+# Prod (старая админка, :9224) — заменить 9010 на 9224 в URL выше
 ```
 
 ## MCP-шлюз (для машинных клиентов)
@@ -47,9 +54,12 @@ H="Authorization: Bearer $JWT"   # далее -H "$H"
 | GET/POST | `/api/mcp-skills/rpc` | серверные скиллы как MCP |
 
 ```bash
-curl -s -X POST http://localhost:9224/api/mcp-aggregated/mcp -H "$H" \
+# Prod (новая админка, :9010)
+curl -s -X POST http://localhost:9010/api/mcp-aggregated/mcp -H "$H" \
   -H 'Content-Type: application/json' \
   -d '{"jsonrpc":"2.0","id":1,"method":"tools/list","params":{}}'
+
+# Prod (старая админка, :9224) — заменить 9010 на 9224
 ```
 
 ### Инвентарь MCP для скриптов (REST, зона шлюза — API-токен или открыто, если токен-аутентификация выключена)
@@ -62,12 +72,15 @@ curl -s -X POST http://localhost:9224/api/mcp-aggregated/mcp -H "$H" \
 
 ```bash
 T="Authorization: Bearer <API-токен>"
-curl -s http://localhost:9224/api/mcp-aggregated/tools -H "$T" | python3 -c \
+# Prod (новая админка, :9010)
+curl -s http://localhost:9010/api/mcp-aggregated/tools -H "$T" | python3 -c \
   "import json,sys; [print(t['full_name']) for t in json.load(sys.stdin)['tools']]"
 # вызвать найденный тул через агрегатор:
-curl -s -X POST http://localhost:9224/api/mcp-aggregated/mcp -H "$T" \
+curl -s -X POST http://localhost:9010/api/mcp-aggregated/mcp -H "$T" \
   -H 'Content-Type: application/json' \
   -d '{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"1c_jvv__list_infobases","arguments":{}}}'
+
+# Prod (старая админка, :9224) — заменить 9010 на 9224
 ```
 
 ## Admin API (`/api/admin`, везде нужен JWT)
