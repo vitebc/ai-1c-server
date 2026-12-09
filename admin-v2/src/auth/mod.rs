@@ -152,6 +152,8 @@ pub const SECTIONS: &[&str] = &[
     "agent-changes",
     "agent-backend",
     "agent-rag",
+    // Агенты OpenCode (агрегированный список со всех серверов).
+    "agents",
     "bases1c",
     // Базы 1С (публикации): отдельный реестр веб-публикаций (таблица
     // bases_published), не связан с мапой bases.conf / search-мапой.

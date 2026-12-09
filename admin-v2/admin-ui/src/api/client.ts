@@ -457,4 +457,27 @@ export const api = {
   getAi1cToken: () => request<{ token_set: boolean }>('/opencode/ai1c/token'),
   putAi1cToken: (token: string) =>
     request<{ token_set: boolean }>('/opencode/ai1c/token', { method: 'PUT', body: JSON.stringify({ token }) }),
+
+  // ─── Агенты (агрегированный список через gateway) ─────────────────────
+  getGatewayAgents: async (): Promise<{ data: GatewayAgent[] }> => {
+    const status = await api.getOpencodeStatus();
+    const gwUrl = status.gateway_url || 'http://localhost:9020';
+    const token = getToken();
+    const headers: Record<string, string> = {};
+    if (token) headers['Authorization'] = `Bearer ${token}`;
+    const res = await fetch(`${gwUrl}/api/agent`, { headers });
+    if (!res.ok) throw new Error(`Gateway /api/agent: ${res.status}`);
+    return res.json();
+  },
 };
+
+export interface GatewayAgent {
+  name: string;
+  title?: string;
+  description?: string;
+  mode?: string;
+  model?: string;
+  server: string;
+  server_title: string;
+  server_id: string;
+}

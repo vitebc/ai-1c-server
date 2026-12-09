@@ -11,6 +11,7 @@ export const t = {
     agentChanges: 'История изменений',
     rag: 'База знаний',
     opencode: 'OpenCode',
+    agents: 'Агенты',
   },
   common: {
     save: 'Сохранить', cancel: 'Отмена', create: 'Создать', add: 'Добавить',
@@ -390,6 +391,15 @@ export const t = {
     gatewayLogsHint: 'Обращения к шлюзу :9020 (прокси и RLS-мост): кто, база, сервер OpenCode, метод/путь. IP не фиксируется.',
     gatewayLogsEmpty: 'Обращений пока нет — откройте форму 1С или AI-1C',
     gwLogTime: 'Время', gwLogLevel: 'Уровень', gwLogMsg: 'Сообщение',
+  },
+  agents: {
+    hint: 'Агрегированный список агентов со всех серверов OpenCode (GET /api/agent шлюза).',
+    name: 'Имя', server: 'Сервер', mode: 'Режим', model: 'Модель', description: 'Описание',
+    newAgent: 'Новый агент', editAgent: 'Редактирование агента',
+    agentName: 'Имя (латиница, дефис)', title: 'Заголовок', body: 'Тело (Markdown)',
+    selectServer: 'Сервер', noAgents: 'Агенты не найдены',
+    deleteConfirm: (n: string) => `Удалить агента «${n}»?`,
+    saved: 'Агент сохранён', deleted: 'Агент удалён',
   },
   stats: {
     title: 'Статистика обращений',
