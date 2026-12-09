@@ -51,7 +51,8 @@
 			</UsePurposes>
 			<ScriptVariant>Russian</ScriptVariant>
 			<DefaultRoles>
-				<xr:Item xsi:type="xr:MDObjectRef">Role.JWTАвторизация_ОсновнаяРоль</xr:Item>
+				<xr:Item xsi:type="xr:MDObjectRef">Role.JWTАвторизация_ВсеПрава</xr:Item>
+				<xr:Item xsi:type="xr:MDObjectRef">Role.JWTАвторизация_ВыдачаJWT</xr:Item>
 			</DefaultRoles>
 			<Vendor>Желтый клуб</Vendor>
 			<Version>1.0.0.1</Version>
@@ -65,7 +66,74 @@
 		</Properties>
 		<ChildObjects>
 			<Language>Русский</Language>
-			<Role>JWTАвторизация_ОсновнаяРоль</Role>
+			<Role>JWTАвторизация_ВсеПрава</Role>
+			<Role>JWTАвторизация_ВыдачаJWT</Role>
+			<Constant>JWTАвторизация_СекретныйКлючПодписиJWT</Constant>
+			<Catalog>JWTАвторизация_Пользователи</Catalog>
+			<Catalog>JWTАвторизация_ОбластиДоступа</Catalog>
+			<InformationRegister>JWTАвторизация_JWTСессии</InformationRegister>
+			<InformationRegister>JWTАвторизация_НазначенияОбластейДоступа</InformationRegister>
+			<InformationRegister>JWTАвторизация_ПерсональныеТокеныДоступа</InformationRegister>
+			<InformationRegister>JWTАвторизация_ПолитикиДоступаОпераций</InformationRegister>
+			<DataProcessor>JWTАвторизация_Тестирование</DataProcessor>
+			<HTTPService>JWTАвторизация_СервисАутентификации</HTTPService>
+			<HTTPService>JWTАвторизация_Чаты</HTTPService>
+			<Subsystem>JWTАвторизация_JWT</Subsystem>
+			<CommonModule>JWTАвторизация_Basic_Логика</CommonModule>
+			<CommonModule>JWTАвторизация_HTTPМапперОшибокAPI</CommonModule>
+			<CommonModule>JWTАвторизация_HTTPОтветчикAPI</CommonModule>
+			<CommonModule>JWTАвторизация_HTTPПротоколAPI</CommonModule>
+			<CommonModule>JWTАвторизация_JWT_Логика</CommonModule>
+			<CommonModule>JWTАвторизация_PAT_Логика</CommonModule>
+			<CommonModule>JWTАвторизация_АдаптерВремени</CommonModule>
+			<CommonModule>JWTАвторизация_АдаптерКлючПодписи</CommonModule>
+			<CommonModule>JWTАвторизация_АдаптерКонтакты</CommonModule>
+			<CommonModule>JWTАвторизация_АдаптерКриптография1С</CommonModule>
+			<CommonModule>JWTАвторизация_АдаптерПользователи</CommonModule>
+			<CommonModule>JWTАвторизация_АдаптерПользователиИБ</CommonModule>
+			<CommonModule>JWTАвторизация_АдаптерРегистрJWTСессий</CommonModule>
+			<CommonModule>JWTАвторизация_АдаптерРегистрPAT</CommonModule>
+			<CommonModule>JWTАвторизация_АдаптерРегистрОбластей</CommonModule>
+			<CommonModule>JWTАвторизация_АдаптерХраненияТокена</CommonModule>
+			<CommonModule>JWTАвторизация_АдаптерЧтенияТокена</CommonModule>
+			<CommonModule>JWTАвторизация_КомпозицияPAT</CommonModule>
+			<CommonModule>JWTАвторизация_КомпозицияАвторизацияAPI</CommonModule>
+			<CommonModule>JWTАвторизация_КомпозицияДоступа</CommonModule>
+			<CommonModule>JWTАвторизация_КомпозицияСвязиПользователяИПользователяИБ</CommonModule>
+			<CommonModule>JWTАвторизация_КомпозицияХранениеТокенов</CommonModule>
+			<CommonModule>JWTАвторизация_КомпозицияЧатыAPI</CommonModule>
+			<CommonModule>JWTАвторизация_Контракт_GET_ПолучениеСпискаКонтактов</CommonModule>
+			<CommonModule>JWTАвторизация_Контракт_POST_Аутентификация</CommonModule>
+			<CommonModule>JWTАвторизация_КонтроллерВыдачиТокенаAPI</CommonModule>
+			<CommonModule>JWTАвторизация_КонтроллерГенерацияPAT</CommonModule>
+			<CommonModule>JWTАвторизация_КонтроллерДоступаAPI</CommonModule>
+			<CommonModule>JWTАвторизация_КонтроллерИмпортаТокена</CommonModule>
+			<CommonModule>JWTАвторизация_КонтроллерПолученияСпискаКонтактов</CommonModule>
+			<CommonModule>JWTАвторизация_КонтроллерСвязиПользователяИПользователяИБ</CommonModule>
+			<CommonModule>JWTАвторизация_ЛогированиеAPI</CommonModule>
+			<CommonModule>JWTАвторизация_МаршрутизаторАутентификации</CommonModule>
+			<CommonModule>JWTАвторизация_ОперацииAPI</CommonModule>
+			<CommonModule>JWTАвторизация_ОшибкиПриложения</CommonModule>
+			<CommonModule>JWTАвторизация_ПайплайнAPI</CommonModule>
+			<CommonModule>JWTАвторизация_ПарсерAuthorization</CommonModule>
+			<CommonModule>JWTАвторизация_ПолитикаJWT</CommonModule>
+			<CommonModule>JWTАвторизация_ПолитикаОпераций</CommonModule>
+			<CommonModule>JWTАвторизация_ПрезентерВыдачиТокенаAPI</CommonModule>
+			<CommonModule>JWTАвторизация_ПрезентерПолученияСпискаКонтактов</CommonModule>
+			<CommonModule>JWTАвторизация_ПровайдерJWT</CommonModule>
+			<CommonModule>JWTАвторизация_СценарийАутентификацияBasic</CommonModule>
+			<CommonModule>JWTАвторизация_СценарийАутентификацияBearer</CommonModule>
+			<CommonModule>JWTАвторизация_СценарийАутентификацияPAT</CommonModule>
+			<CommonModule>JWTАвторизация_СценарийВыдачаJWT</CommonModule>
+			<CommonModule>JWTАвторизация_СценарийГенерацияPAT</CommonModule>
+			<CommonModule>JWTАвторизация_СценарийИмпортТокена</CommonModule>
+			<CommonModule>JWTАвторизация_СценарийПолучениеСпискаКонтактов</CommonModule>
+			<CommonModule>JWTАвторизация_СценарийПостроениеКонтекстаДоступа</CommonModule>
+			<CommonModule>JWTАвторизация_СценарийСвязываниеПользователяИПользователяИБ</CommonModule>
+			<CommonModule>JWTАвторизация_УтилитыJSON</CommonModule>
+			<CommonModule>JWTАвторизация_УтилитыКодирования</CommonModule>
+			<CommonModule>JWTАвторизация_УтилитыСанитайзера</CommonModule>
+			<CommonModule>JWTАвторизация_УтилитыСравнения</CommonModule>
 		</ChildObjects>
 	</Configuration>
 </MetaDataObject>
