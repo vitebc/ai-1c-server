@@ -162,6 +162,7 @@ export const api = {
   getOnecUsers: () => request<OnecUser[]>('/onec-users'),
   syncOnecUsers: () => request<{ ok: boolean; bases_processed: number; new_users_added: number; errors: string[] }>('/onec-users/sync', { method: 'POST' }),
   deleteOnecUser: (id: string) => request<void>(`/onec-users/${id}`, { method: 'DELETE' }),
+  clearOnecUsers: () => request<{ ok: boolean; deleted: number }>('/onec-users', { method: 'DELETE' }),
 
   getSettings: () => request<{ key: string; value: string | null }[]>('/settings'),
   putSetting: (key: string, value: string) =>

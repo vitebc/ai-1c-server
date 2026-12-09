@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { Plus, Pencil, Trash2, Power, Check, X, RefreshCw } from 'lucide-react';
+import { Plus, Pencil, Trash2, Power, Check, X, RefreshCw, Eraser } from 'lucide-react';
 import { api } from '../api/client';
 import { t } from '../i18n';
 import { errText } from '../errors';
@@ -26,6 +26,7 @@ export default function BasesPublished() {
   const [users, setUsers] = useState<OnecUser[]>([]);
   const [syncing, setSyncing] = useState(false);
   const [delUser, setDelUser] = useState<OnecUser | null>(null);
+  const [confirmClear, setConfirmClear] = useState(false);
 
   const load = useCallback(async () => {
     try {
@@ -124,6 +125,17 @@ export default function BasesPublished() {
       await loadUsers();
     } catch (e) {
       setErr(errText(e, 'Ошибка удаления'));
+    }
+  }
+
+  async function doClear() {
+    setConfirmClear(false); setMsg(''); setErr('');
+    try {
+      const r = await api.clearOnecUsers();
+      setMsg(`Очищено: удалено записей — ${r.deleted}`);
+      await loadUsers();
+    } catch (e) {
+      setErr(errText(e, 'Ошибка очистки'));
     }
   }
 
@@ -229,6 +241,9 @@ export default function BasesPublished() {
             <Btn variant="primary" onClick={doSync} disabled={syncing}>
               <RefreshCw size={14} className={syncing ? 'animate-spin' : ''} /> {syncing ? 'Синхронизация…' : 'Синхронизировать'}
             </Btn>
+            <Btn variant="danger-outline" onClick={() => setConfirmClear(true)} disabled={users.length === 0}>
+              <Eraser size={14} /> Очистить
+            </Btn>
             <span className="text-xs text-slate-500">Всего: {users.length}</span>
           </div>
 
@@ -257,6 +272,16 @@ export default function BasesPublished() {
               danger
               onClose={() => setDelUser(null)}
               onConfirm={doDeleteUser}
+            />
+          )}
+
+          {confirmClear && (
+            <Confirm
+              title={`Удалить всех пользователей 1С (${users.length} записей)?`}
+              confirmLabel={t.common.deleteConfirmLabel}
+              danger
+              onClose={() => setConfirmClear(false)}
+              onConfirm={doClear}
             />
           )}
         </>

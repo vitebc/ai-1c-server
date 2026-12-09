@@ -275,6 +275,15 @@ pub async fn delete_user(
     Ok(Json(serde_json::json!({ "ok": true, "id": id })))
 }
 
+/// DELETE /api/admin/onec-users — удалить всех пользователей 1С.
+pub async fn clear_users(
+    State(state): State<Arc<AppState>>,
+) -> Result<Json<serde_json::Value>, super::AppError> {
+    let db = state.db.lock().await;
+    let deleted = db.conn.execute("DELETE FROM onec_users", [])?;
+    Ok(Json(serde_json::json!({ "ok": true, "deleted": deleted })))
+}
+
 /// POST /api/admin/bases-published/users/sync — обходит все включённые базы из
 /// bases_published, вызывает get_users для каждой, добавляет новых пользователей
 /// (INSERT OR IGNORE по LOWER(username)). Существующие не трогаем.
