@@ -159,9 +159,9 @@ export const api = {
   deleteBasePublished: (id: string) => request<void>(`/bases-published/${id}`, { method: 'DELETE' }),
 
   // ─── Пользователи 1С ─────────────────────────────────────────────────
-  getOnecUsers: () => request<OnecUser[]>('/bases-published/users'),
-  syncOnecUsers: () => request<{ ok: boolean; bases_processed: number; new_users_added: number; errors: string[] }>('/bases-published/users', { method: 'POST' }),
-  deleteOnecUser: (id: string) => request<void>(`/bases-published/users/${id}`, { method: 'DELETE' }),
+  getOnecUsers: () => request<OnecUser[]>('/bases-published/onec-users'),
+  syncOnecUsers: () => request<{ ok: boolean; bases_processed: number; new_users_added: number; errors: string[] }>('/bases-published/onec-users', { method: 'POST' }),
+  deleteOnecUser: (id: string) => request<void>(`/bases-published/onec-users/${id}`, { method: 'DELETE' }),
 
   getSettings: () => request<{ key: string; value: string | null }[]>('/settings'),
   putSetting: (key: string, value: string) =>
