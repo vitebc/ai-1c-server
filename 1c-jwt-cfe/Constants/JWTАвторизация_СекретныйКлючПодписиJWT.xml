@@ -16,7 +16,6 @@
 			</xr:GeneratedType>
 		</InternalInfo>
 		<Properties>
-			<ObjectBelonging>Independently</ObjectBelonging>
 			<Name>JWTАвторизация_СекретныйКлючПодписиJWT</Name>
 			<Synonym>
 				<v8:item>
