@@ -281,14 +281,10 @@ pub fn routes() -> Router<Arc<AppState>> {
             "/bases-published",
             get(bases_published::list).post(bases_published::create),
         )
-        .route(
-            "/bases-published/onec-users",
-            get(bases_published::list_users).post(bases_published::sync_users),
-        )
-        .route(
-            "/bases-published/onec-users/{id}",
-            delete(bases_published::delete_user),
-        )
+        // Пользователи 1С (отдельный префикс, чтобы не конфликтовать с /bases-published/{id}).
+        .route("/onec-users", get(bases_published::list_users))
+        .route("/onec-users/sync", post(bases_published::sync_users))
+        .route("/onec-users/{id}", delete(bases_published::delete_user))
         .route(
             "/bases-published/{id}",
             get(bases_published::get_by_id)
