@@ -8,8 +8,8 @@
 
 | Часть | Что это | Как деплоится |
 |---|---|---|
-| Корень (`src/`, `admin-ui/`, `migrations/`, `mcp/`) | Rust-сервер: MCP-шлюз + админка (prod) | `scripts/deploy.sh` → `~/.config/ai-1c-server/adminka`, порт 9224 (prod) / 9225 (dev) |
-| `admin-v2/` | Fork Rust-сервера для OpenCode (новая админка) | `scripts/deploy-admin-v2.sh` → `~/.config/ai-1c-server/admin-v2`, порт 9010 |
+| Корень (`src/`, `admin-ui/`, `migrations/`, `mcp/`) | Rust-сервер: MCP-шлюз + старая админка (legacy) | `scripts/deploy.sh` → `~/.config/ai-1c-server/adminka`, порт 9224 (prod) / 9225 (dev) |
+| **`admin-v2/`** | **Fork Rust-сервера для OpenCode (новая админка, PROD)** | `scripts/deploy-admin-v2.sh` → `~/.config/ai-1c-server/admin-v2`, **порт 9010 (prod)** |
 | `agent/` | Python-бэкенд ИИ-агента (**FROZEN** 2026-12-08) | `agent/scripts/deploy_prod.sh` → `~/.config/ai-1c-server/1c-chat`, порт 8000 (prod) / 8001 (dev) |
 
 Правила для `agent/` — в `agent/AGENTS.md`, dev/prod бэкенда — в
@@ -26,11 +26,10 @@
 **Контент агентов (agents/skills/patterns) живёт в prod и не синхронизируется деплоем** — прод-админка коммитит в git прода. Dev — зеркало, обновляется только командой `agent/scripts/sync_from_prod.sh --apply` (по умолчанию dry-run). Правка агента на dev в прод не попадает.
 
 **Разделение dev/prod:** ветка `master` — разработка (dev-демон на :9225,
-`data/`, админка из репо). Prod живёт ОТДЕЛЬНО в
-`/home/test/.config/ai-1c-server/adminka` — там только то, что нужно для
-запуска: бинарник, `admin-ui/dist`, `migrations/`, своя `data/`, скрипты
-start/stop/status/restart. Выкатка в prod — `scripts/deploy.sh`.
-Данные не пересекаются: dev пишет в `<repo>/data`, prod — в `adminka/data`.
+`data/`, админка из репо). **Prod (новая админка)** живёт в
+`/home/test/.config/ai-1c-server/admin-v2` — бинарник, `dist/`, `migrations/`.
+**Prod (старая админка, legacy)** — `/home/test/.config/ai-1c-server/adminka`.
+Выкатка новой админки — `scripts/deploy-admin-v2.sh`. Данные общие: обе админки используют SQLite из `adminka/data/db.sqlite`.
 
 **Правило безопасности:** после каждого изменения — локальный коммит
 (`git add -A && git commit`). Если файл в `.gitignore` (не коммитится: `data/`, `admin-ui/dist/`,
@@ -154,7 +153,12 @@ cd admin-ui && npm run build                        # НЕ коммитить п
 touch src/main.rs && cargo build --release --target x86_64-unknown-linux-gnu
 git add -A && git commit -m "..."
 
-# Prod: выкатка (build + копирование в adminka/ + рестарт)
+# Prod (новая админка, :9010): выкатка из admin-v2/
+cd admin-v2/admin-ui && npm run build               # собрать UI
+cd ../.. && ./scripts/deploy-admin-v2.sh            # build + копирование + рестарт systemd
+curl -s http://localhost:9010/health                # проверка
+
+# Prod (старая админка, :9224, legacy): выкатка из корня
 ./scripts/deploy.sh
 curl -s http://localhost:9224/ | grep -o 'index-[^"]*\.js'   # бандл обновился?
 ```
@@ -213,17 +217,18 @@ client_versions, clients, server_settings, audit_log),
 - `auth_required` (по умолчанию 1) гейтит **только** MCP-шлюз; админка
   всегда логин/пароль (machine-токен → 401).
 
-## Prod (adminka)
+## Prod (adminka + admin-v2)
 
-- Prod-директория: `/home/test/.config/ai-1c-server/adminka` (вне git,
-  паттерн как у `1c-chat`). Состав: `ai-1c-server` (бинарник),
-  `admin-ui/dist/`, `migrations/`, `data/` (своя копия: БД, bsl-ls/, java/,
-  skills/), `start.sh` / `stop.sh` / `status.sh` / `restart.sh`,
-  `server.log`, `server.pid`. Порт 9224.
-- Обновление — только через `scripts/deploy.sh`: build → копирование
-  бинарника/dist/migrations → stop+start. `data/` deploy не трогает.
-- `<repo>/data` в git не попадает; это данные dev-демона. Prod пишет только
-  в `adminka/data`.
+- **Prod (новая админка, :9010):** `/home/test/.config/ai-1c-server/admin-v2` —
+  бинарник `ai-1c-admin-v2`, `dist/`, `migrations/`. systemd-user сервис
+  `ai-1c-admin-v2.service`. Выкатка — `scripts/deploy-admin-v2.sh`.
+- **Prod (старая админка, :9224, legacy):** `/home/test/.config/ai-1c-server/adminka` —
+  бинарник `ai-1c-server`, `admin-ui/dist/`, `migrations/`, `data/` (SQLite).
+  systemd-user сервис `ai-1c-server-prod.service`. Выкатка — `scripts/deploy.sh`.
+- **Общая БД:** обе админки используют SQLite из `adminka/data/db.sqlite`.
+  Dev пишет в `<repo>/data`, prod — в `adminka/data`.
+- Обновление новой админки — только через `scripts/deploy-admin-v2.sh`: build →
+  копирование бинарника/dist/migrations → рестарт systemd. `data/` deploy не трогает.
 
 ## Ключевые факты
 
