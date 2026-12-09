@@ -8,7 +8,7 @@
 
 | Часть | Что это | Как деплоится |
 |---|---|---|
-| Корень (`src/`, `admin-ui/`, `migrations/`, `mcp/`) | Rust-сервер: MCP-шлюз + старая админка (legacy) | `scripts/deploy.sh` → `~/.config/ai-1c-server/adminka`, порт 9224 (prod) / 9225 (dev) |
+| Корень (`src/`, `admin-ui/`, `migrations/`, `mcp/`) | Rust-сервер: MCP-шлюз + старая админка (legacy) | `scripts/deploy.sh` → `~/.config/ai-1c-server/adminka`, порт 9224 / 9225 (dev) |
 | **`admin-v2/`** | **Fork Rust-сервера для OpenCode (новая админка, PROD)** | `scripts/deploy-admin-v2.sh` → `~/.config/ai-1c-server/admin-v2`, **порт 9010 (prod)** |
 | `agent/` | Python-бэкенд ИИ-агента (**FROZEN** 2026-12-08) | `agent/scripts/deploy_prod.sh` → `~/.config/ai-1c-server/1c-chat`, порт 8000 (prod) / 8001 (dev) |
 
