@@ -401,6 +401,7 @@ server_id), реестр сессий и RLS-мост инструментов 1
     → 401 `invalid_token`. Для проверки сохранённого токена приложения.
 - `POST /api/session` — создаёт сессию на целевом сервере OpenCode; шлюз
   кладёт в реестр `sessionID → {base, sub, JWT, exp}` (id из `data.id`).
+  **Требует JWT** (Bearer или `?onec_token=`); без токена — 401 `missing_jwt`.
 - `POST /api/session/{id}/prompt`, `/wait`, `/message` — обновляют реестр.
 - **RLS-мост** `POST /onec/rpc` — плагин `1c-tools` шлёт `{session_id, base?, params:{name, arguments}}` + `X-OpenCode-Token`; шлюз подставляет JWT пользователя 1С из реестра → `Authorization: Bearer <JWT>` на `{base}/hs/mcp/rpc`. Это per-user RLS: запрос в 1С идёт под пользователем из формы, а не сервисным.
 
