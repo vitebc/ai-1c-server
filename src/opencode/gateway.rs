@@ -860,6 +860,20 @@ async fn gateway_any(
         }
     }
 
+    // Строгая проверка: POST /api/session требует JWT (нет анонимных пользователей в AI-1C).
+    if method == Method::POST && path == "/api/session" {
+        if jwt_info.is_none() {
+            tracing::warn!(
+                "gateway: 401 POST /api/session без JWT — отклонено (сервер {})",
+                server.id
+            );
+            return with_cors((StatusCode::UNAUTHORIZED, Json(json!({
+                "error": "JWT required for session creation",
+                "code": "missing_jwt"
+            }))).into_response());
+        }
+    }
+
     // Прокси (SSE — по Content-Type ответа).
     let resp = proxy_raw_pub(
         &reqwest::Client::new(),
