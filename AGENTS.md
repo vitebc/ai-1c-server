@@ -279,3 +279,25 @@ client_versions, clients, server_settings, audit_log),
 документации проекта (`API.md`, `AGENTS.md`, `SETUP.md`) — если в коммите
 изменились роуты, поведение API, структура админки или развёртывание,
 соответствующий файл обновляется в том же или следующем коммите.
+
+## Backup & Recovery
+
+### Автоматическое резервное копирование
+
+Проект автоматически пушится в GitHub и копируется в `~/zhvv/Backup/ai-1c-server`
+**после каждого коммита** через git hook (`.git/hooks/post-commit`, скилл
+`~/zhvv/skills/git-backup-hook`, адаптирован под Linux):
+
+**Что делает hook:**
+1. Пушит изменения в GitHub (`git push origin master`)
+2. Создаёт архив проекта (`git archive HEAD`, исключает `.git`, `target/`, `node_modules/`, `dist/`)
+3. Копирует архив `ai-1c-server-YYYYMMDD-HHMMSS.tar.gz` в `~/zhvv/Backup/ai-1c-server`
+4. Ротирует старые бэкапы (оставляет 10 последних)
+
+**Важно:** hook локальный (не в репозитории), нужно настроить на каждой машине отдельно.
+
+### Восстановление проекта
+
+Если проект потерян:
+1. Склонируй из GitHub: `git clone https://github.com/vitebc/ai-1c-server.git`
+2. Или восстанови из последнего бэкапа в `~/zhvv/Backup/ai-1c-server`
