@@ -148,6 +148,31 @@ export function Select(props: React.SelectHTMLAttributes<HTMLSelectElement>) {
   return <select {...rest} className={`${inputCls} ${className}`} />;
 }
 
+/// Тумблер (switch) с подписью. tone="amber" — для опасных режимов (техработы).
+export function Toggle({ checked, onChange, label, hint, tone = 'blue', disabled }: {
+  checked: boolean;
+  onChange: (v: boolean) => void;
+  label?: string;
+  hint?: string;
+  tone?: 'blue' | 'amber';
+  disabled?: boolean;
+}) {
+  const onCls = tone === 'amber' ? 'bg-amber-500 dark:bg-amber-500' : 'bg-blue-600 dark:bg-blue-500';
+  return (
+    <div>
+      <button type="button" role="switch" aria-checked={checked} disabled={disabled}
+        onClick={() => onChange(!checked)}
+        className={`flex items-center gap-2.5 cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed group`}>
+        <span className={`relative inline-block w-9 h-5 rounded-full transition-colors shrink-0 ${checked ? onCls : 'bg-slate-300 dark:bg-slate-700'}`}>
+          <span className={`absolute top-0.5 left-0.5 size-4 rounded-full bg-white shadow transition-transform ${checked ? 'translate-x-4' : ''}`} />
+        </span>
+        {label && <span className="text-[13px] font-medium text-slate-700 dark:text-slate-300 group-hover:text-slate-900 dark:group-hover:text-slate-100">{label}</span>}
+      </button>
+      {hint && <p className="text-[11px] text-slate-400 mt-1 ml-11.5">{hint}</p>}
+    </div>
+  );
+}
+
 export function Modal({ title, onClose, children, wide, xwide, fill }: { title: string; onClose: () => void; children: ReactNode; wide?: boolean; xwide?: boolean; fill?: boolean }) {
   return (
     <div className="fixed inset-0 bg-slate-950/60 backdrop-blur-[2px] flex items-center justify-center z-50 p-4">

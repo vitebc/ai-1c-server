@@ -6,7 +6,7 @@ import FileBrowser from '../components/FileBrowser';
 import type { ModelProvider, OnecBase, OpencodeServer } from '../types';
 import { t } from '../i18n';
 import { errText } from '../errors';
-import { PageHeader, Btn, IconBtn, Badge, TableShell, Th, Td, Row, TextInput, TextArea, Select, Field, Alert, Modal, Confirm, Segmented, inputCls, monoCls } from '../components/ui';
+import { PageHeader, Btn, IconBtn, Badge, TableShell, Th, Td, Row, TextInput, TextArea, Select, Field, Alert, Modal, Confirm, Segmented, Toggle, inputCls, monoCls } from '../components/ui';
 
 type Section = 'config' | 'agents' | 'skills' | 'tools' | 'sessions';
 
@@ -141,6 +141,7 @@ export default function OpenCode() {
 interface GatewayStatus {
   project_root?: string; gateway_url?: string; port?: number; env?: string;
   alive?: boolean; password_set?: boolean; session_count?: number;
+  maintenance_mode?: boolean; maintenance_message?: string;
   servers: Array<Record<string, any>>;
 }
 
@@ -159,6 +160,8 @@ function GatewayTab() {
   const [ai1c, setAi1c] = useState('');      // токен AI-1C (анонимный режим)
   const [ai1cSet, setAi1cSet] = useState(false);
   const [browseRoot, setBrowseRoot] = useState(false);
+  const [maint, setMaint] = useState(false);          // режим технических работ
+  const [maintMsg, setMaintMsg] = useState('');       // сообщение для клиентов
 
   const load = useCallback(async () => {
     setErr('');
@@ -168,6 +171,8 @@ function GatewayTab() {
       setGwUrl(s.gateway_url || '');
       setRootDir(s.project_root || '');
       setEnv(s.env === 'dev' ? 'dev' : 'prod');
+      setMaint(!!s.maintenance_mode);
+      setMaintMsg(s.maintenance_message || '');
       try { setBasePort(String((await api.getOpencodeNextPort()).base_port)); } catch { /* пусто = дефолт */ }
       const vt = await api.getAi1cToken();
       setAi1cSet(vt.token_set);
@@ -186,6 +191,9 @@ function GatewayTab() {
       await api.putSetting('opencode_env', env);
       if (pw !== '') await api.putSetting('opencode_gateway_password', pw);
       setPw('');
+      // Режим технических работ: тумблер + сообщение (пустое = дефолт бэкенда).
+      await api.putSetting('opencode_maintenance_mode', maint ? '1' : '0');
+      await api.putSetting('opencode_maintenance_message', maintMsg.trim());
       // Токен AI-1C: пустая строка = не трогать; «__clear__» = очистить; иначе — установить.
       if (ai1c === '__clear__') {
         await api.putAi1cToken('');
@@ -207,6 +215,14 @@ function GatewayTab() {
 
   return (
     <div className="space-y-4">
+      {/* Режим технических работ включён — клиенты видят сообщение вместо сервисов */}
+      {maint && (
+        <Alert tone="amber">
+          <span className="font-medium">{t.opencode.maintenanceSetting}: </span>
+          {t.opencode.maintenanceActiveHint}
+        </Alert>
+      )}
+
       {/* Статус */}
       <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
         <StatBox label={t.opencode.gatewayState} value={st.alive ? t.opencode.gatewayUp : t.opencode.gatewayDown} tone={st.alive ? 'green' : 'red'} />
@@ -283,6 +299,15 @@ function GatewayTab() {
             )}
           </div>
         </Field>
+        {/* Режим технических работ: тумблер + сообщение для клиентов */}
+        <div className="border-t border-slate-200 dark:border-slate-800 pt-3 space-y-3">
+          <Toggle checked={maint} onChange={setMaint} label={t.opencode.maintenanceSetting} hint={t.opencode.maintenanceHint} tone="amber" />
+          {maint && (
+            <Field label={t.opencode.maintenanceMessageSetting} hint={t.opencode.maintenanceMessageHint}>
+              <TextArea rows={2} value={maintMsg} onChange={e => setMaintMsg(e.target.value)} placeholder="Ведутся технические работы. Сервисы OpenCode временно недоступны." />
+            </Field>
+          )}
+        </div>
         <div className="flex justify-end">
           <Btn onClick={doSaveSettings} disabled={busy}><Check size={15} /> {t.common.save}</Btn>
         </div>
