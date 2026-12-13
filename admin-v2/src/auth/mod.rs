@@ -630,6 +630,9 @@ fn section_for(path: &str) -> Option<&'static str> {
         // Статистика запросов OpenCode — как остальная статистика: секция
         // dashboard (есть у всех ролей), а не привилегированная opencode.
         "dashboard"
+    } else if rest.starts_with("opencode/agent-access") || rest.starts_with("opencode/onec-users") {
+        // Per-user agent access control: admin-only by default.
+        "agents"
     } else if rest.starts_with("opencode") {
         // Шлюз OpenCode: чтение — всем с секцией, запись — по can_write.
         "opencode"

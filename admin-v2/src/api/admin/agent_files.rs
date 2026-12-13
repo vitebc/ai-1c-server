@@ -1319,6 +1319,11 @@ fn dotenv_value(root: &Path, key: &str) -> Option<String> {
     None
 }
 
+/// Public wrapper for dotenv_value to use from other modules.
+pub fn dotenv_value_pub(root: &Path, key: &str) -> Option<String> {
+    dotenv_value(root, key)
+}
+
 /// Разобрать "имя=url;..." (формат ONEC_BASES). Мусорные записи пропускаются.
 fn parse_bases_env(raw: &str) -> Vec<(String, String)> {
     let mut out = Vec::new();

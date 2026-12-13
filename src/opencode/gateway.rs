@@ -356,6 +356,58 @@ async fn gateway_agents(state: &Arc<AppState>, headers: &axum::http::HeaderMap, 
         );
     }
 
+    // Извлекаем JWT и проверяем, нужно ли фильтровать по пользователю.
+    let jwt_token = headers
+        .get(header::AUTHORIZATION)
+        .and_then(|v| v.to_str().ok())
+        .and_then(|s| s.strip_prefix("Bearer "))
+        .map(|s| s.to_string());
+
+    let user_login = jwt_token.as_ref().and_then(|t| {
+        // Фильтруем только токены с iss=1c-ai-chat (форма/AI-1C), не admin JWT.
+        if iss_from_jwt_only(t).as_deref() == Some("1c-ai-chat") {
+            sub_from_jwt_only(t)
+        } else {
+            None
+        }
+    });
+
+    // Если пользователь определён, загружаем его доступ из opencode_agent_access.
+    let user_access: Option<Vec<(String, String)>> = if let Some(ref login) = user_login {
+        let db = state.db.lock().await;
+        let result = db.conn.query_row(
+            "SELECT agents FROM opencode_agent_access WHERE user_login = ?1",
+            [login],
+            |row| row.get::<_, String>(0),
+        );
+
+        match result {
+            Ok(agents_json) => {
+                // Парсим JSON: [{"server_id": "...", "agent": "..."}]
+                let agents: Vec<Value> = serde_json::from_str(&agents_json).unwrap_or_default();
+                let pairs: Vec<(String, String)> = agents
+                    .iter()
+                    .filter_map(|a| {
+                        let sid = a.get("server_id").and_then(|s| s.as_str())?;
+                        let agent = a.get("agent").and_then(|s| s.as_str())?;
+                        Some((sid.to_string(), agent.to_string()))
+                    })
+                    .collect();
+                Some(pairs)
+            }
+            Err(rusqlite::Error::QueryReturnedNoRows) => {
+                // Нет записи = все агенты разрешены.
+                None
+            }
+            Err(_) => {
+                // Ошибка БД — не фильтруем (безопасный fallback).
+                None
+            }
+        }
+    } else {
+        None
+    };
+
     // Явный выбор сервера: имя или id. Промаш — 404 со списком известных.
     let only = server_from_request(headers, query);
     let targets: Vec<ServerInfo> = match &only {
@@ -436,6 +488,15 @@ async fn gateway_agents(state: &Arc<AppState>, headers: &axum::http::HeaderMap, 
         if let Some(arr) = r.get("data").and_then(|d| d.as_array()) {
             data.extend(arr.iter().cloned());
         }
+    }
+
+    // Применяем персональный фильтр по доступу пользователя (если задан).
+    if let Some(ref access_pairs) = user_access {
+        data.retain(|agent| {
+            let server_id = agent.get("server_id").and_then(|s| s.as_str()).unwrap_or_default();
+            let agent_name = agent.get("name").and_then(|n| n.as_str()).unwrap_or_default();
+            access_pairs.iter().any(|(sid, aname)| sid == server_id && aname == agent_name)
+        });
     }
 
     // Ни один сервер не ответил — 502; ответили, но агентов нет — 409 (как раньше).
@@ -621,6 +682,42 @@ fn base_from_jwt_only(token: &str) -> Option<String> {
     let bytes = base64::engine::general_purpose::STANDARD.decode(&padded).ok()?;
     let v: Value = serde_json::from_slice(&bytes).ok()?;
     v.get("base").and_then(|b| b.as_str()).map(|s| s.to_lowercase())
+}
+
+/// Извлекает claim `iss` из JWT без проверки подписи (дешёвая проверка для фильтрации).
+fn iss_from_jwt_only(token: &str) -> Option<String> {
+    let parts: Vec<&str> = token.split('.').collect();
+    if parts.len() != 3 {
+        return None;
+    }
+    use base64::Engine;
+    let b64 = parts[1].replace('-', "+").replace('_', "/");
+    let padded = match b64.len() % 4 {
+        2 => format!("{b64}=="),
+        3 => format!("{b64}="),
+        _ => b64,
+    };
+    let bytes = base64::engine::general_purpose::STANDARD.decode(&padded).ok()?;
+    let v: Value = serde_json::from_slice(&bytes).ok()?;
+    v.get("iss").and_then(|i| i.as_str()).map(|s| s.to_string())
+}
+
+/// Извлекает claim `sub` из JWT без проверки подписи (для фильтрации по пользователю).
+fn sub_from_jwt_only(token: &str) -> Option<String> {
+    let parts: Vec<&str> = token.split('.').collect();
+    if parts.len() != 3 {
+        return None;
+    }
+    use base64::Engine;
+    let b64 = parts[1].replace('-', "+").replace('_', "/");
+    let padded = match b64.len() % 4 {
+        2 => format!("{b64}=="),
+        3 => format!("{b64}="),
+        _ => b64,
+    };
+    let bytes = base64::engine::general_purpose::STANDARD.decode(&padded).ok()?;
+    let v: Value = serde_json::from_slice(&bytes).ok()?;
+    v.get("sub").and_then(|s| s.as_str()).map(|s| s.to_string())
 }
 
 /// Имя базы из запроса: X-1C-Base → ?base= → claim `base` JWT.
@@ -871,6 +968,94 @@ async fn gateway_any(
                 "error": "JWT required for session creation",
                 "code": "missing_jwt"
             }))).into_response());
+        }
+
+        // Per-user agent access control: проверяем, разрешён ли агент пользователю.
+        if let Some((sub, _, _, _)) = &jwt_info {
+            let jwt_token = headers
+                .get(header::AUTHORIZATION)
+                .and_then(|v| v.to_str().ok())
+                .and_then(|s| s.strip_prefix("Bearer "))
+                .map(|s| s.to_string());
+
+            // Фильтруем только токены с iss=1c-ai-chat (форма/AI-1C), не admin JWT.
+            let is_restricted = jwt_token
+                .as_ref()
+                .and_then(|t| iss_from_jwt_only(t).as_deref().map(|iss| iss == "1c-ai-chat"))
+                .unwrap_or(false);
+
+            if is_restricted {
+                // Загружаем доступ пользователя из opencode_agent_access.
+                let user_access: Option<Vec<(String, String)>> = {
+                    let db = state.db.lock().await;
+                    let result = db.conn.query_row(
+                        "SELECT agents FROM opencode_agent_access WHERE user_login = ?1",
+                        [sub],
+                        |row| row.get::<_, String>(0),
+                    );
+
+                    match result {
+                        Ok(agents_json) => {
+                            // Парсим JSON: [{"server_id": "...", "agent": "..."}]
+                            let agents: Vec<Value> = serde_json::from_str(&agents_json).unwrap_or_default();
+                            let pairs: Vec<(String, String)> = agents
+                                .iter()
+                                .filter_map(|a| {
+                                    let sid = a.get("server_id").and_then(|s| s.as_str())?;
+                                    let agent = a.get("agent").and_then(|s| s.as_str())?;
+                                    Some((sid.to_string(), agent.to_string()))
+                                })
+                                .collect();
+                            Some(pairs)
+                        }
+                        Err(rusqlite::Error::QueryReturnedNoRows) => {
+                            // Нет записи = все агенты разрешены.
+                            None
+                        }
+                        Err(_) => {
+                            // Ошибка БД — не фильтруем (безопасный fallback).
+                            None
+                        }
+                    }
+                };
+
+                // Если есть ограничение, проверяем поле agent в теле запроса.
+                if let Some(ref access_pairs) = user_access {
+                    let requested_agent = serde_json::from_slice::<Value>(&bytes).ok()
+                        .and_then(|v| v.get("agent").and_then(|a| a.as_str()).map(|s| s.to_string()));
+
+                    match requested_agent {
+                        None => {
+                            // Ограниченный пользователь обязан указать агента.
+                            tracing::warn!(
+                                "gateway: 403 POST /api/session — пользователь {} не указал agent (сервер {})",
+                                sub, server.id
+                            );
+                            return with_cors((StatusCode::FORBIDDEN, Json(json!({
+                                "error": "agent field required for restricted user",
+                                "code": "agent_required"
+                            }))).into_response());
+                        }
+                        Some(agent_name) => {
+                            // Проверяем, разрешён ли агент.
+                            let allowed = access_pairs.iter().any(|(sid, aname)| {
+                                sid == &server.id && aname == &agent_name
+                            });
+
+                            if !allowed {
+                                tracing::warn!(
+                                    "gateway: 403 POST /api/session — пользователь {} пытается создать сессию с агентом {} (не разрешён, сервер {})",
+                                    sub, agent_name, server.id
+                                );
+                                return with_cors((StatusCode::FORBIDDEN, Json(json!({
+                                    "error": format!("agent '{}' is not allowed for user '{}'", agent_name, sub),
+                                    "code": "agent_forbidden"
+                                }))).into_response());
+                            }
+                        }
+                    }
+                }
+            }
         }
     }
 

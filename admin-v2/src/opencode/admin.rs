@@ -2953,6 +2953,340 @@ pub async fn mcp_options(
     Ok(Json(json!({ "servers": servers })))
 }
 
+// ─── agent access control (per-user restrictions) ──────────────────
+
+/// GET /api/admin/opencode/agent-access — list all user access records.
+pub async fn agent_access_list(
+    State(state): State<Arc<AppState>>,
+) -> Result<Json<serde_json::Value>, axum::response::Response> {
+    let db = state.db.lock().await;
+    let mut stmt = db
+        .conn
+        .prepare("SELECT user_login, agents, updated_at FROM opencode_agent_access ORDER BY user_login")
+        .map_err(|e| {
+            (
+                axum::http::StatusCode::INTERNAL_SERVER_ERROR,
+                Json(json!({ "error": format!("db: {e}") })),
+            )
+        })?;
+
+    let mut records = Vec::new();
+    let rows = stmt
+        .query_map([], |row| {
+            Ok((
+                row.get::<_, String>(0)?,
+                row.get::<_, String>(1)?,
+                row.get::<_, String>(2)?,
+            ))
+        })
+        .map_err(|e| {
+            (
+                axum::http::StatusCode::INTERNAL_SERVER_ERROR,
+                Json(json!({ "error": format!("query: {e}") })),
+            )
+        })?;
+
+    for row in rows.flatten() {
+        let agents: serde_json::Value = serde_json::from_str(&row.1).unwrap_or(json!([]));
+        records.push(json!({
+            "user_login": row.0,
+            "agents": agents,
+            "updated_at": row.2,
+        }));
+    }
+
+    Ok(Json(json!({ "records": records })))
+}
+
+/// GET /api/admin/opencode/agent-access/{user_login} — get access for one user.
+pub async fn agent_access_get(
+    State(state): State<Arc<AppState>>,
+    Path(user_login): Path<String>,
+) -> Result<Json<serde_json::Value>, axum::response::Response> {
+    let db = state.db.lock().await;
+    let result = db.conn.query_row(
+        "SELECT agents, updated_at FROM opencode_agent_access WHERE user_login = ?1",
+        [&user_login],
+        |row| Ok((row.get::<_, String>(0)?, row.get::<_, String>(1)?)),
+    );
+
+    match result {
+        Ok((agents_json, updated_at)) => {
+            let agents: serde_json::Value =
+                serde_json::from_str(&agents_json).unwrap_or(json!([]));
+            Ok(Json(json!({
+                "user_login": user_login,
+                "agents": agents,
+                "updated_at": updated_at,
+            })))
+        }
+        Err(rusqlite::Error::QueryReturnedNoRows) => {
+            // No record = all agents allowed.
+            Ok(Json(json!({
+                "user_login": user_login,
+                "agents": null,
+                "updated_at": null,
+            })))
+        }
+        Err(e) => Err((
+            axum::http::StatusCode::INTERNAL_SERVER_ERROR,
+            Json(json!({ "error": format!("db: {e}") })),
+        )),
+    }
+}
+
+/// PUT /api/admin/opencode/agent-access/{user_login} — set access for one user.
+pub async fn agent_access_put(
+    State(state): State<Arc<AppState>>,
+    Path(user_login): Path<String>,
+    Json(body): Json<serde_json::Value>,
+) -> Result<Json<serde_json::Value>, axum::response::Response> {
+    let agents = body.get("agents").cloned().unwrap_or(json!([]));
+    if !agents.is_array() {
+        return Err((
+            axum::http::StatusCode::BAD_REQUEST,
+            Json(json!({ "error": "agents must be an array" })),
+        ));
+    }
+
+    let agents_json = serde_json::to_string(&agents).unwrap_or_else(|_| "[]".to_string());
+    let db = state.db.lock().await;
+    db.conn
+        .execute(
+            "INSERT OR REPLACE INTO opencode_agent_access (user_login, agents, updated_at) VALUES (?1, ?2, datetime('now'))",
+            rusqlite::params![&user_login, &agents_json],
+        )
+        .map_err(|e| {
+            (
+                axum::http::StatusCode::INTERNAL_SERVER_ERROR,
+                Json(json!({ "error": format!("db: {e}") })),
+            )
+        })?;
+
+    Ok(Json(json!({
+        "ok": true,
+        "user_login": user_login,
+        "agents": agents,
+    })))
+}
+
+/// DELETE /api/admin/opencode/agent-access/{user_login} — remove access record (restore all).
+pub async fn agent_access_delete(
+    State(state): State<Arc<AppState>>,
+    Path(user_login): Path<String>,
+) -> Result<Json<serde_json::Value>, axum::response::Response> {
+    let db = state.db.lock().await;
+    db.conn
+        .execute(
+            "DELETE FROM opencode_agent_access WHERE user_login = ?1",
+            [&user_login],
+        )
+        .map_err(|e| {
+            (
+                axum::http::StatusCode::INTERNAL_SERVER_ERROR,
+                Json(json!({ "error": format!("db: {e}") })),
+            )
+        })?;
+
+    Ok(Json(json!({ "ok": true, "user_login": user_login })))
+}
+
+/// GET /api/admin/opencode/onec-users — list users from 1C bases.
+pub async fn onec_users_list(
+    State(state): State<Arc<AppState>>,
+) -> Result<Json<serde_json::Value>, axum::response::Response> {
+    let db = state.db.lock().await;
+    let mut stmt = db
+        .conn
+        .prepare("SELECT id, username, source_base FROM onec_users ORDER BY username")
+        .map_err(|e| {
+            (
+                axum::http::StatusCode::INTERNAL_SERVER_ERROR,
+                Json(json!({ "error": format!("db: {e}") })),
+            )
+        })?;
+
+    let mut users = Vec::new();
+    let rows = stmt
+        .query_map([], |row| {
+            Ok((
+                row.get::<_, String>(0)?,
+                row.get::<_, String>(1)?,
+                row.get::<_, String>(2)?,
+            ))
+        })
+        .map_err(|e| {
+            (
+                axum::http::StatusCode::INTERNAL_SERVER_ERROR,
+                Json(json!({ "error": format!("query: {e}") })),
+            )
+        })?;
+
+    for row in rows.flatten() {
+        users.push(json!({
+            "id": row.0,
+            "username": row.1,
+            "source_base": row.2,
+        }));
+    }
+
+    Ok(Json(json!({ "users": users })))
+}
+
+/// POST /api/admin/opencode/onec-users/sync — sync users from all enabled bases.
+pub async fn onec_users_sync(
+    State(state): State<Arc<AppState>>,
+) -> Result<Json<serde_json::Value>, axum::response::Response> {
+    use axum::http::StatusCode;
+
+    // Собираем URL и имена всех включённых баз + креденшелы из .env.
+    let (bases, username, password) = {
+        let db = state.db.lock().await;
+        let mut stmt = db
+            .conn
+            .prepare("SELECT name, url FROM bases_published WHERE enabled = 1 ORDER BY name")
+            .unwrap();
+        let bases: Vec<(String, String)> = stmt
+            .query_map([], |row| Ok((row.get(0)?, row.get(1)?)))
+            .unwrap()
+            .flatten()
+            .collect();
+
+        // Креденшелы из .env проекта агента.
+        let root = super::super::api::admin::agent_files::project_root(&db);
+        let username = super::super::api::admin::agent_files::dotenv_value_pub(&root, "MCP_ONEC_USERNAME")
+            .unwrap_or_default();
+        let password = super::super::api::admin::agent_files::dotenv_value_pub(&root, "MCP_ONEC_PASSWORD")
+            .unwrap_or_default();
+
+        (bases, username, password)
+    };
+
+    if username.is_empty() || password.is_empty() {
+        return Err((
+            StatusCode::BAD_REQUEST,
+            Json(serde_json::json!({
+                "error": "в .env проекта нет MCP_ONEC_USERNAME/MCP_ONEC_PASSWORD"
+            })),
+        )
+            .into_response());
+    }
+
+    let client = reqwest::Client::builder()
+        .timeout(std::time::Duration::from_secs(60))
+        .build()
+        .map_err(|e| {
+            (StatusCode::BAD_REQUEST, Json(serde_json::json!({ "error": format!("http client: {e}") })))
+                .into_response()
+        })?;
+
+    let mut total_new = 0u32;
+    let mut errors: Vec<String> = Vec::new();
+
+    for (base_name, base_url) in &bases {
+        let rpc_url = format!("{}/hs/mcp/rpc", base_url.trim_end_matches('/'));
+        let payload = serde_json::json!({
+            "jsonrpc": "2.0",
+            "id": 1,
+            "method": "tools/call",
+            "params": { "name": "get_users", "arguments": {} },
+        });
+
+        let resp = match client
+            .post(&rpc_url)
+            .basic_auth(&username, Some(&password))
+            .json(&payload)
+            .send()
+            .await
+        {
+            Ok(r) => r,
+            Err(e) => {
+                errors.push(format!("{base_name}: недоступна ({e})"));
+                continue;
+            }
+        };
+
+        let status = resp.status();
+        let body: serde_json::Value = match resp.json().await {
+            Ok(v) => v,
+            Err(e) => {
+                errors.push(format!("{base_name}: не-JSON ответ (HTTP {status}): {e}"));
+                continue;
+            }
+        };
+
+        if !status.is_success() {
+            errors.push(format!("{base_name}: HTTP {status}"));
+            continue;
+        }
+
+        // Парсим result.content[0].text → {"users": "a, b, c"}
+        let text = match body
+            .get("result")
+            .and_then(|r| r.get("content"))
+            .and_then(|c| c.get(0))
+            .and_then(|b| b.get("text"))
+            .and_then(|t| t.as_str())
+        {
+            Some(t) => t,
+            None => {
+                errors.push(format!("{base_name}: нет result.content[0].text в ответе"));
+                continue;
+            }
+        };
+
+        let inner: serde_json::Value = match serde_json::from_str(text) {
+            Ok(v) => v,
+            Err(e) => {
+                errors.push(format!("{base_name}: ответ get_users не JSON: {e}"));
+                continue;
+            }
+        };
+
+        let raw_users = match inner.get("users").and_then(|u| u.as_str()) {
+            Some(s) => s,
+            None => {
+                errors.push(format!("{base_name}: нет поля users в ответе"));
+                continue;
+            }
+        };
+
+        // Дедуп внутри ответа базы + INSERT OR IGNORE по LOWER(username).
+        let mut seen: std::collections::HashSet<String> = std::collections::HashSet::new();
+        let db = state.db.lock().await;
+        for part in raw_users.split(',') {
+            let u = part.trim().to_string();
+            if u.is_empty() || !seen.insert(u.to_lowercase()) {
+                continue;
+            }
+            let id = uuid::Uuid::new_v4().to_string();
+            let _ = db.conn.execute(
+                "INSERT OR IGNORE INTO onec_users (id, username, source_base) VALUES (?1, ?2, ?3)",
+                rusqlite::params![id, &u, base_name],
+            );
+            // Проверяем действительно ли вставили (IGNORE может пропустить дубликат).
+            let exists: bool = db
+                .conn
+                .query_row(
+                    "SELECT COUNT(*) > 0 FROM onec_users WHERE LOWER(username) = LOWER(?1)",
+                    [&u],
+                    |row| row.get(0),
+                )
+                .unwrap_or(false);
+            if exists {
+                total_new += 1;
+            }
+        }
+    }
+
+    Ok(Json(serde_json::json!({
+        "ok": true,
+        "bases_processed": bases.len(),
+        "new_users_added": total_new,
+        "errors": errors,
+    })))
+}
+
 // ─── routes ─────────────────────────────────────────────────────────
 
 pub fn routes() -> Router<Arc<AppState>> {
@@ -2997,4 +3331,13 @@ pub fn routes() -> Router<Arc<AppState>> {
         .route("/logs", get(logs))
         .route("/stats", get(stats))
         .route("/status", get(status))
+        // Agent access control (per-user restrictions)
+        .route("/agent-access", get(agent_access_list))
+        .route(
+            "/agent-access/{user_login}",
+            get(agent_access_get).put(agent_access_put).delete(agent_access_delete),
+        )
+        // 1C users sync for access management
+        .route("/onec-users", get(onec_users_list))
+        .route("/onec-users/sync", post(onec_users_sync))
 }
