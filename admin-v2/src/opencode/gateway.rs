@@ -792,6 +792,34 @@ async fn gateway_any(
         };
     }
 
+    // Публичный прокси MCP-тулзов: GET /api/mcp/{server_name}/tools
+    // → backend (ai-1c-server) через BACKEND_PORT env.
+    if method == Method::GET {
+        if let Some(server_name) = path.strip_prefix("/api/mcp/").and_then(|rest| rest.strip_suffix("/tools")) {
+            if !server_name.is_empty() && !server_name.contains('/') {
+                let backend_port = std::env::var("BACKEND_PORT").unwrap_or_else(|_| "9225".to_string());
+                let backend_url = format!("http://localhost:{}/api/mcp/{}/tools", backend_port, server_name);
+                match reqwest::get(&backend_url).await {
+                    Ok(resp) => {
+                        let status = resp.status();
+                        let body = resp.text().await.unwrap_or_default();
+                        return with_cors((
+                            status,
+                            [(header::CONTENT_TYPE, "application/json")],
+                            body,
+                        ).into_response());
+                    }
+                    Err(e) => {
+                        return with_cors((
+                            StatusCode::BAD_GATEWAY,
+                            Json(json!({ "error": format!("backend unreachable: {}", e) })),
+                        ).into_response());
+                    }
+                }
+            }
+        }
+    }
+
     // Режим технических работ: весь клиентский трафик шлюза → 503 + сообщение.
     // Публичные роуты приложения (updater/bug-reports) выше уже обработаны.
     if let Some(resp) = maintenance_gate(&state).await {
