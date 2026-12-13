@@ -9,6 +9,7 @@ use std::time::Duration;
 use axum::{
     extract::{Extension, Path as AxPath, Query, State},
     http::StatusCode,
+    response::IntoResponse,
     routing::{get, post, put},
     Json, Router,
 };
@@ -2967,7 +2968,7 @@ pub async fn agent_access_list(
             (
                 axum::http::StatusCode::INTERNAL_SERVER_ERROR,
                 Json(json!({ "error": format!("db: {e}") })),
-            )
+            ).into_response()
         })?;
 
     let mut records = Vec::new();
@@ -2983,7 +2984,7 @@ pub async fn agent_access_list(
             (
                 axum::http::StatusCode::INTERNAL_SERVER_ERROR,
                 Json(json!({ "error": format!("query: {e}") })),
-            )
+            ).into_response()
         })?;
 
     for row in rows.flatten() {
@@ -3001,7 +3002,7 @@ pub async fn agent_access_list(
 /// GET /api/admin/opencode/agent-access/{user_login} — get access for one user.
 pub async fn agent_access_get(
     State(state): State<Arc<AppState>>,
-    Path(user_login): Path<String>,
+    AxPath(user_login): AxPath<String>,
 ) -> Result<Json<serde_json::Value>, axum::response::Response> {
     let db = state.db.lock().await;
     let result = db.conn.query_row(
@@ -3031,14 +3032,14 @@ pub async fn agent_access_get(
         Err(e) => Err((
             axum::http::StatusCode::INTERNAL_SERVER_ERROR,
             Json(json!({ "error": format!("db: {e}") })),
-        )),
+        ).into_response()),
     }
 }
 
 /// PUT /api/admin/opencode/agent-access/{user_login} — set access for one user.
 pub async fn agent_access_put(
     State(state): State<Arc<AppState>>,
-    Path(user_login): Path<String>,
+    AxPath(user_login): AxPath<String>,
     Json(body): Json<serde_json::Value>,
 ) -> Result<Json<serde_json::Value>, axum::response::Response> {
     let agents = body.get("agents").cloned().unwrap_or(json!([]));
@@ -3046,7 +3047,7 @@ pub async fn agent_access_put(
         return Err((
             axum::http::StatusCode::BAD_REQUEST,
             Json(json!({ "error": "agents must be an array" })),
-        ));
+        ).into_response());
     }
 
     let agents_json = serde_json::to_string(&agents).unwrap_or_else(|_| "[]".to_string());
@@ -3060,7 +3061,7 @@ pub async fn agent_access_put(
             (
                 axum::http::StatusCode::INTERNAL_SERVER_ERROR,
                 Json(json!({ "error": format!("db: {e}") })),
-            )
+            ).into_response()
         })?;
 
     Ok(Json(json!({
@@ -3073,7 +3074,7 @@ pub async fn agent_access_put(
 /// DELETE /api/admin/opencode/agent-access/{user_login} — remove access record (restore all).
 pub async fn agent_access_delete(
     State(state): State<Arc<AppState>>,
-    Path(user_login): Path<String>,
+    AxPath(user_login): AxPath<String>,
 ) -> Result<Json<serde_json::Value>, axum::response::Response> {
     let db = state.db.lock().await;
     db.conn
@@ -3085,7 +3086,7 @@ pub async fn agent_access_delete(
             (
                 axum::http::StatusCode::INTERNAL_SERVER_ERROR,
                 Json(json!({ "error": format!("db: {e}") })),
-            )
+            ).into_response()
         })?;
 
     Ok(Json(json!({ "ok": true, "user_login": user_login })))
@@ -3103,7 +3104,7 @@ pub async fn onec_users_list(
             (
                 axum::http::StatusCode::INTERNAL_SERVER_ERROR,
                 Json(json!({ "error": format!("db: {e}") })),
-            )
+            ).into_response()
         })?;
 
     let mut users = Vec::new();
@@ -3119,7 +3120,7 @@ pub async fn onec_users_list(
             (
                 axum::http::StatusCode::INTERNAL_SERVER_ERROR,
                 Json(json!({ "error": format!("query: {e}") })),
-            )
+            ).into_response()
         })?;
 
     for row in rows.flatten() {
