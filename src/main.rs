@@ -18,6 +18,8 @@ use tokio::sync::Mutex;
 use tower_http::cors::CorsLayer;
 use tower_http::services::ServeDir;
 
+extern crate rusqlite;
+
 /// sd_notify WATCHDOG=1 без внешних кристаллов: unix-сокет из NOTIFY_SOCKET.
 fn nix_sys_notify() -> Result<(), String> {
     use std::os::unix::net::UnixDatagram;
@@ -99,6 +101,12 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         None => {
             let db = Arc::new(Mutex::new(db::Database::open(Path::new(&cli.data_dir))?));
             db.lock().await.run_migrations()?;
+
+            // Подключить SQLite к логгеру для персистентного хранения логов.
+            {
+                let guard = db.lock().await;
+                log_buffer.attach_db(rusqlite::Connection::open(&Path::new(&cli.data_dir).join("db.sqlite"))?);
+            }
 
             // Bearer auth: reuse stored token or generate a new one (printed once).
             {
