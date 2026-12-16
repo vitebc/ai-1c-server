@@ -1,4 +1,4 @@
-import type { AgentChangesPage, AppOverview, BasePublished, BslLsState, ConfigProfile, DashboardData, FsBrowseResult, LogEntry, McpServer, ModelProvider, ServerStatus, Skill, StatsRequest, StatsSummary } from '../types';
+import type { AgentChangesPage, AppOverview, BasePublished, BslLsState, ConfigProfile, DashboardData, FsBrowseResult, LogEntry, McpServer, ModelProvider, OnecUser, ServerStatus, Skill, StatsRequest, StatsSummary } from '../types';
 import type {
   AgentItem, SkillFileItem, PatternItem, AgentOverview,
   AgentBackendStatus, EnvEntry, LiveAgents, LiveSkills, LiveTools,
@@ -158,6 +158,12 @@ export const api = {
     request<BasePublished>(`/bases-published/${id}`, { method: 'PUT', body: JSON.stringify(data) }),
   deleteBasePublished: (id: string) => request<void>(`/bases-published/${id}`, { method: 'DELETE' }),
 
+  // ─── Пользователи 1С ─────────────────────────────────────────────────
+  getOnecUsers: () => request<OnecUser[]>('/onec-users'),
+  syncOnecUsers: () => request<{ ok: boolean; bases_processed: number; new_users_added: number; errors: string[] }>('/onec-users/sync', { method: 'POST' }),
+  deleteOnecUser: (id: string) => request<void>(`/onec-users/${id}`, { method: 'DELETE' }),
+  clearOnecUsers: () => request<{ ok: boolean; deleted: number }>('/onec-users', { method: 'DELETE' }),
+
   getSettings: () => request<{ key: string; value: string | null }[]>('/settings'),
   putSetting: (key: string, value: string) =>
     request<{ key: string; value: string | null }>('/settings', { method: 'PUT', body: JSON.stringify({ key, value }) }),
@@ -230,6 +236,16 @@ export const api = {
     if (params?.target) q.set('target', params.target);
     const qs = q.toString();
     return request<LogEntry[]>(`/logs${qs ? `?${qs}` : ''}`);
+  },
+  getLogsHistory: (params?: { level?: string; limit?: number; search?: string; target?: string; offset?: number }) => {
+    const q = new URLSearchParams();
+    if (params?.level) q.set('level', params.level);
+    if (params?.limit) q.set('limit', String(params.limit));
+    if (params?.search) q.set('search', params.search);
+    if (params?.target) q.set('target', params.target);
+    if (params?.offset) q.set('offset', String(params.offset));
+    const qs = q.toString();
+    return request<LogEntry[]>(`/logs/history${qs ? `?${qs}` : ''}`);
   },
   getLogTargets: () => request<{ targets: string[] }>('/logs/targets'),
   clearLogs: () => request<{ ok: boolean }>('/logs/clear', { method: 'POST' }),
@@ -387,7 +403,7 @@ export const api = {
 
   // ─── OpenCode gateway ──────────────────────────────────────────────
   getOpencodeStatus: () =>
-    request<{ project_root?: string; gateway_url?: string; port?: number; env?: string; alive?: boolean; password_set?: boolean; session_count?: number; maintenance_mode?: boolean; maintenance_message?: string; servers: Array<Record<string, any>> }>('/opencode/status'),
+    request<{ project_root?: string; gateway_url?: string; port?: number; env?: string; alive?: boolean; password_set?: boolean; session_count?: number; servers: Array<Record<string, any>> }>('/opencode/status'),
   getOpencodeGatewayLogs: (limit = 300) =>
     request<{ ts: string; level: string; target: string; msg: string }[]>(`/opencode/logs?limit=${limit}`),
   getOpencodeServers: () => request<import('../types').OpencodeServer[]>('/opencode/servers'),
@@ -457,66 +473,4 @@ export const api = {
   getAi1cToken: () => request<{ token_set: boolean }>('/opencode/ai1c/token'),
   putAi1cToken: (token: string) =>
     request<{ token_set: boolean }>('/opencode/ai1c/token', { method: 'PUT', body: JSON.stringify({ token }) }),
-
-  // ─── Агенты (агрегированный список через gateway) ─────────────────────
-  getGatewayAgents: async (): Promise<{ data: GatewayAgent[] }> => {
-    const status = await api.getOpencodeStatus();
-    const gwUrl = status.gateway_url || 'http://localhost:9020';
-    const token = getToken();
-    const headers: Record<string, string> = {};
-    if (token) headers['Authorization'] = `Bearer ${token}`;
-    const res = await fetch(`${gwUrl}/api/agent`, { headers });
-    if (!res.ok) throw new Error(`Gateway /api/agent: ${res.status}`);
-    return res.json();
-  },
-
-  // ─── Agent Access Control ──────────────────────────────────────────
-  getAgentAccess: () =>
-    request<{ records: AgentAccessRecord[] }>('/opencode/agent-access'),
-  getAgentAccessForUser: (userLogin: string) =>
-    request<AgentAccessRecord>(`/opencode/agent-access/${encodeURIComponent(userLogin)}`),
-  putAgentAccess: (userLogin: string, agents: Array<{ server_id: string; agent: string }>) =>
-    request<{ ok: boolean; user_login: string; agents: Array<{ server_id: string; agent: string }> }>(
-      `/opencode/agent-access/${encodeURIComponent(userLogin)}`,
-      { method: 'PUT', body: JSON.stringify({ agents }) }
-    ),
-  deleteAgentAccess: (userLogin: string) =>
-    request<{ ok: boolean; user_login: string }>(
-      `/opencode/agent-access/${encodeURIComponent(userLogin)}`,
-      { method: 'DELETE' }
-    ),
-
-  // ─── 1C Users Sync ─────────────────────────────────────────────────
-  getOnecUsers: () =>
-    request<{ users: OnecUser[] }>('/opencode/onec-users'),
-  syncOnecUsers: () =>
-    request<{ ok: boolean; bases_processed: number; new_users_added: number; errors: string[] }>(
-      '/opencode/onec-users/sync',
-      { method: 'POST' }
-    ),
 };
-
-export interface GatewayAgent {
-  name: string;
-  title?: string;
-  description?: string;
-  mode?: string;
-  model?: string;
-  server: string;
-  server_title: string;
-  server_id: string;
-}
-
-// ─── Agent Access Control ────────────────────────────────────────────
-
-export interface AgentAccessRecord {
-  user_login: string;
-  agents: Array<{ server_id: string; agent: string }> | null;
-  updated_at: string | null;
-}
-
-export interface OnecUser {
-  id: string;
-  username: string;
-  source_base: string;
-}

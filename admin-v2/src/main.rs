@@ -18,6 +18,8 @@ use tokio::sync::Mutex;
 use tower_http::cors::CorsLayer;
 use tower_http::services::ServeDir;
 
+extern crate rusqlite;
+
 /// sd_notify WATCHDOG=1 без внешних кристаллов: unix-сокет из NOTIFY_SOCKET.
 fn nix_sys_notify() -> Result<(), String> {
     use std::os::unix::net::UnixDatagram;
@@ -62,7 +64,7 @@ struct Cli {
     #[arg(long, default_value = "/data/mini-ai-1c")]
     data_dir: String,
 
-    #[arg(long, default_value_t = 9010)]
+    #[arg(long, default_value_t = 9224)]
     http_port: u16,
 
     #[arg(long)]
@@ -99,6 +101,12 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         None => {
             let db = Arc::new(Mutex::new(db::Database::open(Path::new(&cli.data_dir))?));
             db.lock().await.run_migrations()?;
+
+            // Подключить SQLite к логгеру для персистентного хранения логов.
+            {
+                let guard = db.lock().await;
+                log_buffer.attach_db(rusqlite::Connection::open(&Path::new(&cli.data_dir).join("db.sqlite"))?);
+            }
 
             // Bearer auth: reuse stored token or generate a new one (printed once).
             {
@@ -144,6 +152,23 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 
             // Шлюз OpenCode: listener :9020 (прокси API/SSE + RLS-мост).
             tokio::spawn(opencode::spawn(state.clone()));
+
+            // Фоновая задача: ротация логов (удаление записей старше 7 дней) раз в сутки.
+            {
+                let logs = log_buffer.clone();
+                tokio::spawn(async move {
+                    loop {
+                        tokio::time::sleep(tokio::time::Duration::from_secs(86400)).await; // 24 часа
+                        match logs.rotate(7) {
+                            Ok(deleted) if deleted > 0 => {
+                                tracing::info!("Log rotation: deleted {} old entries (>7 days)", deleted);
+                            }
+                            Ok(_) => {}
+                            Err(e) => tracing::warn!("Log rotation failed: {}", e),
+                        }
+                    }
+                });
+            }
 
             // Тело запроса до 1 ГБ: загрузка инсталляторов приложения (MSI/AppImage).
             let mut app = api::routes(state.clone())

@@ -183,6 +183,29 @@ async fn logs(
     ))
 }
 
+#[derive(Debug, Deserialize)]
+struct LogsHistoryQuery {
+    level: Option<String>,
+    limit: Option<usize>,
+    search: Option<String>,
+    target: Option<String>,
+    offset: Option<i64>,
+}
+
+/// GET /api/admin/logs/history — чтение истории логов из SQLite.
+async fn logs_history(
+    State(state): State<Arc<AppState>>,
+    Query(q): Query<LogsHistoryQuery>,
+) -> Json<Vec<LogEntry>> {
+    Json(state.logs.history(
+        parse_level(q.level.as_deref()),
+        q.limit.unwrap_or(1000),
+        q.search.as_deref(),
+        q.target.as_deref(),
+        q.offset.unwrap_or(0),
+    ))
+}
+
 async fn log_targets(State(state): State<Arc<AppState>>) -> Json<Value> {
     Json(json!({ "targets": state.logs.targets() }))
 }
@@ -281,6 +304,10 @@ pub fn routes() -> Router<Arc<AppState>> {
             "/bases-published",
             get(bases_published::list).post(bases_published::create),
         )
+        // Пользователи 1С (отдельный префикс, чтобы не конфликтовать с /bases-published/{id}).
+        .route("/onec-users", get(bases_published::list_users).delete(bases_published::clear_users))
+        .route("/onec-users/sync", post(bases_published::sync_users))
+        .route("/onec-users/{id}", delete(bases_published::delete_user))
         .route(
             "/bases-published/{id}",
             get(bases_published::get_by_id)
@@ -320,6 +347,7 @@ pub fn routes() -> Router<Arc<AppState>> {
         .route("/dashboard", get(dashboard))
         .route("/settings", get(settings::list).put(settings::upsert))
         .route("/logs", get(logs))
+        .route("/logs/history", get(logs_history))
         .route("/logs/targets", get(log_targets))
         .route("/logs/clear", post(clear_logs))
         .route("/fs/browse", get(fs::browse))

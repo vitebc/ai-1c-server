@@ -153,6 +153,23 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
             // Шлюз OpenCode: listener :9020 (прокси API/SSE + RLS-мост).
             tokio::spawn(opencode::spawn(state.clone()));
 
+            // Фоновая задача: ротация логов (удаление записей старше 7 дней) раз в сутки.
+            {
+                let logs = log_buffer.clone();
+                tokio::spawn(async move {
+                    loop {
+                        tokio::time::sleep(tokio::time::Duration::from_secs(86400)).await; // 24 часа
+                        match logs.rotate(7) {
+                            Ok(deleted) if deleted > 0 => {
+                                tracing::info!("Log rotation: deleted {} old entries (>7 days)", deleted);
+                            }
+                            Ok(_) => {}
+                            Err(e) => tracing::warn!("Log rotation failed: {}", e),
+                        }
+                    }
+                });
+            }
+
             // Тело запроса до 1 ГБ: загрузка инсталляторов приложения (MSI/AppImage).
             let mut app = api::routes(state.clone())
                 .layer(DefaultBodyLimit::max(1024 * 1024 * 1024))

@@ -16,8 +16,9 @@ const LEVEL_STYLE: Record<string, string> = {
 };
 
 export default function Logs() {
-  const [tab, setTab] = useState<'server' | 'bsl'>('server');
+  const [tab, setTab] = useState<'server' | 'history' | 'bsl'>('server');
   const [entries, setEntries] = useState<LogEntry[]>([]);
+  const [historyEntries, setHistoryEntries] = useState<LogEntry[]>([]);
   const [bslLines, setBslLines] = useState<string[]>([]);
   const [level, setLevel] = useState('all');
   const [target, setTarget] = useState('all');
@@ -26,6 +27,7 @@ export default function Logs() {
   const [searchInput, setSearchInput] = useState('');
   const [auto, setAuto] = useState(true);
   const [confirmClear, setConfirmClear] = useState(false);
+  const [historyOffset, setHistoryOffset] = useState(0);
   const bottomRef = useRef<HTMLDivElement>(null);
 
   const load = useCallback(async () => {
@@ -53,11 +55,20 @@ export default function Logs() {
             return [...seen].filter(x => x.startsWith('ai_1c_server')).sort();
           });
         }
+      } else if (tab === 'history') {
+        const data = await api.getLogsHistory({
+          level: level === 'all' ? undefined : level,
+          limit: 1000,
+          search: search || undefined,
+          target: target === 'all' ? undefined : target,
+          offset: historyOffset,
+        });
+        setHistoryEntries(data);
       } else {
         setBslLines(await api.getBslLsLogs());
       }
     } catch { /* сервер может перезапускаться */ }
-  }, [tab, level, search, target]);
+  }, [tab, level, search, target, historyOffset]);
 
   useEffect(() => { load(); }, [load]);
   useEffect(() => {
@@ -103,9 +114,9 @@ export default function Logs() {
         <Segmented
           value={tab}
           onChange={setTab}
-          options={[{ key: 'server', label: t.logs.server }, { key: 'bsl', label: 'BSL LS' }]}
+          options={[{ key: 'server', label: t.logs.server }, { key: 'history', label: 'История' }, { key: 'bsl', label: 'BSL LS' }]}
         />
-        {tab === 'server' && (
+        {(tab === 'server' || tab === 'history') && (
           <>
             <Select value={level} onChange={e => setLevel(e.target.value)} className="!w-auto">
               {LEVELS.map(l => <option key={l} value={l}>{l === 'all' ? t.logs.allLevels : l}</option>)}
@@ -133,6 +144,17 @@ export default function Logs() {
                 <span className="text-slate-700 dark:text-slate-200">{e.msg}</span>
               </div>
             ))
+        ) : tab === 'history' ? (
+          historyEntries.length === 0
+            ? <p className="text-slate-500 italic">История пуста</p>
+            : historyEntries.map((e, i) => (
+              <div key={i} className="flex gap-2 py-px leading-relaxed break-all">
+                <span className="text-slate-500 shrink-0 tabular-nums">{e.ts.slice(11, 23)}</span>
+                <span className={`shrink-0 w-12 font-bold ${LEVEL_STYLE[e.level] || 'text-slate-400'}`}>{e.level}</span>
+                <span className="text-slate-500 shrink-0 max-w-[220px] truncate" title={e.target}>{e.target}</span>
+                <span className="text-slate-700 dark:text-slate-200">{e.msg}</span>
+              </div>
+            ))
         ) : (
           bslLines.length === 0
             ? <p className="text-slate-500 italic">{t.logs.bslEmpty}</p>
@@ -140,6 +162,27 @@ export default function Logs() {
         )}
         <div ref={bottomRef} />
       </div>
+
+      {tab === 'history' && historyEntries.length > 0 && (
+        <div className="flex gap-2 mt-3 justify-center">
+          <Btn 
+            variant="outline" 
+            onClick={() => setHistoryOffset(prev => Math.max(0, prev - 1000))}
+            disabled={historyOffset === 0}
+          >
+            ← Новее
+          </Btn>
+          <span className="px-4 py-2 text-sm text-slate-600 dark:text-slate-400">
+            Offset: {historyOffset}
+          </span>
+          <Btn 
+            variant="outline" 
+            onClick={() => setHistoryOffset(prev => prev + 1000)}
+          >
+            Старее →
+          </Btn>
+        </div>
+      )}
     </div>
   );
 }
