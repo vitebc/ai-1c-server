@@ -50,7 +50,8 @@
 - **Ядро** — `src/main.rs` (clap CLI: `migrate` + `run` по умолчанию, флаги
   `--data-dir`, `--http-port`, `--admin-dir`), `src/db/` (SQLite rusqlite
   bundled + авто-применение миграций), `GET /health`, кольцевой буфер логов
-  (`src/log_buffer.rs`, 1000 записей), `src/web/` (embedded `admin-ui/dist`
+  (`src/log_buffer.rs`, 1000 записей в RAM + персистентное хранение в SQLite
+  через таблицу `logs`, миграция 020), `src/web/` (embedded `admin-ui/dist`
   через `rust-embed`).
 - **MCP Gateway** — `src/mcp/`: менеджер сессий с двумя транспортами
   (`ManagedSession::Stdio` — subprocess + JSON-RPC через stdio,
