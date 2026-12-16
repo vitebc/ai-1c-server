@@ -3093,7 +3093,12 @@ pub async fn onec_users_list(
     let db = state.db.lock().await;
     let mut stmt = db
         .conn
-        .prepare("SELECT id, username, source_base FROM onec_users ORDER BY username")
+        // Пользователи с настроенным доступом (есть запись в opencode_agent_access) — первыми.
+        .prepare(
+            "SELECT u.id, u.username, u.source_base FROM onec_users u \
+             LEFT JOIN opencode_agent_access a ON LOWER(u.username) = LOWER(a.user_login) \
+             ORDER BY CASE WHEN a.user_login IS NOT NULL THEN 0 ELSE 1 END, u.username"
+        )
         .map_err(|e| {
             (
                 axum::http::StatusCode::INTERNAL_SERVER_ERROR,
