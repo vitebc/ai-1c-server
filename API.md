@@ -343,12 +343,23 @@ server_id), реестр сессий и RLS-мост инструментов 1
 в `~/.config/ai-1c-server/{dev,prod}.env`; БД не читает). Порядок
 перезапуска: сначала prod, потом dev.
 
+**Режим технических работ:** `server_settings.opencode_maintenance_mode = 1` —
+весь клиентский трафик шлюза получает 503 + сообщение из
+`opencode_maintenance_message` (дефолтный текст если пусто). Не блокируются:
+`GET /health`, `GET /api/bases`, публичные роуты приложения (updater/bug-reports).
+Управляется тумблером на вкладке OpenCode в админке.
+
 **Авторизация:** каждый запрос шлюза требует маркер — JWT пользователя 1С
 (`Authorization: Bearer`, aud=`mcp`) или `X-AI1C-Token` (совпадение с
 `server_settings.ai1c_ai_token`, constant-time; пусто = выключено).
 Иначе 401. Исключение — `GET /health` (без маркера, без раскрытия списка
 серверов/сессий): `{ok: true, gateway: "opencode"}`. Анонимный AI-1C без JWT
 не может вызывать инструменты 1С (`/onec/rpc` требует JWT пользователя).
+
+**Публичный прокси MCP-тулзов:** `GET /api/mcp/{server_name}/tools` — шлюз
+проксирует запрос в backend (ai-1c-server) через `BACKEND_PORT` env (дефолт 9225).
+Возвращает тулзы одного MCP-сервера без авторизации (публичный endpoint для
+приложения).
 
 **Админ API** (`/api/admin/opencode/*`, секция RBAC `opencode`):
 
@@ -375,6 +386,12 @@ server_id), реестр сессий и RLS-мост инструментов 1
 | POST | `/opencode/sessions/drop` | `{session_id}` — убрать из реестра (после рестарта шлюза JWT теряется) |
 | GET | `/opencode/logs?limit=` | логи обращений к шлюзу из LogBuffer (target `ai_1c_server::opencode::gateway`; дефолт 300; 401/ошибки — WARN, успехи — INFO; IP не логируется) |
 | GET/PUT | `/opencode/ai1c/token` | токен AI-1C: GET → `{token_set}` (значение не раскрывается), PUT `{token}` (пустая строка = выключить) |
+| GET | `/opencode/agent-access` | список всех записей per-user ограничений агентов: `{records: [{user_login, agents[], updated_at}]}` |
+| GET | `/opencode/agent-access/{user_login}` | доступ одного пользователя: `{user_login, agents[]\|null, updated_at}`; `agents: null` = все разрешены (нет записи) |
+| PUT | `/opencode/agent-access/{user_login}` | установить доступ: `{agents: [{server_id, agent}]}` — массив пар сервер+агент; пустой массив = запретить всех |
+| DELETE | `/opencode/agent-access/{user_login}` | удалить запись (восстановить полный доступ) |
+| GET | `/opencode/onec-users` | список пользователей 1С из таблицы `onec_users`: `{users: [{id, username, source_base}]}` |
+| POST | `/opencode/onec-users/sync` | синхронизация пользователей из всех включённых баз (`bases_published`) через `get_users`; креденшелы из `.env` агента (`MCP_ONEC_USERNAME/PASSWORD`) → `{ok, synced, bases[]}` |
 
 **Gateway listener** (`:9020` prod / `:9025` dev):
 
@@ -455,6 +472,14 @@ server_title, server_id}]}`. Штатные build/plan, hidden и subagent ср�
 сохраняются (каждый агент несёт свой `server`). Недоступные серверы
 пропускаются (warn в лог); ни один не ответил — 502, ответили но агентов нет —
 409. Явный `X-OpenCode-Server`/`?server=` сужает выдачу до одного сервера.
+
+**Per-user ограничения агентов:** если для пользователя есть запись в
+`opencode_agent_access`, шлюз фильтрует список агентов (`GET /api/agent`) и
+проверяет при создании сессии (`POST /api/session`): ограниченный пользователь
+обязан указать поле `agent` в теле, и агент должен быть в списке разрешённых
+(`{server_id, agent}`). Нет записи = все агенты разрешены. Ошибки: 403
+`agent_required` (не указан agent), 403 `agent_forbidden` (агент не разрешён).
+
 Приложение выбирает агента и дальше работает с его сервером: `POST /api/session`
 (создание на выбранном сервере, реестр запоминает привязку), `GET /api/session`,
 `GET /api/event` (SSE — открывается на нужном сервере) — со заголовком
