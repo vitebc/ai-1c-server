@@ -134,6 +134,7 @@ curl -s -X POST http://localhost:9010/api/mcp-aggregated/mcp -H "$T" \
 | GET | `/dashboard` | сводка (секция `dashboard`, видна всем): `{servers, skills, configs, clients, mcp[], bsl}` |
 | GET/PUT | `/settings` | все настройки / `{key, value}` (`auth_required`, `api_token`, `agent_project_root`, `role_sections`, `search_binary`, ...) |
 | GET | `/logs?level=&limit=&search=&target=` | кольцевой буфер (1000 записей); `target` — префикс таргета (`ai_1c_server::mcp` покрывает `::session`) |
+| GET | `/logs/history?level=&limit=&search=&target=&offset=` | история логов из SQLite (пагинация через `offset`, дефолт limit=1000) |
 | GET | `/logs/targets` | distinct `ai_1c_server::*` таргеты |
 | POST | `/logs/clear` | очистить |
 | GET | `/fs/browse?path=&show_hidden=` | read-only файловый браузер (выбор бинарников/путей), секция `fs` |
