@@ -469,6 +469,31 @@ export const api = {
     if (!res.ok) throw new Error(`Gateway /api/agent: ${res.status}`);
     return res.json();
   },
+
+  // ─── Agent Access Control ──────────────────────────────────────────
+  getAgentAccess: () =>
+    request<{ records: AgentAccessRecord[] }>('/opencode/agent-access'),
+  getAgentAccessForUser: (userLogin: string) =>
+    request<AgentAccessRecord>(`/opencode/agent-access/${encodeURIComponent(userLogin)}`),
+  putAgentAccess: (userLogin: string, agents: Array<{ server_id: string; agent: string }>) =>
+    request<{ ok: boolean; user_login: string; agents: Array<{ server_id: string; agent: string }> }>(
+      `/opencode/agent-access/${encodeURIComponent(userLogin)}`,
+      { method: 'PUT', body: JSON.stringify({ agents }) }
+    ),
+  deleteAgentAccess: (userLogin: string) =>
+    request<{ ok: boolean; user_login: string }>(
+      `/opencode/agent-access/${encodeURIComponent(userLogin)}`,
+      { method: 'DELETE' }
+    ),
+
+  // ─── 1C Users Sync ─────────────────────────────────────────────────
+  getOnecUsers: () =>
+    request<{ users: OnecUser[] }>('/opencode/onec-users'),
+  syncOnecUsers: () =>
+    request<{ ok: boolean; bases_processed: number; new_users_added: number; errors: string[] }>(
+      '/opencode/onec-users/sync',
+      { method: 'POST' }
+    ),
 };
 
 export interface GatewayAgent {
@@ -480,4 +505,18 @@ export interface GatewayAgent {
   server: string;
   server_title: string;
   server_id: string;
+}
+
+// ─── Agent Access Control ────────────────────────────────────────────
+
+export interface AgentAccessRecord {
+  user_login: string;
+  agents: Array<{ server_id: string; agent: string }> | null;
+  updated_at: string | null;
+}
+
+export interface OnecUser {
+  id: string;
+  username: string;
+  source_base: string;
 }
