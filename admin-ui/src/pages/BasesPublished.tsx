@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { Plus, Pencil, Trash2, Power, Check, X, RefreshCw, Eraser } from 'lucide-react';
+import { Plus, Pencil, Trash2, Power, Check, X, RefreshCw, Eraser, Search } from 'lucide-react';
 import { api } from '../api/client';
 import { t } from '../i18n';
 import { errText } from '../errors';
@@ -27,6 +27,14 @@ export default function BasesPublished() {
   const [syncing, setSyncing] = useState(false);
   const [delUser, setDelUser] = useState<OnecUser | null>(null);
   const [confirmClear, setConfirmClear] = useState(false);
+  const [userQuery, setUserQuery] = useState('');
+
+  // Клиентский фильтр списка пользователей: подстрока по логину и базе-источнику.
+  const filteredUsers = users.filter(u => {
+    const q = userQuery.trim().toLowerCase();
+    if (!q) return true;
+    return u.username.toLowerCase().includes(q) || (u.source_base || '').toLowerCase().includes(q);
+  });
 
   const load = useCallback(async () => {
     try {
@@ -244,15 +252,30 @@ export default function BasesPublished() {
             <Btn variant="danger-outline" onClick={() => setConfirmClear(true)} disabled={users.length === 0}>
               <Eraser size={14} /> Очистить
             </Btn>
-            <span className="text-xs text-slate-500">Всего: {users.length}</span>
+            <div className="relative ml-auto">
+              <Search size={14} className="absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none" />
+              <TextInput
+                value={userQuery}
+                onChange={e => setUserQuery(e.target.value)}
+                placeholder="Поиск: логин или база…"
+                className="pl-8 w-[240px] text-xs"
+              />
+            </div>
+            <span className="text-xs text-slate-500 whitespace-nowrap">
+              {userQuery.trim() ? `${filteredUsers.length} из ${users.length}` : `Всего: ${users.length}`}
+            </span>
           </div>
 
           <TableShell
             colSpan={3}
-            empty={users.length === 0 ? { text: 'Пользователи не синхронизированы' } : null}
+            empty={users.length === 0
+              ? { text: 'Пользователи не синхронизированы' }
+              : filteredUsers.length === 0
+                ? { text: `Ничего не найдено по запросу «${userQuery.trim()}»` }
+                : null}
             head={<><Th>Логин</Th><Th>База-источник</Th><Th right>{t.common.actions}</Th></>}
           >
-            {users.map(u => (
+            {filteredUsers.map(u => (
               <Row key={u.id}>
                 <Td><span className="font-mono text-xs font-medium text-slate-800 dark:text-slate-100">{u.username}</span></Td>
                 <Td><span className="text-xs text-slate-500">{u.source_base || '—'}</span></Td>
