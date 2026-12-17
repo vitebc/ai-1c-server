@@ -48,7 +48,7 @@
 					<v8:content>Инструменты агента 1С</v8:content>
 				</v8:item>
 			</Synonym>
-			<Comment>bcd294093e14f3941ce26a6ee3352a2dbe08b705</Comment>
+			<Comment>703fa96a25c1e51523237ec5034342d0de973889</Comment>
 			<ConfigurationExtensionPurpose>AddOn</ConfigurationExtensionPurpose>
 			<KeepMappingToExtendedConfigurationObjectsByIDs>true</KeepMappingToExtendedConfigurationObjectsByIDs>
 			<NamePrefix>a1c_</NamePrefix>
@@ -59,7 +59,7 @@
 			</UsePurposes>
 			<ScriptVariant>Russian</ScriptVariant>
 			<Vendor>JVV</Vendor>
-			<Version>26.1119.07</Version>
+			<Version>26.1006.01</Version>
 			<BriefInformation/>
 			<DetailedInformation/>
 			<Copyright>
@@ -79,15 +79,13 @@
 		<ChildObjects>
 			<Language>Русский</Language>
 			<Subsystem>a1c_mcp_MCPСервер</Subsystem>
-			<Subsystem>a1c_mcp_MCPСервер_OC</Subsystem>
 			<Style>СтильАИ1С_Синий</Style>
 			<Style>СтильАИ1С_Лосось</Style>
 			<CommonPicture>a1c_Лого</CommonPicture>
 			<Role>a1c_АгентДоступ</Role>
-			<Role>a1c_АгентДоступ_OC</Role>
 			<CommonModule>a1c_МаркдаунПарсер</CommonModule>
 			<CommonModule>a1c_ЧатФоновый</CommonModule>
-			<CommonModule>a1c_ЧатOpenCodeФоновый</CommonModule>
+			<HTTPService>a1c_jwt</HTTPService>
 			<DataProcessor>a1c_ИнструментОстатки</DataProcessor>
 			<DataProcessor>a1c_ИнструментКонтрагенты</DataProcessor>
 			<DataProcessor>a1c_ИнструментОтчеты</DataProcessor>
@@ -97,7 +95,6 @@
 			<DataProcessor>a1c_ИнструментНавигация</DataProcessor>
 			<DataProcessor>a1c_ИнструментПрава</DataProcessor>
 			<DataProcessor>a1c_Чат</DataProcessor>
-			<DataProcessor>a1c_ЧатOpenCodeV3</DataProcessor>
 		</ChildObjects>
 	</Configuration>
 </MetaDataObject>

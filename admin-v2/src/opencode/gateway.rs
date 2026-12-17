@@ -1779,19 +1779,19 @@ async fn gateway_auth_login(
         return onec_login_error(StatusCode::BAD_REQUEST, "bad_request", "нужны base, login и password");
     }
 
-    // 1. База: только включённые серверы, непустой title (список авторизации).
+    // 1. База из реестра «Базы 1С» (bases_published, enabled=1).
     let db = state.db.lock().await;
-    let (servers, _) = load_servers(&db);
-    let found = servers
-        .iter()
-        .find(|s| s.bases.iter().any(|b| b.name.to_lowercase() == base_req))
-        .and_then(|s| {
-            s.bases
-                .iter()
-                .find(|b| b.name.to_lowercase() == base_req)
-                .filter(|b| !b.title.trim().is_empty())
-                .cloned()
-        });
+    let found: Option<OnecBase> = {
+        let mut stmt = db.conn.prepare(
+            "SELECT name, title FROM bases_published WHERE enabled = 1 AND LOWER(name) = ?"
+        ).unwrap();
+        stmt.query_row([base_req.as_str()], |row| {
+            Ok(OnecBase {
+                name: row.get(0)?,
+                title: row.get(1)?,
+            })
+        }).ok()
+    };
     let Some(base_entry) = found else {
         tracing::warn!("onec-login: 404 база {base_req} не в списке авторизации (ip={ip})");
         return onec_login_error(StatusCode::NOT_FOUND, "base_not_found", "база не найдена или не доступна для входа");
