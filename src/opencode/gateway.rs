@@ -1716,8 +1716,9 @@ async fn gateway_auth_me(
 ///
 /// Публичный роут (как GET /api/bases): запрашивается ДО того, как у
 /// пользователя есть токен. Последовательность:
-///   1. База из реестра `bases_published` (enabled, title ≠ пусто) + URL из
-///      мапы backend/bases.conf / ONEC_BASES (.env).
+///   1. База из реестра `bases_published` (enabled, title ≠ пусто); URL
+///      публикации — строго из её поля `url` (мапа bases.conf для входа не
+///      используется). Пустой/кривой URL → 503 base_url_not_configured.
 ///   2. Basic-запрос `POST {base}/hs/auth/token` (HTTP-сервис «Авторизация»
 ///      a1c_jwt): проверка логина/пароля и выпуск токена — на стороне 1С.
 ///      200 → токен отдаётся клиенту как есть; 403 → у пользователя не
@@ -1748,36 +1749,32 @@ async fn gateway_auth_login(
         return onec_login_error(StatusCode::BAD_REQUEST, "bad_request", "нужны base, login и password");
     }
 
-    // 1. База: только включённые серверы, непустой title (список авторизации).
+    // 1. База из реестра «Базы 1С» (bases_published, enabled=1). URL публикации
+    //    берём строго из реестра — он единственный источник для входа.
     let db = state.db.lock().await;
-    let (servers, _) = load_servers(&db);
-    let found = servers
-        .iter()
-        .find(|s| s.bases.iter().any(|b| b.name.to_lowercase() == base_req))
-        .and_then(|s| {
-            s.bases
-                .iter()
-                .find(|b| b.name.to_lowercase() == base_req)
-                .filter(|b| !b.title.trim().is_empty())
-                .cloned()
-        });
-    let Some(base_entry) = found else {
+    let found: Option<(String, String)> = {
+        let mut stmt = db.conn.prepare(
+            "SELECT name, url FROM bases_published WHERE enabled = 1 AND LOWER(name) = ?"
+        ).unwrap();
+        stmt.query_row([base_req.as_str()], |row| {
+            Ok((row.get::<_, String>(0)?, row.get::<_, String>(1)?))
+        }).ok()
+    };
+    let Some((base_name, base_url_raw)) = found else {
         tracing::warn!("onec-login: 404 база {base_req} не в списке авторизации (ip={ip})");
         return onec_login_error(StatusCode::NOT_FOUND, "base_not_found", "база не найдена или не доступна для входа");
     };
-    let base_name = base_entry.name.clone();
     drop(db);
 
-    // URL публикации — только из мапы backend/bases.conf / ONEC_BASES (.env).
-    let Some(base_url) = resolve_onec_url(&state, &base_name).await else {
-        tracing::warn!("onec-login: 503 база {base_name} не найдена в мапе bases.conf/ONEC_BASES (ip={ip})");
+    // URL — из реестра; пустой/кривой адрес → 503 (fallback на мапу нет).
+    let Some(base_url) = validate_onec_base_url(&base_url_raw) else {
+        tracing::warn!("onec-login: 503 у базы {base_name} в реестре не задан или невалиден URL публикации (ip={ip})");
         return onec_login_error(
             StatusCode::SERVICE_UNAVAILABLE,
             "base_url_not_configured",
-            "адрес публикации базы не настроен (мапа «Базы 1С» backend/bases.conf)",
+            "URL базы не задан в реестре «Базы 1С» — укажи адрес публикации",
         );
     };
-    let base_url = validate_onec_base_url(&base_url).unwrap_or_else(|| base_url.trim_end_matches('/').to_string());
 
     let client = reqwest::Client::builder()
         .timeout(Duration::from_secs(10))

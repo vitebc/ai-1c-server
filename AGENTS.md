@@ -86,9 +86,10 @@
   `/api/admin/bases-published*` (секция RBAC `bases-published`, operator/prompter
   по умолчанию). Публичный `GET /api/bases` (без JWT, только включённые) отдаётся
   и на основном сервере (:9224/:9225), и на шлюзе OpenCode (:9020/:9025) — один
-  источник. Вход в 1С (`/api/auth/login` на шлюзе) использует этот реестр:
-  база должна быть в `bases_published` (enabled, title ≠ пусто), URL — из
-  мапы `backend/bases.conf` / `ONEC_BASES`.
+  источник. Вход в 1С (`/api/auth/login` на шлюзе) использует этот реестр как
+  единственный источник: база должна быть в `bases_published` (enabled,
+  title ≠ пусто), URL базы — поле `url` этой записи (мапа bases.conf для
+  входа не нужна).
 - **OpenCode Gateway** — `src/opencode/`: шлюз :9020 к серверам OpenCode
   (по одному на базу 1С). `admin.rs` — CRUD серверов + управление
   конфигами/агентами/скилами/тулзами (`/api/admin/opencode/*`, секция RBAC
@@ -100,7 +101,7 @@
    (`X-1C-Base` → `?base=` → claim JWT) → default. Вход в 1С из приложения (AI-1C): публичные
   `POST /api/auth/login` (Basic-запрос `POST {base}/hs/auth/token` — HTTP-сервис
   «Авторизация» `a1c_jwt`; проверка логина/пароля и выпуск токена на стороне 1С,
-  шлюз отдаёт клиенту токен 1С как есть; URL базы из мапы backend/bases.conf) и
+  шлюз отдаёт клиенту токен 1С как есть; база и URL — из реестра bases_published) и
   `GET /api/auth/me`; формат токена = как у формы 1С (`iss=1c-ai-chat`,
   `aud=mcp`, `sub=<логин>`, ключ = константа базы = `jwt_secret` шлюза). Инструменты 1С в OpenCode — штатный плагин v2
   (`Plugin.define` + `ctx.tool.transform`), генерируется кнопкой «Применить»

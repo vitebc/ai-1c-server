@@ -174,9 +174,10 @@ curl -s -X POST http://localhost:9010/api/mcp-aggregated/mcp -H "$T" \
 список из полей `bases` серверов OpenCode (`{bases: [...]}`) — заменено.
 
 Вход в 1С из приложения (`POST /api/auth/login` на шлюзе) использует этот
-реестр: база должна быть включена с непустым title, URL базы — из мапы
-`backend/bases.conf` / `ONEC_BASES`. Проверку логина/пароля выполняет сама 1С
-(Basic-запрос `POST {base}/hs/auth/token`, HTTP-сервис «Авторизация»).
+реестр как единственный источник: база должна быть включена с непустым title,
+URL базы — поле `url` этой же записи (мапа `bases.conf` для входа не нужна).
+Проверку логина/пароля выполняет сама 1С (Basic-запрос `POST {base}/hs/auth/token`,
+HTTP-сервис «Авторизация»).
 
 ### Приложение: публичное API обновления (шлюз :9020, без JWT)
 
@@ -404,10 +405,10 @@ server_id), реестр сессий и RLS-мост инструментов 1
   - `POST /api/auth/login` — публичный, body `{base, login, password}` →
     `{access_token, token_type: "Bearer", expires_in, user, base}`.
     Шлюз делает единственный Basic-запрос `POST {base}/hs/auth/token`
-    (HTTP-сервис «Авторизация» `a1c_jwt`; URL базы — из мапы
-    `backend/bases.conf` / `ONEC_BASES`; база должна быть в реестре
-    `bases_published` с непустым title). Проверку логина/пароля и выпуск
-    токена выполняет сама 1С: токен — HS256 JWT того же формата, что у формы
+    (HTTP-сервис «Авторизация» `a1c_jwt`). База и URL берутся строго из
+    реестра `bases_published` (enabled, title ≠ пусто; URL — поле `url`;
+    пустой/кривой URL → 503). Проверку логина/пароля и выпуск токена
+    выполняет сама 1С: токен — HS256 JWT того же формата, что у формы
     (`iss=1c-ai-chat, aud=mcp, sub=<логин>, exp=now+8ч, base`), подписан
     ключом базы (совпадает с `jwt_secret` шлюза); публикация 1С принимает его
     по `accessTokenAuthentication` (per-user RLS). Шлюз токен не подписывает
