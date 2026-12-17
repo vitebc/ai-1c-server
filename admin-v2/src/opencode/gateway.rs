@@ -1736,23 +1736,21 @@ async fn gateway_auth_me(
     }
 }
 
-/// POST /api/auth/login — логин/пароль пользователя 1С → JWT.
+/// POST /api/auth/login — логин/пароль пользователя 1С → токен 1С.
 ///
 /// Публичный роут (как GET /api/bases): запрашивается ДО того, как у
 /// пользователя есть токен. Последовательность:
-///   1. База из списка авторизации (по-прежнему поля `bases` серверов,
-///      title ≠ пусто) + URL из мапы backend/bases.conf / ONEC_BASES (.env).
-///   2. Защита от анонимной публикации: случайный логин/пароль обязаны
-///      получить 401 — иначе пароль проверить нельзя (501).
-///   3. Basic-проверка `GET {base}/hs/mcp/health`: 200/403 = пароль верен
-///      (403 = прав на MCP нет), 401 = неверный логин или пароль.
-///   4. Выпуск HS256 JWT общим секретом (jwt_secret) — тот же формат, что
-///      у формы 1С; публикация 1С проверяет подпись и ставит
-///      ТекущийПользователь по sub.
-///   5. Проверка выпущенного токена `Bearer`-запросом в health: 200 — всё
-///      ок, 403 — токен принят, но прав на MCP нет (onec_tools=false),
-///      500 «Идентификация…» — логин не сопоставлен со справочником
-///      Пользователи (409).
+///   1. База из реестра `bases_published` (enabled, title ≠ пусто) + URL из
+///      мапы backend/bases.conf / ONEC_BASES (.env).
+///   2. Basic-запрос `POST {base}/hs/auth/token` (HTTP-сервис «Авторизация»
+///      a1c_jwt): проверка логина/пароля и выпуск токена — на стороне 1С.
+///      200 → токен отдаётся клиенту как есть; 403 → у пользователя не
+///      включена «Аутентификация по токену доступа» (token_not_enabled);
+///      500 «Превышено количество ошибок» → учётка заблокирована (423);
+///      401 → неверный логин или пароль.
+///   3. Формат токена = как у формы 1С (iss=1c-ai-chat, aud=mcp, sub, exp,
+///      base; ключ = константа базы = jwt_secret шлюза), поэтому работает во
+///      всех цепочках: /api/auth/me, реестр сессий, /onec/rpc.
 async fn gateway_auth_login(
     State(state): State<Arc<AppState>>,
     ConnectInfo(addr): ConnectInfo<std::net::SocketAddr>,
@@ -1814,141 +1812,83 @@ async fn gateway_auth_login(
         .timeout(Duration::from_secs(10))
         .build()
         .unwrap_or_default();
-    let health_url = format!("{base_url}/hs/mcp/health");
+    // Штатный вход 1С: HTTP-сервис «Авторизация» (a1c_jwt) POST /hs/auth/token.
+    // Проверка логина/пароля Basic'ом и выпуск токена — на стороне 1С; шлюз
+    // токен не подписывает сам, а отдаёт клиенту тот, что вернула база.
+    let token_url = format!("{base_url}/hs/auth/token");
 
-    // 2. Анонимная публикация: запрос БЕЗ авторизации обязан получить 401,
-    //    иначе пароль проверить нельзя — не выдаём токен (501). Пробируем без
-    //    кредов, а не с фиктивным логином: 1С блокирует учётку после серии
-    //    неудачных вводов, и «пробный» логин не должен рисковать чужими.
-    let anon = client.get(&health_url).send().await;
-    match anon {
-        Ok(r) if r.status().is_success() => {
-            tracing::warn!("onec-login: 501 база {base_name} пускает анонимно — вход по паролю невозможен (ip={ip})");
-            return onec_login_error(
-                StatusCode::NOT_IMPLEMENTED,
-                "basic_auth_disabled",
-                "на публикации 1С включён анонимный доступ — проверка пароля невозможна",
-            );
-        }
-        Err(e) => {
-            tracing::warn!("onec-login: 502 база {base_name} недоступна: {e} (ip={ip})");
-            return onec_login_error(StatusCode::BAD_GATEWAY, "onec_unreachable", "база 1С недоступна");
-        }
-        _ => {} // 401 — Basic включён, продолжаем.
-    }
-
-    // 3. Basic-проверка реальных кредов. Ответ 500 с текстом «Превышено
-    //    допустимое количество ошибок» = учётка заблокирована в 1С после
-    //    серии неудачных попыток — отдаём отдельный код, не 401.
+    // 2. Basic-запрос в /hs/auth/token: 200 → токен от 1С; 403 → у пользователя
+    //    не включена «Аутентификация по токену доступа»; 500 «Превышено
+    //    количество ошибок» = учётка заблокирована в 1С (отдельный код, не 401).
     let basic = client
-        .get(&health_url)
+        .post(&token_url)
         .header(
             header::AUTHORIZATION,
             crate::opencode::basic_auth(&body.login, &body.password),
         )
         .send()
         .await;
-    let (status_ok, has_mcp_rights) = match basic {
-        Ok(r) => {
-            let s = r.status();
-            if s.is_success() {
-                (true, true)
-            } else if s.as_u16() == 403 {
-                // Пароль принят, но нет прав на HTTP-сервис MCP.
-                (true, false)
-            } else if s.as_u16() == 500 {
-                let text = r.text().await.unwrap_or_default();
-                if text.contains("количество ошибок") || text.contains("заблокирован") {
-                    tracing::warn!("onec-login: 423 база {base_name} логин {:?} — учётка заблокирована в 1С (ip={ip})", body.login);
-                    return onec_login_error(StatusCode::LOCKED, "account_locked", "учётная запись заблокирована в 1С после нескольких неудачных попыток входа");
-                }
-                tracing::warn!("onec-login: 502 база {base_name} логин {:?} — ошибка 1С (http=500, body={:?})", body.login, &text[..text.len().min(300)]);
-                return onec_login_error(StatusCode::BAD_GATEWAY, "onec_error", "база 1С вернула ошибку");
-            } else {
-                tracing::warn!("onec-login: 401 база {base_name} логин {:?} — неверный логин или пароль (ip={ip}, http={})", body.login, s.as_u16());
-                crate::auth::login_limit_fail(&state.login_limits, &limit_key);
-                return onec_login_error(StatusCode::UNAUTHORIZED, "invalid_credentials", "неверный логин или пароль");
-            }
-        }
+    let resp = match basic {
+        Ok(r) => r,
         Err(e) => {
             tracing::warn!("onec-login: 502 база {base_name} недоступна: {e} (ip={ip})");
             return onec_login_error(StatusCode::BAD_GATEWAY, "onec_unreachable", "база 1С недоступна");
         }
     };
-
-    // 4. Выпуск JWT (формат формы 1С; iat с запасом — см. константы выше).
-    let secret = {
-        let db = state.db.lock().await;
-        crate::auth::jwt_secret_pub(&db)
-    };
-    if secret.is_empty() {
-        tracing::error!("onec-login: 500 jwt_secret не задан");
-        return onec_login_error(StatusCode::INTERNAL_SERVER_ERROR, "internal", "jwt_secret не настроен");
+    let status = resp.status();
+    if status.is_success() {
+        let body_text = resp.text().await.unwrap_or_default();
+        let parsed: Value = serde_json::from_str(&body_text).unwrap_or_default();
+        let token = parsed
+            .get("access_token")
+            .and_then(|v| v.as_str())
+            .filter(|s| !s.is_empty())
+            .map(|s| s.to_string());
+        let Some(token) = token else {
+            tracing::error!("onec-login: 502 база {base_name} — /hs/auth/token вернул 200 без access_token");
+            return onec_login_error(StatusCode::BAD_GATEWAY, "onec_error", "база 1С не вернула токен");
+        };
+        // exp у формы 1С — время жизни в секундах; считаем expires_in от iat.
+        let expires_in = parsed
+            .get("exp")
+            .and_then(|v| v.as_u64())
+            .filter(|s| *s > 0)
+            .unwrap_or(ONEC_JWT_TTL_SECS);
+        crate::auth::login_limit_ok(&state.login_limits, &limit_key);
+        tracing::info!(
+            "onec-login: успех база {base_name} логин {:?} (ip={}, ttl={})",
+            body.login,
+            ip,
+            expires_in
+        );
+        return with_cors(
+            Json(json!({
+                "access_token": token,
+                "token_type": "Bearer",
+                "expires_in": expires_in,
+                "user": body.login.trim(),
+                "base": base_name,
+            }))
+            .into_response(),
+        );
     }
-    let now = chrono::Utc::now().timestamp();
-    let claims = json!({
-        "iss": ONEC_JWT_ISS,
-        "aud": [ONEC_JWT_AUD],
-        "sub": body.login.trim(),
-        "iat": now - 60,
-        "exp": (now as u64) + ONEC_JWT_TTL_SECS,
-        "base": base_name,
-        "base_url": base_url,
-    });
-    let token = match jsonwebtoken::encode(
-        &jsonwebtoken::Header::new(jsonwebtoken::Algorithm::HS256),
-        &claims,
-        &jsonwebtoken::EncodingKey::from_secret(secret.as_bytes()),
-    ) {
-        Ok(t) => t,
-        Err(e) => {
-            tracing::error!("onec-login: 500 ошибка подписи JWT: {e}");
-            return onec_login_error(StatusCode::INTERNAL_SERVER_ERROR, "internal", "не удалось сформировать токен");
+    if status.as_u16() == 403 {
+        tracing::warn!("onec-login: 403 база {base_name} логин {:?} — у пользователя не включена авторизация по токену доступа (ip={ip})", body.login);
+        return onec_login_error(StatusCode::FORBIDDEN, "token_not_enabled", "у пользователя в 1С не включена «Аутентификация по токену доступа»");
+    }
+    if status.as_u16() == 500 {
+        let text = resp.text().await.unwrap_or_default();
+        if text.contains("количество ошибок") || text.contains("заблокирован") {
+            tracing::warn!("onec-login: 423 база {base_name} логин {:?} — учётка заблокирована в 1С (ip={ip})", body.login);
+            return onec_login_error(StatusCode::LOCKED, "account_locked", "учётная запись заблокирована в 1С после нескольких неудачных попыток входа");
         }
-    };
-
-    // 5. Проверка выпущенного токена в 1С (сопоставление sub со справочником).
-    let probe = client.get(&health_url).bearer_auth(&token).send().await;
-    let onec_tools = match probe {
-        Ok(r) => {
-            let s = r.status();
-            if s.is_success() {
-                true
-            } else if s.as_u16() == 403 {
-                false
-            } else {
-                let text = r.text().await.unwrap_or_default();
-                tracing::warn!("onec-login: база {base_name} логин {:?} — токен не принят (http={}, body={:?})", body.login, s.as_u16(), &text[..text.len().min(300)]);
-                if text.contains("Идентификация пользователя") {
-                    return onec_login_error(StatusCode::CONFLICT, "user_not_mapped", "пользователь не найден в справочнике Пользователи 1С (сопоставление по имени)");
-                }
-                return onec_login_error(StatusCode::BAD_GATEWAY, "onec_rejected", "база 1С отклонила сформированный токен");
-            }
-        }
-        Err(e) => {
-            tracing::warn!("onec-login: 502 база {base_name} недоступна при проверке токена: {e} (ip={ip})");
-            return onec_login_error(StatusCode::BAD_GATEWAY, "onec_unreachable", "база 1С недоступна");
-        }
-    };
-
-    crate::auth::login_limit_ok(&state.login_limits, &limit_key);
-    tracing::info!(
-        "onec-login: успех база {base_name} логин {:?} (ip={}, tools={})",
-        body.login,
-        ip,
-        onec_tools
-    );
-    with_cors(
-        Json(json!({
-            "access_token": token,
-            "token_type": "Bearer",
-            "expires_in": ONEC_JWT_TTL_SECS,
-            "user": body.login.trim(),
-            "base": base_name,
-            "onec_tools": onec_tools,
-        }))
-        .into_response(),
-    )
+        tracing::warn!("onec-login: 502 база {base_name} логин {:?} — ошибка 1С (http=500, body={:?})", body.login, &text[..text.len().min(300)]);
+        return onec_login_error(StatusCode::BAD_GATEWAY, "onec_error", "база 1С вернула ошибку");
+    }
+    // 401 (или иной не-2xx) — неверный логин или пароль.
+    tracing::warn!("onec-login: {} база {base_name} логин {:?} — неверный логин или пароль (ip={ip})", status.as_u16(), body.login);
+    crate::auth::login_limit_fail(&state.login_limits, &limit_key);
+    onec_login_error(StatusCode::UNAUTHORIZED, "invalid_credentials", "неверный логин или пароль")
 }
 
 /// Публичный health: только «шлюз жив». Без списка серверов и сессий —

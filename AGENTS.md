@@ -86,8 +86,9 @@
   `/api/admin/bases-published*` (секция RBAC `bases-published`, operator/prompter
   по умолчанию). Публичный `GET /api/bases` (без JWT, только включённые) отдаётся
   и на основном сервере (:9224/:9225), и на шлюзе OpenCode (:9020/:9025) — один
-  источник. Вход в 1С (`/api/auth/login` на шлюзе) этот реестр НЕ использует:
-  список авторизации = поля `bases` серверов OpenCode с непустым title.
+  источник. Вход в 1С (`/api/auth/login` на шлюзе) использует этот реестр:
+  база должна быть в `bases_published` (enabled, title ≠ пусто), URL — из
+  мапы `backend/bases.conf` / `ONEC_BASES`.
 - **OpenCode Gateway** — `src/opencode/`: шлюз :9020 к серверам OpenCode
   (по одному на базу 1С). `admin.rs` — CRUD серверов + управление
   конфигами/агентами/скилами/тулзами (`/api/admin/opencode/*`, секция RBAC
@@ -97,11 +98,11 @@
    дубликаты имён сохраняются. Маршрутизация к серверу: реестр сессий →
    явный сервер (`X-OpenCode-Server` / `?server=`, имя или id) → база
    (`X-1C-Base` → `?base=` → claim JWT) → default. Вход в 1С из приложения (AI-1C): публичные
-  `POST /api/auth/login` (логин/пароль → HS256 JWT, проверка Basic-запросом в
-  `{base}/hs/mcp/health`, URL базы из мапы backend/bases.conf) и
+  `POST /api/auth/login` (Basic-запрос `POST {base}/hs/auth/token` — HTTP-сервис
+  «Авторизация» `a1c_jwt`; проверка логина/пароля и выпуск токена на стороне 1С,
+  шлюз отдаёт клиенту токен 1С как есть; URL базы из мапы backend/bases.conf) и
   `GET /api/auth/me`; формат токена = как у формы 1С (`iss=1c-ai-chat`,
-  `aud=mcp`, `sub=<логин>`, `iat=now-60` — платформа 8.3.27 требует iat и
-  отклоняет «сейчас»). Инструменты 1С в OpenCode — штатный плагин v2
+  `aud=mcp`, `sub=<логин>`, ключ = константа базы = `jwt_secret` шлюза). Инструменты 1С в OpenCode — штатный плагин v2
   (`Plugin.define` + `ctx.tool.transform`), генерируется кнопкой «Применить»
   (sync из 1С → generate index.ts → restart контейнера). RLS: JWT пользователя
   из формы подставляется шлюзом в запрос к `{base}/hs/mcp/rpc`. Вкладка Конфиг:

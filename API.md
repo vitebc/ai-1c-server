@@ -173,9 +173,10 @@ curl -s -X POST http://localhost:9010/api/mcp-aggregated/mcp -H "$T" \
 одинаковый источник (`bases_published`). До этого на шлюзе путь отдавал старый
 список из полей `bases` серверов OpenCode (`{bases: [...]}`) — заменено.
 
-Вход в 1С из приложения (`POST /api/auth/login` на шлюзе) **не использует**
-этот реестр: список авторизации по-прежнему = поля `bases` серверов OpenCode
-с непустым title, URL базы — из мапы `backend/bases.conf` / `ONEC_BASES`.
+Вход в 1С из приложения (`POST /api/auth/login` на шлюзе) использует этот
+реестр: база должна быть включена с непустым title, URL базы — из мапы
+`backend/bases.conf` / `ONEC_BASES`. Проверку логина/пароля выполняет сама 1С
+(Basic-запрос `POST {base}/hs/auth/token`, HTTP-сервис «Авторизация»).
 
 ### Приложение: публичное API обновления (шлюз :9020, без JWT)
 
@@ -401,20 +402,23 @@ server_id), реестр сессий и RLS-мост инструментов 1
     только включённые): плоский массив `[{name, title, url}]`. Тот же источник
     и формат, что на основном сервере.
   - `POST /api/auth/login` — публичный, body `{base, login, password}` →
-    `{access_token, token_type: "Bearer", expires_in, user, base, onec_tools}`.
-    Шлюз проверяет логин/пароль Basic-запросом в `{base}/hs/mcp/health`
-    (URL базы — из мапы `backend/bases.conf` / `ONEC_BASES`; база должна быть
-    в списке авторизации) и выпускает HS256 JWT общего секрета:
-    `iss=1c-ai-chat, aud=mcp, sub=<логин>, iat=now-60, exp=now+8ч, base,
-    base_url` — тот же формат, что у формы 1С; публикация 1С принимает его по
-    `accessTokenAuthentication` (per-user RLS). Токен работает в шлюзе,
+    `{access_token, token_type: "Bearer", expires_in, user, base}`.
+    Шлюз делает единственный Basic-запрос `POST {base}/hs/auth/token`
+    (HTTP-сервис «Авторизация» `a1c_jwt`; URL базы — из мапы
+    `backend/bases.conf` / `ONEC_BASES`; база должна быть в реестре
+    `bases_published` с непустым title). Проверку логина/пароля и выпуск
+    токена выполняет сама 1С: токен — HS256 JWT того же формата, что у формы
+    (`iss=1c-ai-chat, aud=mcp, sub=<логин>, exp=now+8ч, base`), подписан
+    ключом базы (совпадает с `jwt_secret` шлюза); публикация 1С принимает его
+    по `accessTokenAuthentication` (per-user RLS). Шлюз токен не подписывает
+    сам — отдаёт клиенту тот, что вернула база. Токен работает в шлюзе,
     бэкенде агента и напрямую в `{base}/hs/mcp/rpc`. Ошибки: 400
-    `bad_request`, 401 `invalid_credentials`, 404 `base_not_found`, 409
-    `user_not_mapped` (логин не в справочнике Пользователи), 423
-    `account_locked` (учётка заблокирована в 1С), 429 `too_many_attempts`
-    (5 неудач / 10 мин на IP), 501 `basic_auth_disabled` (анонимная
-    публикация — пароль проверить нельзя), 502/503 `onec_unreachable` /
-    `base_url_not_configured`. Пароль не сохраняется и не логируется.
+    `bad_request`, 401 `invalid_credentials`, 403 `token_not_enabled`
+    (у пользователя в 1С не включена «Аутентификация по токену доступа»),
+    404 `base_not_found`, 423 `account_locked` (учётка заблокирована в 1С),
+    429 `too_many_attempts` (5 неудач / 10 мин на IP), 502/503
+    `onec_unreachable` / `base_url_not_configured`. Пароль не сохраняется и
+    не логируется.
   - `GET /api/auth/me` — с Bearer-токеном: `{user, base, exp}`; без/неверный
     → 401 `invalid_token`. Для проверки сохранённого токена приложения.
 - `POST /api/session` — создаёт сессию на целевом сервере OpenCode; шлюз
