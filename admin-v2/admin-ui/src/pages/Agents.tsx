@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { Plus, Pencil, Trash2, RefreshCw, Shield, KeyRound } from 'lucide-react';
+import { Plus, Pencil, Trash2, RefreshCw, Shield, KeyRound, Search } from 'lucide-react';
 import { api, type GatewayAgent, type AgentAccessRecord, type OnecUser } from '../api/client';
 import { t } from '../i18n';
 import { PageHeader, Badge, Btn, Modal, TextInput, Segmented } from '../components/ui';
@@ -29,6 +29,14 @@ export default function Agents() {
   const [syncing, setSyncing] = useState(false);
   const [editingAccess, setEditingAccess] = useState<string | null>(null);
   const [selectedAgents, setSelectedAgents] = useState<Set<string>>(new Set());
+  // Поиск по списку пользователей вкладки «Доступ»: подстрока по логину и базе.
+  const [userQuery, setUserQuery] = useState('');
+
+  const filteredUsers = users.filter(u => {
+    const q = userQuery.trim().toLowerCase();
+    if (!q) return true;
+    return u.username.toLowerCase().includes(q) || (u.source_base || '').toLowerCase().includes(q);
+  });
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -281,12 +289,26 @@ export default function Agents() {
               {syncing ? t.access.syncing : t.access.syncUsers}
             </Btn>
             <Btn variant="outline" onClick={loadAccess}><RefreshCw size={14} /> {t.common.refresh}</Btn>
+            <div className="relative ml-auto">
+              <Search size={14} className="absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none" />
+              <TextInput
+                value={userQuery}
+                onChange={e => setUserQuery(e.target.value)}
+                placeholder="Поиск: логин или база…"
+                className="pl-8 w-[240px] text-xs"
+              />
+            </div>
+            <span className="text-xs text-slate-500 whitespace-nowrap">
+              {userQuery.trim() ? `${filteredUsers.length} из ${users.length}` : `Всего: ${users.length}`}
+            </span>
           </div>
 
           {loadingAccess ? (
             <p className="text-sm text-slate-500">{t.common.loading}</p>
           ) : users.length === 0 ? (
             <p className="text-sm text-slate-500">{t.access.noUsers}</p>
+          ) : filteredUsers.length === 0 ? (
+            <p className="text-sm text-slate-500">Ничего не найдено по запросу «{userQuery.trim()}»</p>
           ) : (
             <div className="overflow-x-auto border border-slate-200 dark:border-slate-800 rounded-lg">
               <table className="w-full text-sm">
@@ -299,7 +321,7 @@ export default function Agents() {
                   </tr>
                 </thead>
                 <tbody>
-                  {users.map(u => {
+                  {filteredUsers.map(u => {
                     const record = getAccessForUser(u.username);
                     const isAllAllowed = !record?.agents;
                     const agentCount = record?.agents?.length || 0;
