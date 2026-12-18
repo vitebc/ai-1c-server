@@ -4,17 +4,15 @@
 Централизованное управление MCP-серверами, конфигурациями 1С
 и развёртывание клиентов в команде разработчиков.
 
-## Монорепо: три части, один репозиторий
+## Монорепо: две части, один репозиторий
 
 | Часть | Что это | Как деплоится |
 |---|---|---|
-| Корень (`src/`, `admin-ui/`, `migrations/`, `mcp/`) | Rust-сервер: MCP-шлюз + старая админка (legacy) | `scripts/deploy.sh` → `~/.config/ai-1c-server/adminka`, порт 9224 / 9225 (dev) |
-| **`admin-v2/`** | **Fork Rust-сервера для OpenCode (новая админка, PROD)** | `scripts/deploy-admin-v2.sh` → `~/.config/ai-1c-server/admin-v2`, **порт 9010 (prod)** |
+| Корень (`src/`, `admin-ui/`, `migrations/`, `mcp/`) | Rust-сервер: MCP-шлюз + админка (prod :9224, dev :9225) | `scripts/deploy.sh` → `~/.config/ai-1c-server/adminka` |
 | `agent/` | Python-бэкенд ИИ-агента (**FROZEN** 2026-12-08) | `agent/scripts/deploy_prod.sh` → `~/.config/ai-1c-server/1c-chat`, порт 8000 (prod) / 8001 (dev) |
 
 Правила для `agent/` — в `agent/AGENTS.md`, dev/prod бэкенда — в
-`agent/DEV_PROD.md`. Два деплоя намеренно раздельные: бинарник и docker-образ
-собираются и накатываются по отдельности, общий только git.
+`agent/DEV_PROD.md`.
 
 Связка между частями: админка читает/пишет файлы агентов в `agent/` (через
 `server_settings(agent_project_root)`, дефолт `~/project/ai-1c-server/agent`),
@@ -26,10 +24,9 @@
 **Контент агентов (agents/skills/patterns) живёт в prod и не синхронизируется деплоем** — прод-админка коммитит в git прода. Dev — зеркало, обновляется только командой `agent/scripts/sync_from_prod.sh --apply` (по умолчанию dry-run). Правка агента на dev в прод не попадает.
 
 **Разделение dev/prod:** ветка `master` — разработка (dev-демон на :9225,
-`data/`, админка из репо). **Prod (новая админка)** живёт в
-`/home/test/.config/ai-1c-server/admin-v2` — бинарник, `dist/`, `migrations/`.
-**Prod (старая админка, legacy)** — `/home/test/.config/ai-1c-server/adminka`.
-Выкатка новой админки — `scripts/deploy-admin-v2.sh`. Данные общие: обе админки используют SQLite из `adminka/data/db.sqlite`.
+`data/`, админка из репо). **Prod** живёт в
+`/home/test/.config/ai-1c-server/adminka` — бинарник, `dist/`, `migrations/`.
+Выкатка — `scripts/deploy.sh`. Данные: SQLite в `adminka/data/db.sqlite`.
 
 **Правило безопасности:** после каждого изменения — локальный коммит
 (`git add -A && git commit`). Если файл в `.gitignore` (не коммитится: `data/`, `admin-ui/dist/`,
@@ -158,12 +155,7 @@ cd admin-ui && npm run build                        # НЕ коммитить п
 touch src/main.rs && cargo build --release --target x86_64-unknown-linux-gnu
 git add -A && git commit -m "..."
 
-# Prod (новая админка, :9010): выкатка из admin-v2/
-cd admin-v2/admin-ui && npm run build               # собрать UI
-cd ../.. && ./scripts/deploy-admin-v2.sh            # build + копирование + рестарт systemd
-curl -s http://localhost:9010/health                # проверка
-
-# Prod (старая админка, :9224, legacy): выкатка из корня
+# Prod (:9224): выкатка из корня
 ./scripts/deploy.sh
 curl -s http://localhost:9224/ | grep -o 'index-[^"]*\.js'   # бандл обновился?
 ```
@@ -222,18 +214,13 @@ client_versions, clients, server_settings, audit_log),
 - `auth_required` (по умолчанию 1) гейтит **только** MCP-шлюз; админка
   всегда логин/пароль (machine-токен → 401).
 
-## Prod (adminka + admin-v2)
+## Prod (adminka)
 
-- **Prod (новая админка, :9010):** `/home/test/.config/ai-1c-server/admin-v2` —
-  бинарник `ai-1c-admin-v2`, `dist/`, `migrations/`. systemd-user сервис
-  `ai-1c-admin-v2.service`. Выкатка — `scripts/deploy-admin-v2.sh`.
-- **Prod (старая админка, :9224, legacy):** `/home/test/.config/ai-1c-server/adminka` —
+- **Prod (:9224):** `/home/test/.config/ai-1c-server/adminka` —
   бинарник `ai-1c-server`, `admin-ui/dist/`, `migrations/`, `data/` (SQLite).
   systemd-user сервис `ai-1c-server-prod.service`. Выкатка — `scripts/deploy.sh`.
-- **Общая БД:** обе админки используют SQLite из `adminka/data/db.sqlite`.
+- **БД:** SQLite в `adminka/data/db.sqlite`.
   Dev пишет в `<repo>/data`, prod — в `adminka/data`.
-- Обновление новой админки — только через `scripts/deploy-admin-v2.sh`: build →
-  копирование бинарника/dist/migrations → рестарт systemd. `data/` deploy не трогает.
 
 ## Ключевые факты
 

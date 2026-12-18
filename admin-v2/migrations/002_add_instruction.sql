@@ -1,1 +1,0 @@
-ALTER TABLE skills ADD COLUMN instruction TEXT NOT NULL DEFAULT '';
