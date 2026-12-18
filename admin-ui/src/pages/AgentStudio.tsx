@@ -671,12 +671,12 @@ function AgentForm({ item, tools, toolsMode, skills, knownBases, baseUrl, error,
         <div>
           <label className="block text-[13px] font-medium text-slate-700 dark:text-slate-300 mb-1">{t.studio.accessUsers}</label>
           <div className="flex gap-2 mb-1">
-            <input value={loadBase} onChange={e => setLoadBase(e.target.value)} list="agent-base-list" placeholder="база (имя из мапы или URL)" spellCheck={false}
-              className="flex-1 px-2 py-1 text-xs border border-slate-300 rounded-lg bg-white text-slate-700 font-mono focus:outline-none focus:ring-2 focus:ring-blue-500 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-200" />
-            <datalist id="agent-base-list">
-              {knownBases.map(b => <option key={b} value={b} />)}
-              {baseUrl && !knownBases.includes(baseUrl) && <option value={baseUrl} />}
-            </datalist>
+            <select value={loadBase} onChange={e => setLoadBase(e.target.value)}
+              className="flex-1 px-2 py-1 text-xs border border-slate-300 rounded-lg bg-white text-slate-700 font-mono focus:outline-none focus:ring-2 focus:ring-blue-500 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-200">
+              <option value="">{t.studio.accessPickBase}</option>
+              {knownBases.map(b => <option key={b} value={b}>{b}</option>)}
+              {baseUrl && !knownBases.includes(baseUrl) && <option value={baseUrl}>{baseUrl}</option>}
+            </select>
             <Btn onClick={() => loadBaseUsers(loadBase)} disabled={loadingUsers || !loadBase.trim()}>
               <Download size={14} /> {loadingUsers ? '…' : t.studio.accessLoadUsers}
             </Btn>

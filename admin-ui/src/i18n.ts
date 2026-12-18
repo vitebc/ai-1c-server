@@ -205,6 +205,7 @@ export const t = {
     accessUsers: 'Пользователи 1С',
     accessUsersHint: 'onec_id пользователей, которым агент доступен. Пусто = все пользователи.',
     accessLoadUsers: 'Загрузить из базы',
+    accessPickBase: '— выберите базу —',
     accessUsersLoaded: (n: number) => `Загружено уникальных пользователей: ${n}`,
     accessUsersError: 'Не удалось загрузить пользователей',
     accessAddUser: 'Добавить (Enter)',
