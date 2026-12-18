@@ -820,6 +820,13 @@ async fn gateway_any(
         }
     }
 
+    // Режим технических работ: весь клиентский трафик шлюза → 503 + сообщение.
+    // Публичные роуты приложения (updater/bug-reports) выше уже обработаны.
+    if let Some(resp) = maintenance_gate(&state).await {
+        tracing::warn!("gateway: 503 {} {} — режим технических работ", method, path);
+        return resp;
+    }
+
     // Заполняется блоком допуска ниже (декодированный JWT формы, если есть).
     #[allow(unused_assignments)]
     let mut jwt_info_global: Option<(String, u64, Option<String>, Option<String>)> = None;
@@ -964,41 +971,8 @@ async fn gateway_any(
         server.name
     );
 
-    // Статистика: база и сервер известны — дописываем (база из маршрутизации).
-    if let Some(s) = &mut stats {
-        s.base = base_routed.clone().unwrap_or_default();
-        s.server = server.name.clone();
-    }
-
-    // Реестр сессий: обновляем при запросах к /api/session/{id}/...
-    if let Some((sub, exp, _, _)) = &jwt_info {
-        if let Some(sid) = extract_session_id(&path, &bytes) {
-            record_session(
-                &sid,
-                &server.id,
-                jwt_info.as_ref().and_then(|(_, _, b, _)| b.clone()),
-                jwt_info.as_ref().and_then(|(_, _, _, bu)| bu.clone()),
-                Some(sub.clone()),
-                bearer.clone(),
-                *exp,
-            );
-        }
-    }
-
-    // Строгая проверка: POST /api/session требует JWT (нет анонимных пользователей в AI-1C).
+    // Per-user agent access control: проверяем, разрешён ли агент пользователю.
     if method == Method::POST && path == "/api/session" {
-        if jwt_info.is_none() {
-            tracing::warn!(
-                "gateway: 401 POST /api/session без JWT — отклонено (сервер {})",
-                server.id
-            );
-            return with_cors((StatusCode::UNAUTHORIZED, Json(json!({
-                "error": "JWT required for session creation",
-                "code": "missing_jwt"
-            }))).into_response());
-        }
-
-        // Per-user agent access control: проверяем, разрешён ли агент пользователю.
         if let Some((sub, _, _, _)) = &jwt_info {
             let jwt_token = headers
                 .get(header::AUTHORIZATION)
@@ -1084,6 +1058,27 @@ async fn gateway_any(
                     }
                 }
             }
+        }
+    }
+
+    // Статистика: база и сервер известны — дописываем (база из маршрутизации).
+    if let Some(s) = &mut stats {
+        s.base = base_routed.clone().unwrap_or_default();
+        s.server = server.name.clone();
+    }
+
+    // Реестр сессий: обновляем при запросах к /api/session/{id}/...
+    if let Some((sub, exp, _, _)) = &jwt_info {
+        if let Some(sid) = extract_session_id(&path, &bytes) {
+            record_session(
+                &sid,
+                &server.id,
+                jwt_info.as_ref().and_then(|(_, _, b, _)| b.clone()),
+                jwt_info.as_ref().and_then(|(_, _, _, bu)| bu.clone()),
+                Some(sub.clone()),
+                bearer.clone(),
+                *exp,
+            );
         }
     }
 
@@ -1416,6 +1411,11 @@ async fn onec_rpc(
     headers: axum::http::HeaderMap,
     Json(body): Json<OnecRpcBody>,
 ) -> Response {
+    // Режим технических работ: инструменты 1С через RLS-мост тоже закрыты.
+    if let Some(resp) = maintenance_gate(&state).await {
+        tracing::warn!("onec-rpc: 503 — режим технических работ");
+        return resp;
+    }
     // 1. Токен плагина → имя сервера.
     let token = match headers.get("x-opencode-token").and_then(|v| v.to_str().ok()) {
         Some(t) => t.to_string(),
@@ -1684,12 +1684,36 @@ fn onec_login_error(status: StatusCode, code: &str, error: &str) -> Response {
     with_cors((status, Json(json!({ "error": error, "code": code }))).into_response())
 }
 
+/// Режим технических работ (server_settings.opencode_maintenance_mode = 1):
+/// 503 + сообщение из opencode_maintenance_message вместо ответа серверов.
+/// Блокирует весь клиентский трафик шлюза: gateway_any, /onec/rpc, FS-роуты,
+/// вход /api/auth/login и /api/auth/me. Не блокируются только /health (зонд
+/// listener'а), /api/bases (список публикаций 1С) и публичные роуты
+/// приложения (updater/bug-reports — обрабатываются в gateway_any до допуска).
+pub async fn maintenance_gate(state: &Arc<AppState>) -> Option<Response> {
+    let db = state.db.lock().await;
+    if !crate::opencode::maintenance_mode(&db) {
+        return None;
+    }
+    Some(with_cors((
+        StatusCode::SERVICE_UNAVAILABLE,
+        Json(json!({
+            "error": crate::opencode::maintenance_message(&db),
+            "code": "maintenance",
+        })),
+    ).into_response()))
+}
+
 /// GET /api/auth/me — кто зашёл по JWT (для проверки сохранённого токена
 /// приложения). Без маркера/с неверным → 401.
 async fn gateway_auth_me(
     State(state): State<Arc<AppState>>,
     headers: axum::http::HeaderMap,
 ) -> Response {
+    // Режим технических работ: сохранённый токен приложения недействителен.
+    if let Some(resp) = maintenance_gate(&state).await {
+        return resp;
+    }
     let bearer = headers
         .get(header::AUTHORIZATION)
         .and_then(|v| v.to_str().ok())
@@ -1733,6 +1757,11 @@ async fn gateway_auth_login(
     ConnectInfo(addr): ConnectInfo<std::net::SocketAddr>,
     Json(body): Json<OnecLoginBody>,
 ) -> Response {
+    // Режим технических работ: вход закрыт, клиент получает то же сообщение.
+    if let Some(resp) = maintenance_gate(&state).await {
+        tracing::warn!("onec-login: 503 — режим технических работ");
+        return resp;
+    }
     let ip = addr.ip().to_string();
     let limit_key = format!("onec:{ip}");
     if let Some(wait) = crate::auth::login_limit_check(&state.login_limits, &limit_key) {

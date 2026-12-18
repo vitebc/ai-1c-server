@@ -1,4 +1,4 @@
-import type { AgentChangesPage, AppOverview, BasePublished, BslLsState, ConfigProfile, DashboardData, FsBrowseResult, LogEntry, McpServer, ModelProvider, OnecUser, ServerStatus, Skill, StatsRequest, StatsSummary } from '../types';
+import type { AgentChangesPage, AppOverview, BasePublished, BslLsState, ConfigProfile, DashboardData, FsBrowseResult, LogEntry, McpServer, ModelProvider, ServerStatus, Skill, StatsRequest, StatsSummary } from '../types';
 import type {
   AgentItem, SkillFileItem, PatternItem, AgentOverview,
   AgentBackendStatus, EnvEntry, LiveAgents, LiveSkills, LiveTools,
@@ -403,7 +403,7 @@ export const api = {
 
   // ─── OpenCode gateway ──────────────────────────────────────────────
   getOpencodeStatus: () =>
-    request<{ project_root?: string; gateway_url?: string; port?: number; env?: string; alive?: boolean; password_set?: boolean; session_count?: number; servers: Array<Record<string, any>> }>('/opencode/status'),
+    request<{ project_root?: string; gateway_url?: string; port?: number; env?: string; alive?: boolean; password_set?: boolean; session_count?: number; maintenance_mode?: boolean; maintenance_message?: string; servers: Array<Record<string, any>> }>('/opencode/status'),
   getOpencodeGatewayLogs: (limit = 300) =>
     request<{ ts: string; level: string; target: string; msg: string }[]>(`/opencode/logs?limit=${limit}`),
   getOpencodeServers: () => request<import('../types').OpencodeServer[]>('/opencode/servers'),
@@ -473,4 +473,64 @@ export const api = {
   getAi1cToken: () => request<{ token_set: boolean }>('/opencode/ai1c/token'),
   putAi1cToken: (token: string) =>
     request<{ token_set: boolean }>('/opencode/ai1c/token', { method: 'PUT', body: JSON.stringify({ token }) }),
+
+  // ─── Gateway Agents (агрегация со всех серверов OpenCode) ──────────
+  getGatewayAgents: async (): Promise<{ data: GatewayAgent[] }> => {
+    const status = await api.getOpencodeStatus();
+    const gwUrl = status.gateway_url || 'http://localhost:9020';
+    const token = getToken();
+    const headers: Record<string, string> = {};
+    if (token) headers['Authorization'] = `Bearer ${token}`;
+    const res = await fetch(`${gwUrl}/api/agent`, { headers });
+    if (!res.ok) throw new Error(`Gateway /api/agent: ${res.status}`);
+    return res.json();
+  },
+
+  // ─── Agent Access Control ──────────────────────────────────────────
+  getAgentAccess: () =>
+    request<{ records: AgentAccessRecord[] }>('/opencode/agent-access'),
+  getAgentAccessForUser: (userLogin: string) =>
+    request<AgentAccessRecord>(`/opencode/agent-access/${encodeURIComponent(userLogin)}`),
+  putAgentAccess: (userLogin: string, agents: Array<{ server_id: string; agent: string }>) =>
+    request<{ ok: boolean; user_login: string; agents: Array<{ server_id: string; agent: string }> }>(
+      `/opencode/agent-access/${encodeURIComponent(userLogin)}`,
+      { method: 'PUT', body: JSON.stringify({ agents }) }
+    ),
+  deleteAgentAccess: (userLogin: string) =>
+    request<{ ok: boolean; user_login: string }>(
+      `/opencode/agent-access/${encodeURIComponent(userLogin)}`,
+      { method: 'DELETE' }
+    ),
+
+  // ─── 1C Users Sync (через OpenCode gateway) ────────────────────────
+  syncOnecUsersViaGateway: () =>
+    request<{ ok: boolean; bases_processed: number; new_users_added: number; errors: string[] }>(
+      '/opencode/onec-users/sync',
+      { method: 'POST' }
+    ),
 };
+
+// ─── Типы для страницы «Агенты» ────────────────────────────────────────
+
+export interface GatewayAgent {
+  name: string;
+  title?: string;
+  description?: string;
+  mode?: string;
+  model?: string;
+  server: string;
+  server_title: string;
+  server_id: string;
+}
+
+export interface AgentAccessRecord {
+  user_login: string;
+  agents: Array<{ server_id: string; agent: string }> | null;
+  updated_at: string | null;
+}
+
+export interface OnecUser {
+  id: string;
+  username: string;
+  source_base: string;
+}

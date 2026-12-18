@@ -2892,6 +2892,10 @@ pub async fn status(State(state): State<Arc<AppState>>) -> Json<Value> {
         let pw = crate::opencode::gateway_password(&db).is_some();
         (pw, super::gateway::sessions_snapshot().len())
     };
+    let (maintenance_mode, maintenance_message) = {
+        let db = state.db.lock().await;
+        (crate::opencode::maintenance_mode(&db), crate::opencode::maintenance_message(&db))
+    };
     Json(json!({
         "project_root": root.to_string_lossy().to_string(),
         "gateway_url": gw_url,
@@ -2900,6 +2904,8 @@ pub async fn status(State(state): State<Arc<AppState>>) -> Json<Value> {
         "alive": alive,
         "password_set": password_set,
         "session_count": session_count,
+        "maintenance_mode": maintenance_mode,
+        "maintenance_message": maintenance_message,
         "servers": servers,
     }))
 }

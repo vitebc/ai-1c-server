@@ -29,6 +29,11 @@ use crate::opencode::{basic_auth, gateway};
 /// Авторизация шлюза: JWT 1С (Bearer / ?onec_token=) ИЛИ X-AI1C-Token.
 /// Возвращает имя клиента для лога («sub» или «AI-1C»). None → 401.
 async fn authorize(state: &Arc<AppState>, headers: &HeaderMap, query: &str) -> Result<String, Response> {
+    // Режим технических работ: FS-эндпоинты шлюза закрыты (503 + сообщение).
+    if let Some(resp) = gateway::maintenance_gate(state).await {
+        tracing::warn!("gateway-fs: 503 — режим технических работ");
+        return Err(resp);
+    }
     let bearer = headers
         .get(header::AUTHORIZATION)
         .and_then(|v| v.to_str().ok())

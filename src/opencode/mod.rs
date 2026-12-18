@@ -125,6 +125,36 @@ pub fn ai1c_token(db: &crate::db::Database) -> Option<String> {
         .filter(|v| !v.is_empty())
 }
 
+/// Режим технических работ шлюза: `server_settings(opencode_maintenance_mode)`
+/// = 1. При включении клиенты получают 503 + сообщение
+/// (`opencode_maintenance_message`) вместо ответа серверов OpenCode.
+pub fn maintenance_mode(db: &crate::db::Database) -> bool {
+    db.conn
+        .query_row(
+            "SELECT value FROM server_settings WHERE key = 'opencode_maintenance_mode'",
+            [],
+            |row| row.get::<_, String>(0),
+        )
+        .ok()
+        .map(|v| matches!(v.trim().to_lowercase().as_str(), "1" | "true" | "on"))
+        .unwrap_or(false)
+}
+
+/// Сообщение режима технических работ: `server_settings(opencode_maintenance_message)`.
+/// Пусто — дефолтный текст.
+pub fn maintenance_message(db: &crate::db::Database) -> String {
+    db.conn
+        .query_row(
+            "SELECT value FROM server_settings WHERE key = 'opencode_maintenance_message'",
+            [],
+            |row| row.get::<_, String>(0),
+        )
+        .ok()
+        .map(|v| v.trim().to_string())
+        .filter(|v| !v.is_empty())
+        .unwrap_or_else(|| "Ведутся технические работы. Сервисы OpenCode временно недоступны.".into())
+}
+
 /// Токен плагина 1c-tools для сервера: HMAC-SHA256(JWT_SECRET, "opencode:<name>").
 /// Плагин шлёт его в заголовке X-OpenCode-Token; шлюз сверяет и отдаёт JWT.
 pub fn plugin_token(jwt_secret: &str, server_name: &str) -> String {
