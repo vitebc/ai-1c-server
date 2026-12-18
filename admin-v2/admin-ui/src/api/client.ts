@@ -473,4 +473,35 @@ export const api = {
   getAi1cToken: () => request<{ token_set: boolean }>('/opencode/ai1c/token'),
   putAi1cToken: (token: string) =>
     request<{ token_set: boolean }>('/opencode/ai1c/token', { method: 'PUT', body: JSON.stringify({ token }) }),
+
+  // ─── Агенты шлюза (агрегация со всех серверов) ──────────────────────
+  getGatewayAgents: () =>
+    request<{ data: GatewayAgent[] }>('/agent'),
+
+  // ─── Доступ пользователей к агентам ─────────────────────────────────
+  getAgentAccess: () =>
+    request<{ records: AgentAccessRecord[] }>('/opencode/agent-access'),
+  putAgentAccess: (userLogin: string, agents: { server_id: string; agent: string }[]) =>
+    request<{ ok: boolean; user_login: string; agents: unknown[] }>(`/opencode/agent-access/${encodeURIComponent(userLogin)}`, { method: 'PUT', body: JSON.stringify({ agents }) }),
+  deleteAgentAccess: (userLogin: string) =>
+    request<{ ok: boolean; user_login: string }>(`/opencode/agent-access/${encodeURIComponent(userLogin)}`, { method: 'DELETE' }),
 };
+
+// ─── Типы для страницы «Агенты» ────────────────────────────────────────
+
+export interface GatewayAgent {
+  name: string;
+  title?: string;
+  description?: string;
+  mode?: string;
+  model?: string;
+  server: string;
+  server_title?: string;
+  server_id: string;
+}
+
+export interface AgentAccessRecord {
+  user_login: string;
+  agents?: { server_id: string; agent: string }[];
+  updated_at: string;
+}
