@@ -326,6 +326,27 @@ Authorization: Bearer <JWT HS256, sub = onec_id>
 | POST | `/agent-backend/rag/reingest` | переинжест коллекции `{collection?, replace?, profile?, agent?, limit?}` из подпапки `KB_DIR/<collection>`; нет подпапки — 400 (в корень корпуса не переходим: залился бы весь корпус). Ответ — счётчики (`documents`, `chunks`, `removed`, `skipped`, `errors`) |
 | DELETE | `/agent-backend/rag/collections/{name}` | удалить коллекцию целиком (документы и чанки) |
 
+### Knowledge RAG (новый сервер :8179)
+
+Независимый RAG MCP сервер (knowledge-rag Docker контейнер) с LlamaCpp embeddings.
+Заменяет старый Python RAG бэкенд. Эндпоинты проксируют к MCP tools через streamable-http.
+
+| Метод | Путь | Описание |
+|---|---|---|
+| GET | `/api/admin/knowledge-rag/status` | статус индекса: документы, чанки, размерность эмбеддингов |
+| GET | `/api/admin/knowledge-rag/documents?q=&limit=&offset=` | список документов с пагинацией |
+| POST | `/api/admin/knowledge-rag/documents` | загрузить документ `{title, content, filename?}` |
+| GET | `/api/admin/knowledge-rag/documents/{id}` | детали документа |
+| DELETE | `/api/admin/knowledge-rag/documents/{id}` | удалить документ |
+| POST | `/api/admin/knowledge-rag/search` | поиск `{query, top_k?, min_score?}` |
+| POST | `/api/admin/knowledge-rag/reingest` | переинжест `{collection?, force?}` |
+
+**Backend:** knowledge-rag Docker контейнер на `localhost:8179/mcp` (streamable-http transport).  
+**Embeddings:** LlamaCpp API (`http://192.168.60.106:12700/v1`, Qwen3-Embedding-4B, 2560dim).  
+**Документы:** монтируются из `~/.config/ai-1c-server/kb` в `/app/documents`.
+
+Секция RBAC: пока не выделена отдельно — использует общую авторизацию `/api/admin/*`.
+
 `bases.conf` — единственное место, где правятся базы вручную; бэкенд
 перечитывает его по mtime (TTL 2 с). Файл отсутствует → fallback на `ONEC_BASES`
 из `.env` (тогда правки через API недоступны, 400).
