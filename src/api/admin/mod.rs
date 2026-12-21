@@ -24,6 +24,7 @@ mod client_versions;
 mod clients;
 mod configs;
 mod fs;
+pub mod knowledge_rag;
 mod mcp_servers;
 pub mod model_providers;
 pub(crate) mod search_sync;
@@ -504,6 +505,18 @@ pub fn routes() -> Router<Arc<AppState>> {
             "/agent-backend/rag/collections/{name}",
             delete(agent_backend::rag_collection_delete),
         )
+        // Knowledge RAG (новый сервер :8179, заменяет agent-backend/rag).
+        .route("/knowledge-rag/status", get(knowledge_rag::status))
+        .route(
+            "/knowledge-rag/documents",
+            get(knowledge_rag::documents).post(knowledge_rag::upload_document),
+        )
+        .route(
+            "/knowledge-rag/documents/{id}",
+            get(knowledge_rag::document).delete(knowledge_rag::delete_document),
+        )
+        .route("/knowledge-rag/search", post(knowledge_rag::search))
+        .route("/knowledge-rag/reingest", post(knowledge_rag::reingest))
         // Шлюз OpenCode (секция RBAC `opencode`).
         .nest("/opencode", crate::opencode::admin::routes())
 }

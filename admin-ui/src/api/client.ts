@@ -346,8 +346,8 @@ export const api = {
   getSessionStats: (id: number) =>
     request<{ ok: boolean; data?: import('../types').SessionStats; error?: string }>(`/agent-backend/sessions/${id}/stats`),
 
-  // ─── База знаний (RAG) ───
-  getRagStatus: () => request<RagStatus & { error?: string }>('/agent-backend/rag/status'),
+  // ─── База знаний (RAG) — knowledge-rag MCP сервер (:8179) ───
+  getRagStatus: () => request<RagStatus & { error?: string }>('/knowledge-rag/status'),
   getRagDocuments: (params: { q?: string; collection?: string; limit?: number; offset?: number }) => {
     const qs = new URLSearchParams();
     if (params.q) qs.set('q', params.q);
@@ -355,20 +355,20 @@ export const api = {
     if (params.limit) qs.set('limit', String(params.limit));
     if (params.offset) qs.set('offset', String(params.offset));
     const s = qs.toString();
-    return request<{ total: number; items: RagDocumentItem[]; error?: string }>(`/agent-backend/rag/documents${s ? `?${s}` : ''}`);
+    return request<{ total: number; items: RagDocumentItem[]; error?: string }>(`/knowledge-rag/documents${s ? `?${s}` : ''}`);
   },
   getRagDocument: (id: number) =>
-    request<RagDocumentDetail & { error?: string }>(`/agent-backend/rag/documents/${id}`),
+    request<RagDocumentDetail & { error?: string }>(`/knowledge-rag/documents/${id}`),
   deleteRagDocument: (id: number) =>
-    request<{ ok: boolean; error?: string }>(`/agent-backend/rag/documents/${id}`, { method: 'DELETE' }),
+    request<{ ok: boolean; error?: string }>(`/knowledge-rag/documents/${id}`, { method: 'DELETE' }),
   uploadRagDocument: (data: { title: string; content: string; collection?: string; access_profile?: string; agent_name?: string | null; filename?: string | null }) =>
-    request<{ ok: boolean; id?: number; chunks?: number; title?: string; error?: string }>('/agent-backend/rag/documents', { method: 'POST', body: JSON.stringify(data) }),
+    request<{ ok: boolean; id?: number; chunks?: number; title?: string; error?: string }>('/knowledge-rag/documents', { method: 'POST', body: JSON.stringify(data) }),
   searchRag: (data: { query: string; top_k?: number; min_score?: number | null }) =>
-    request<RagSearchResult & { error?: string }>('/agent-backend/rag/search', { method: 'POST', body: JSON.stringify(data) }),
+    request<RagSearchResult & { error?: string }>('/knowledge-rag/search', { method: 'POST', body: JSON.stringify(data) }),
   reingestRag: (data: { collection?: string; replace?: boolean; profile?: string; agent?: string | null; limit?: number | null }) =>
-    request<RagReingestResult & { error?: string }>('/agent-backend/rag/reingest', { method: 'POST', body: JSON.stringify(data) }),
+    request<RagReingestResult & { error?: string }>('/knowledge-rag/reingest', { method: 'POST', body: JSON.stringify(data) }),
   deleteRagCollection: (name: string) =>
-    request<{ ok: boolean; removed?: number; error?: string }>(`/agent-backend/rag/collections/${encodeURIComponent(name)}`, { method: 'DELETE' }),
+    request<{ ok: boolean; removed?: number; error?: string }>(`/knowledge-rag/collections/${encodeURIComponent(name)}`, { method: 'DELETE' }),
 
   getAgentChanges: (params: Record<string, string>) => {
     const qs = Object.entries(params).filter(([, v]) => v).map(([k, v]) => `${k}=${encodeURIComponent(v)}`).join('&');
