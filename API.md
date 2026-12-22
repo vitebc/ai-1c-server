@@ -331,19 +331,58 @@ Authorization: Bearer <JWT HS256, sub = onec_id>
 Независимый RAG MCP сервер (knowledge-rag Docker контейнер) с LlamaCpp embeddings.
 Заменяет старый Python RAG бэкенд. Эндпоинты проксируют к MCP tools через streamable-http.
 
-| Метод | Путь | Описание |
+| Метод | Путь | Описание | MCP tool |
+|---|---|---|---|
+| GET | `/api/admin/knowledge-rag/status` | статус индекса: документы, чанки, размерность эмбеддингов | `get_index_stats` |
+| GET | `/api/admin/knowledge-rag/documents?q=&limit=&offset=` | список документов с пагинацией | `list_documents` |
+| POST | `/api/admin/knowledge-rag/documents` | загрузить документ `{title, content, filename?}` | `add_document` |
+| GET | `/api/admin/knowledge-rag/documents/{filepath}` | детали документа (id = путь относительно `/app/documents`) | `get_document` |
+| DELETE | `/api/admin/knowledge-rag/documents/{filepath}` | удалить документ из индекса | `remove_document` |
+| POST | `/api/admin/knowledge-rag/search` | поиск `{query, top_k?, min_score?}` → `{found, fragments[], error?}` | `search_knowledge` |
+| POST | `/api/admin/knowledge-rag/reingest` | переинжест `{force?, full_rebuild?}` — **ждёт завершения** (опрос до 10 мин), возвращает финальные счётчики | `reindex_documents` + `get_reindex_status` |
+
+**Формат ответа search:**
+```json
+{
+  "query": "...",
+  "min_score": 0.3,
+  "found": true,
+  "fragments": [
+    {"title": "file.md", "text": "...", "score": 1.0, "source": "/app/documents/..."}
+  ],
+  "error": null
+}
+```
+
+**Формат ответа reingest (после завершения):**
+```json
+{
+  "ok": true,
+  "status": "started",
+  "documents": 309,
+  "chunks": 8253,
+  "files": 309,
+  "removed": 0,
+  "updated": 0,
+  "skipped": 0,
+  "errors": 0,
+  "error": null
+}
+```
+
+**Маппинг параметров (важно — имена отличаются от MCP tools):**
+
+| REST параметр | MCP параметр | Примечание |
 |---|---|---|
-| GET | `/api/admin/knowledge-rag/status` | статус индекса: документы, чанки, размерность эмбеддингов |
-| GET | `/api/admin/knowledge-rag/documents?q=&limit=&offset=` | список документов с пагинацией |
-| POST | `/api/admin/knowledge-rag/documents` | загрузить документ `{title, content, filename?}` |
-| GET | `/api/admin/knowledge-rag/documents/{id}` | детали документа |
-| DELETE | `/api/admin/knowledge-rag/documents/{id}` | удалить документ |
-| POST | `/api/admin/knowledge-rag/search` | поиск `{query, top_k?, min_score?}` |
-| POST | `/api/admin/knowledge-rag/reingest` | переинжест `{collection?, force?}` |
+| `top_k` | `max_results` | FastMCP игнорирует неизвестные, но лучше явно маппить |
+| `filepath` (в URL) | `filepath` | knowledge-rag идентифицирует документы путём, не id |
+| `force` | `force` | smart reindex (пере-эмбеддить все файлы) |
+| `full_rebuild` | `full_rebuild` | nuclear rebuild (после смены модели) |
 
 **Backend:** knowledge-rag Docker контейнер на `localhost:8179/mcp` (streamable-http transport).  
 **Embeddings:** LlamaCpp API (`http://192.168.60.106:12700/v1`, Qwen3-Embedding-4B, 2560dim).  
-**Документы:** монтируются из `~/.config/ai-1c-server/kb` в `/app/documents`.
+**Документы:** монтируются из `~/.config/ai-1c-server/kb` в `/app/documents` (read-only — `add_document` падает с OSError, использовать только для чтения/поиска).  
+**Индекс:** ChromaDB + BM25 (FTS5); при смене модели эмбеддингов нужен `full_rebuild=true`.
 
 Секция RBAC: пока не выделена отдельно — использует общую авторизацию `/api/admin/*`.
 

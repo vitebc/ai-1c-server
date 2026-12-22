@@ -110,6 +110,10 @@
   Dashboard, MCP Servers, Models, Agent Studio, Skills, BSL LS, Configs,
   Приложение (Application), Logs, Users, OpenCode. Тёмная тема, i18n (ru),
   общие компоненты в `components/ui.tsx`.
+- **Knowledge RAG** — прокси к独立ному MCP серверу knowledge-rag (Docker :8179)
+   с LlamaCpp embeddings (Qwen3-Embedding-4B, 2560dim). Эндпоинты `/api/admin/knowledge-rag/*`:
+   status, documents (CRUD), search, reingest (с ожиданием завершения). Заменяет старый
+   Python RAG бэкенд (`/agent-backend/rag/*`). Документы монтируются из `~/.config/ai-1c-server/kb`.
 
 Заглушки (модули есть, логики нет): `src/watcher/` (fsnotify-реиндекс).
 
