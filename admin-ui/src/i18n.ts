@@ -135,6 +135,7 @@ export const t = {
     allStatuses: 'Все статусы', searchPh: 'Поиск по заголовку, тексту, клиенту…',
     attachments: 'Вложения', noAttachments: 'Нет вложений',
     clientInfo: 'Клиент (heartbeat)',
+    reportComment: 'Комментарий', reportCommentPh: 'Пометка для ответа и принятия решения…',
     clearReports: 'Очистить все', clearReportsConfirm: 'Удалить ВСЕ баг-репорты вместе с файлами вложений?',
     deleteReportConfirm: (id: number) => `Удалить репорт №${id}? Файлы вложений будут удалены.`,
   },

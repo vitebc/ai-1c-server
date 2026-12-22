@@ -217,8 +217,8 @@ export const api = {
   },
   getBugReport: (id: number) =>
     request<import('../types').BugReportDetail>(`/app/bug-reports/${id}`),
-  setBugReportStatus: (id: number, status: string) =>
-    request<{ ok: boolean }>(`/app/bug-reports/${id}`, { method: 'PUT', body: JSON.stringify({ status }) }),
+  setBugReportStatus: (id: number, status: string, comment?: string) =>
+    request<{ ok: boolean }>(`/app/bug-reports/${id}`, { method: 'PUT', body: JSON.stringify({ status, comment }) }),
   deleteBugReport: (id: number) => request<{ ok: boolean }>(`/app/bug-reports/${id}`, { method: 'DELETE' }),
   clearBugReports: () => request<{ ok: boolean; deleted: number }>('/app/bug-reports/clear', { method: 'POST' }),
   bugReportFileUrl: (id: number, name: string) =>

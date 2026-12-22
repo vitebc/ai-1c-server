@@ -23,7 +23,7 @@ use serde_json::{json, Value};
 use super::super::AppState;
 
 const ROW_SQL: &str = "SELECT id, client_id, version, platform, hostname, user_name, \
-                      title, message, attachments, status, created_at, updated_at FROM bug_reports";
+                      title, message, attachments, status, created_at, updated_at, admin_comment FROM bug_reports";
 
 const STATUSES: &[&str] = &["new", "in_progress", "resolved", "closed", "wontfix"];
 
@@ -50,6 +50,7 @@ fn map_row(row: &rusqlite::Row) -> rusqlite::Result<Value> {
         "status": row.get::<_, String>(9)?,
         "created_at": row.get::<_, String>(10)?,
         "updated_at": row.get::<_, String>(11)?,
+        "admin_comment": row.get::<_, String>(12)?,
     }))
 }
 
@@ -139,15 +140,17 @@ pub async fn get(
 }
 
 #[derive(Debug, Deserialize)]
-pub struct UpdateStatus {
+pub struct UpdateReport {
     pub status: String,
+    #[serde(default)]
+    pub comment: Option<String>,
 }
 
-/// PUT /api/admin/app/bug-reports/{id} — смена статуса.
+/// PUT /api/admin/app/bug-reports/{id} — смена статуса + комментарий.
 pub async fn update_status(
     State(state): State<Arc<AppState>>,
     Path(id): Path<i64>,
-    Json(body): Json<UpdateStatus>,
+    Json(body): Json<UpdateReport>,
 ) -> Result<Json<Value>, super::AppError> {
     let status = body.status.trim().to_string();
     if !STATUSES.contains(&status.as_str()) {
@@ -156,15 +159,16 @@ pub async fn update_status(
         )
         .into());
     }
+    let comment = body.comment.unwrap_or_default();
     let db = state.db.lock().await;
     let changes = db.conn.execute(
-        "UPDATE bug_reports SET status = ?1, updated_at = datetime('now') WHERE id = ?2",
-        rusqlite::params![status, id],
+        "UPDATE bug_reports SET status = ?1, admin_comment = ?2, updated_at = datetime('now') WHERE id = ?3",
+        rusqlite::params![status, comment, id],
     )?;
     if changes == 0 {
         return Err(super::NotFound.into());
     }
-    Ok(Json(json!({ "ok": true, "id": id, "status": status })))
+    Ok(Json(json!({ "ok": true, "id": id, "status": status, "admin_comment": comment })))
 }
 
 /// POST /api/admin/app/bug-reports/clear — удалить все репорты + каталоги вложений.

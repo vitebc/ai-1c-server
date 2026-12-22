@@ -123,6 +123,7 @@ export interface BugReport {
   message: string;
   attachments: string[];
   status: BugReportStatus;
+  admin_comment: string;
   created_at: string;
   updated_at: string;
 }

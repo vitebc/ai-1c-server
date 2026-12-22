@@ -442,11 +442,11 @@ function ReportsTab({ setError }: { setError: (s: string) => void }) {
     } catch (e) { setError(errText(e, 'Ошибка поиска')); }
   }
 
-  async function changeStatus(r: BugReport, s: BugReportStatus) {
+  async function changeStatus(r: BugReport, s: BugReportStatus, comment?: string) {
     try {
-      await api.setBugReportStatus(r.id, s);
+      await api.setBugReportStatus(r.id, s, comment);
       load();
-      if (detail?.report.id === r.id) setDetail({ ...detail, report: { ...detail.report, status: s } });
+      if (detail?.report.id === r.id) setDetail({ ...detail, report: { ...detail.report, status: s, admin_comment: comment ?? detail.report.admin_comment } });
     } catch (e) { setError(errText(e, 'Ошибка')); }
   }
 
@@ -496,7 +496,7 @@ function ReportsTab({ setError }: { setError: (s: string) => void }) {
           </Row>
         ))}
       </TableShell>
-      {detail && <ReportDetailModal detail={detail} onClose={() => setDetail(null)} onStatus={(s) => changeStatus(detail.report, s)} />}
+      {detail && <ReportDetailModal detail={detail} onClose={() => setDetail(null)} onStatus={(s, comment) => changeStatus(detail.report, s, comment)} />}
       {del && (
         <Confirm title={t.common.deleteConfirmLabel} message={t.appSec.deleteReportConfirm(del.id)} danger double
           onConfirm={async () => { await api.deleteBugReport(del.id).catch(e => setError(errText(e, 'Ошибка'))); setDel(null); load(); }}
@@ -553,10 +553,11 @@ function AttachmentThumb({ id, name }: { id: number; name: string }) {
 }
 
 function ReportDetailModal({ detail, onClose, onStatus }: {
-  detail: BugReportDetail; onClose: () => void; onStatus: (s: BugReportStatus) => void;
+  detail: BugReportDetail; onClose: () => void; onStatus: (s: BugReportStatus, comment?: string) => void;
 }) {
   const r = detail.report;
   const c = detail.client;
+  const [comment, setComment] = useState(r.admin_comment || '');
   return (
     <Modal title={`#${r.id} · ${r.title}`} onClose={onClose} wide>
       <div className="space-y-3">
@@ -594,8 +595,11 @@ function ReportDetailModal({ detail, onClose, onStatus }: {
             )}
           </CardBody>
         </Card>
+        <Field label={t.appSec.reportComment}>
+          <TextArea value={comment} onChange={e => setComment(e.target.value)} rows={3} placeholder={t.appSec.reportCommentPh} />
+        </Field>
         <div className="flex items-center justify-between pt-1">
-          <Select value={r.status} onChange={e => onStatus(e.target.value as BugReportStatus)} className="!w-auto" title={t.appSec.reportStatus}>
+          <Select value={r.status} onChange={e => onStatus(e.target.value as BugReportStatus, comment)} className="!w-auto" title={t.appSec.reportStatus}>
             {REPORT_STATUSES.map(s => <option key={s} value={s}>{statusLabel(s)}</option>)}
           </Select>
           <Btn variant="ghost" onClick={onClose}>{t.common.close}</Btn>
