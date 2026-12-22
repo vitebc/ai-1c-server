@@ -513,15 +513,15 @@ export interface RagSearchResult {
 
 export interface RagReingestResult {
   ok: boolean;
-  collection: string;
+  status?: string;
   files: number;
   documents: number;
   chunks: number;
   removed: number;
-  skipped: string[];
-  errors: string[];
-  /** Расхождение «файлы на диске vs документы в БД» после replace-инжеста. */
-  file_count_mismatch?: { files_on_disk: number; unique_files: number; documents_in_db: number };
+  updated?: number;
+  skipped?: number;
+  errors?: number;
+  error?: string | null;
 }
 
 // ─── OpenCode gateway ──────────────────────────────────────────────

@@ -146,17 +146,20 @@ pub async fn status() -> Result<Json<Value>, (StatusCode, String)> {
     let text = extract_text(&result);
     let stats: Value = serde_json::from_str(&text).unwrap_or_else(|_| json!({ "raw": text }));
 
+    // get_index_stats возвращает {"status": "...", "stats": {...}}
+    let inner_stats = stats.get("stats").cloned().unwrap_or(stats.clone());
+
     Ok(Json(json!({
         "provider": "llamacpp",
-        "documents": stats.get("document_count").and_then(|v| v.as_u64()).unwrap_or(0),
-        "chunks": stats.get("chunk_count").and_then(|v| v.as_u64()).unwrap_or(0),
-        "embedding_dim": stats.get("embedding_dim").and_then(|v| v.as_u64()).unwrap_or(2560),
+        "documents": inner_stats.get("total_documents").and_then(|v| v.as_u64()).unwrap_or(0),
+        "chunks": inner_stats.get("total_chunks").and_then(|v| v.as_u64()).unwrap_or(0),
+        "embedding_dim": inner_stats.get("embedding_dim").and_then(|v| v.as_u64()).unwrap_or(2560),
         "kb_min_score": 0.3,
         "skill_match_threshold": 0.5,
         "kb_dir": "/app/documents",
         "kb_dir_exists": true,
         "collections": [],
-        "raw": stats
+        "raw": inner_stats
     })))
 }
 
@@ -194,18 +197,21 @@ pub async fn documents(
 }
 
 /// GET /knowledge-rag/documents/{id} — детали документа.
+/// knowledge-rag идентифицирует документы путём (filepath), не id.
 pub async fn document(Path(id): Path<String>) -> Result<Json<Value>, (StatusCode, String)> {
-    let result = call_mcp_tool("get_document", json!({ "document_id": id })).await?;
+    let result = call_mcp_tool("get_document", json!({ "filepath": id })).await?;
     let text = extract_text(&result);
 
-    let parsed: Value = serde_json::from_str(&text).unwrap_or_else(|_| json!({ "content": text }));
+    // get_document возвращает {"status": "...", "document": {...}}.
+    let parsed: Value = serde_json::from_str(&text).unwrap_or_else(|_| json!({}));
+    let doc = parsed.get("document").cloned().unwrap_or(parsed);
 
     Ok(Json(json!({
-        "id": parsed.get("id").and_then(|v| v.as_str()).unwrap_or(&id),
-        "title": parsed.get("title").and_then(|v| v.as_str()).unwrap_or(""),
-        "source": parsed.get("source").and_then(|v| v.as_str()).unwrap_or(""),
-        "content": parsed.get("content").and_then(|v| v.as_str()).unwrap_or(&text),
-        "chunks": parsed.get("chunk_count").and_then(|v| v.as_u64()).unwrap_or(0),
+        "id": doc.get("filename").and_then(|v| v.as_str()).unwrap_or(&id),
+        "title": doc.get("filename").and_then(|v| v.as_str()).unwrap_or(""),
+        "source": doc.get("source").and_then(|v| v.as_str()).unwrap_or(""),
+        "content": doc.get("content").and_then(|v| v.as_str()).unwrap_or(&text),
+        "chunks": doc.get("chunk_count").and_then(|v| v.as_u64()).unwrap_or(0),
         "error": null
     })))
 }
@@ -230,21 +236,34 @@ pub async fn search(Json(body): Json<SearchBody>) -> Result<Json<Value>, (Status
     let result = call_mcp_tool("search_knowledge", args).await?;
     let text = extract_text(&result);
 
-    // search_knowledge возвращает JSON с fragments array.
-    let parsed: Value = serde_json::from_str(&text).unwrap_or_else(|_| json!({ "fragments": [] }));
+    // search_knowledge возвращает JSON: {"status": "success"|"no_results"|"error", "results": [...]}.
+    let parsed: Value = serde_json::from_str(&text).unwrap_or_else(|_| json!({ "results": [] }));
+
+    // Явная ошибка от инструмента (пустой запрос, неверная категория и т.п.).
+    if parsed.get("status").and_then(|s| s.as_str()) == Some("error") {
+        let msg = parsed.get("message").and_then(|m| m.as_str()).unwrap_or("Unknown search error");
+        return Ok(Json(json!({
+            "query": body.query,
+            "min_score": body.min_score.unwrap_or(0.3),
+            "found": false,
+            "fragments": [],
+            "error": msg
+        })));
+    }
 
     let fragments: Vec<Value> = parsed
-        .get("fragments")
+        .get("results")
         .and_then(|f| f.as_array())
         .map(|arr| {
             arr.iter()
                 .map(|f| {
                     json!({
-                        "title": f.get("source").and_then(|s| s.as_str()).unwrap_or(""),
-                        "text": f.get("content").and_then(|c| c.as_str())
-                            .or_else(|| f.get("snippet").and_then(|s| s.as_str()))
+                        "title": f.get("filename").and_then(|s| s.as_str())
+                            .or_else(|| f.get("source").and_then(|s| s.as_str()))
                             .unwrap_or(""),
+                        "text": f.get("content").and_then(|c| c.as_str()).unwrap_or(""),
                         "score": f.get("score").and_then(|s| s.as_f64()).unwrap_or(0.0),
+                        "source": f.get("source").and_then(|s| s.as_str()).unwrap_or(""),
                     })
                 })
                 .collect()
@@ -262,34 +281,105 @@ pub async fn search(Json(body): Json<SearchBody>) -> Result<Json<Value>, (Status
 
 #[derive(serde::Deserialize)]
 pub struct ReingestBody {
+    #[allow(dead_code)]
     pub collection: Option<String>,
-    pub replace: Option<bool>,
-    pub profile: Option<String>,
+    /// Smart reindex: re-embed every file (по умолчанию false).
+    pub force: Option<bool>,
+    /// Nuclear rebuild (delete + re-embed) — после смены модели эмбеддингов.
+    pub full_rebuild: Option<bool>,
+    #[allow(dead_code)]
+    pub resume: Option<bool>,
+    #[allow(dead_code)]
     pub agent: Option<String>,
+    #[allow(dead_code)]
     pub limit: Option<u32>,
 }
 
 /// POST /knowledge-rag/reingest — переинжест коллекции.
+/// Запускает фоновый reindex и ЖДЁТ завершения (опрос get_reindex_status),
+/// возвращая финальные цифры — как ожидает фронтенд.
 pub async fn reingest(Json(body): Json<ReingestBody>) -> Result<Json<Value>, (StatusCode, String)> {
     let mut args = json!({});
-    if let Some(ref collection) = body.collection {
-        args["collection"] = json!(collection);
+    if let Some(force) = body.force {
+        args["force"] = json!(force);
     }
-    if let Some(replace) = body.replace {
-        args["force"] = json!(replace);
+    if let Some(full) = body.full_rebuild {
+        args["full_rebuild"] = json!(full);
     }
 
     let result = call_mcp_tool("reindex_documents", args).await?;
     let text = extract_text(&result);
-
     let parsed: Value = serde_json::from_str(&text).unwrap_or_else(|_| json!({ "status": text }));
+
+    let status = parsed.get("status").and_then(|s| s.as_str()).unwrap_or("started");
+
+    // already_running / started — ждём завершения в фоне.
+    if status == "started" || status == "already_running" {
+        wait_reindex_done().await?;
+    }
+
+    // Финальные цифры из get_reindex_status → last_result.
+    let stats_result = call_mcp_tool("get_reindex_status", json!({})).await?;
+    let stats_text = extract_text(&stats_result);
+    let stats: Value = serde_json::from_str(&stats_text).unwrap_or_default();
+    let last = stats
+        .get("reindex")
+        .and_then(|r| r.get("last_result"))
+        .cloned()
+        .unwrap_or_default();
+
+    // Итоговое состояние индекса (документы/чанки).
+    let index_stats = call_mcp_tool("get_index_stats", json!({})).await.ok();
+    let idx: Value = index_stats
+        .as_ref()
+        .map(|r| {
+            serde_json::from_str(&extract_text(r)).unwrap_or_default()
+        })
+        .unwrap_or_default();
+    let inner_stats = idx.get("stats").cloned().unwrap_or(idx);
 
     Ok(Json(json!({
         "ok": true,
-        "message": "Reindex started in background",
-        "status": parsed.get("status").and_then(|s| s.as_str()).unwrap_or("started"),
+        "status": status,
+        "documents": last.get("indexed").and_then(|v| v.as_u64())
+            .or_else(|| inner_stats.get("total_documents").and_then(|v| v.as_u64()))
+            .unwrap_or(0),
+        "chunks": last.get("chunks_added").and_then(|v| v.as_u64())
+            .or_else(|| inner_stats.get("total_chunks").and_then(|v| v.as_u64()))
+            .unwrap_or(0),
+        "files": last.get("total_files").and_then(|v| v.as_u64()).unwrap_or(0),
+        "removed": last.get("deleted").and_then(|v| v.as_u64()).unwrap_or(0),
+        "updated": last.get("updated").and_then(|v| v.as_u64()).unwrap_or(0),
+        "skipped": last.get("skipped").and_then(|v| v.as_u64()).unwrap_or(0),
+        "errors": last.get("errors").and_then(|v| v.as_u64()).unwrap_or(0),
         "error": null
     })))
+}
+
+/// Опрашивает get_reindex_status, пока reindex.active == true.
+/// Максимум ~10 минут (300 итераций × 2 c).
+async fn wait_reindex_done() -> Result<(), (StatusCode, String)> {
+    for _ in 0..300 {
+        tokio::time::sleep(std::time::Duration::from_secs(2)).await;
+        let ok = call_mcp_tool("get_reindex_status", json!({})).await;
+        if let Ok(result) = ok {
+            let text = extract_text(&result);
+            if let Ok(stats) = serde_json::from_str::<Value>(&text) {
+                let active = stats
+                    .get("reindex")
+                    .and_then(|r| r.get("active"))
+                    .and_then(|a| a.as_bool())
+                    .unwrap_or(false);
+                if !active {
+                    return Ok(());
+                }
+            }
+        }
+    }
+    Err((
+        StatusCode::GATEWAY_TIMEOUT,
+        "Reindex did not finish within 10 minutes".to_string(),
+    ))
 }
 
 #[derive(serde::Deserialize)]
@@ -308,12 +398,12 @@ pub struct UploadBody {
 pub async fn upload_document(
     Json(body): Json<UploadBody>,
 ) -> Result<Json<Value>, (StatusCode, String)> {
-    let filename = body.filename.unwrap_or_else(|| format!("{}.md", body.title));
+    let filename = body.filename.clone().unwrap_or_else(|| format!("{}.md", body.title));
 
+    // add_document(content, filepath, category) — filepath относительно documents_dir.
     let result = call_mcp_tool("add_document", json!({
-        "title": body.title,
         "content": body.content,
-        "filename": filename
+        "filepath": filename
     }))
     .await?;
 
@@ -322,8 +412,8 @@ pub async fn upload_document(
 
     Ok(Json(json!({
         "ok": true,
-        "id": parsed.get("document_id").and_then(|v| v.as_str()).unwrap_or(""),
-        "chunks": parsed.get("chunk_count").and_then(|v| v.as_u64()).unwrap_or(0),
+        "id": parsed.get("filepath").and_then(|v| v.as_str()).unwrap_or(&filename),
+        "chunks": parsed.get("chunks_created").and_then(|v| v.as_u64()).unwrap_or(0),
         "title": body.title,
         "error": null
     })))
@@ -333,7 +423,7 @@ pub async fn upload_document(
 pub async fn delete_document(
     Path(id): Path<String>,
 ) -> Result<Json<Value>, (StatusCode, String)> {
-    let result = call_mcp_tool("remove_document", json!({ "document_id": id })).await?;
+    let result = call_mcp_tool("remove_document", json!({ "filepath": id })).await?;
     let text = extract_text(&result);
 
     Ok(Json(json!({

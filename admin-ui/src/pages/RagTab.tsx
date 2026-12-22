@@ -378,29 +378,30 @@ function RagUploadModal({ onClose, onDone }: { onClose: () => void; onDone: () =
 // ─── Переинжест коллекции ───
 
 function RagReingestModal({ onClose, onDone }: { onClose: () => void; onDone: () => void }) {
-  const [collection, setCollection] = useState('updinfo');
-  const [replace, setReplace] = useState(true);
+  const [force, setForce] = useState(false);
+  const [fullRebuild, setFullRebuild] = useState(false);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const [result, setResult] = useState<string>('');
-  const [mismatch, setMismatch] = useState<{ files_on_disk: number; unique_files: number; documents_in_db: number } | null>(null);
 
   async function submit() {
     setBusy(true);
     setError('');
     setResult('');
-    setMismatch(null);
     try {
-      const r = await api.reingestRag({ collection, replace });
+      const r = await api.reingestRag({ force: force || undefined, full_rebuild: fullRebuild || undefined });
       if (r.error) {
         setError(r.error);
         return;
       }
-      setResult(
-        `${t.rag.done}: ${r.documents} / ${r.chunks} (${t.rag.files}: ${r.files}, ${t.rag.removed}: ${r.removed})` +
-        (r.errors?.length ? ` · ${t.rag.errors}: ${r.errors.length}` : ''),
-      );
-      setMismatch(r.file_count_mismatch ?? null);
+      const parts = [
+        `${t.rag.done}: ${r.documents} док. / ${r.chunks} чанков`,
+        `${t.rag.files}: ${r.files}`,
+      ];
+      if (r.updated) parts.push(`обновлено: ${r.updated}`);
+      if (r.removed) parts.push(`удалено: ${r.removed}`);
+      if (r.errors) parts.push(`ошибок: ${r.errors}`);
+      setResult(parts.join(' · '));
       onDone();
     } catch (e) {
       setError(errText(e, t.common.error));
@@ -412,25 +413,20 @@ function RagReingestModal({ onClose, onDone }: { onClose: () => void; onDone: ()
   return (
     <UiModal title={t.rag.reingest} onClose={onClose} wide>
       <div className="space-y-3">
-        <Field label={t.rag.collection} hint={t.rag.reingestHint}>
-          <TextInput value={collection} onChange={e => setCollection(e.target.value)} />
-        </Field>
+        <p className="text-xs text-slate-500 dark:text-slate-400">{t.rag.reingestHint}</p>
         <label className="flex items-center gap-2 text-xs text-slate-600 dark:text-slate-300 cursor-pointer">
-          <input type="checkbox" checked={replace} onChange={e => setReplace(e.target.checked)} className="rounded accent-blue-600" />
-          {t.rag.replaceExisting}
+          <input type="checkbox" checked={force} onChange={e => setForce(e.target.checked)} className="rounded accent-blue-600" />
+          Smart reindex (пере-эмбеддить все файлы)
+        </label>
+        <label className="flex items-center gap-2 text-xs text-slate-600 dark:text-slate-300 cursor-pointer">
+          <input type="checkbox" checked={fullRebuild} onChange={e => setFullRebuild(e.target.checked)} className="rounded accent-blue-600" />
+          Полный rebuild (после смены модели эмбеддингов)
         </label>
         {error && <Alert tone="red">{error}</Alert>}
         {result && <Alert tone="green">{result}</Alert>}
-        {mismatch && (
-          <Alert tone="amber">
-            {mismatch.files_on_disk > mismatch.unique_files
-              ? t.rag.duplicatesHint(mismatch.files_on_disk, mismatch.unique_files)
-              : t.rag.mismatchHint(mismatch.unique_files, mismatch.documents_in_db)}
-          </Alert>
-        )}
         <div className="flex justify-end gap-2">
           <Btn variant="ghost" onClick={onClose}>{t.common.close}</Btn>
-          <Btn disabled={busy || !collection.trim()} onClick={submit}>
+          <Btn disabled={busy} onClick={submit}>
             {busy ? t.rag.working : t.rag.reingest}
           </Btn>
         </div>

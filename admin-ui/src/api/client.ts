@@ -365,7 +365,7 @@ export const api = {
     request<{ ok: boolean; id?: number; chunks?: number; title?: string; error?: string }>('/knowledge-rag/documents', { method: 'POST', body: JSON.stringify(data) }),
   searchRag: (data: { query: string; top_k?: number; min_score?: number | null }) =>
     request<RagSearchResult & { error?: string }>('/knowledge-rag/search', { method: 'POST', body: JSON.stringify(data) }),
-  reingestRag: (data: { collection?: string; replace?: boolean; profile?: string; agent?: string | null; limit?: number | null }) =>
+  reingestRag: (data: { force?: boolean; full_rebuild?: boolean }) =>
     request<RagReingestResult & { error?: string }>('/knowledge-rag/reingest', { method: 'POST', body: JSON.stringify(data) }),
   deleteRagCollection: (name: string) =>
     request<{ ok: boolean; removed?: number; error?: string }>(`/knowledge-rag/collections/${encodeURIComponent(name)}`, { method: 'DELETE' }),
