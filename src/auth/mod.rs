@@ -789,6 +789,11 @@ pub async fn bearer_auth(
         return next.run(req).await;
     }
 
+    // Карта API: публичный список маршрутов с примерами (без JWT, как /api/bases).
+    if path == "/api/api-map" {
+        return next.run(req).await;
+    }
+
     let bearer: Option<String> = req
         .headers()
         .get(axum::http::header::AUTHORIZATION)

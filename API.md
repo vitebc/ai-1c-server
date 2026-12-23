@@ -15,11 +15,29 @@
 |---|---|
 | `GET /health`, статика админки (`/`, `/assets/*`) | открыто |
 | `GET /api/bases` (публичный список баз публикаций) | открыто — см. «Базы 1С (публикации)» |
+| `GET /api/api-map` (карта API: markdown, `?format=json` — JSON) | открыто — см. [API_MAP.md](API_MAP.md) |
 | `/api/admin/*` | **всегда** `Authorization: Bearer <JWT>` (логин/пароль). Machine-токен здесь не принимается → 401 |
 | MCP-шлюз (`/api/mcp*`, `/api/mcp-aggregated/*`, `/api/mcp-skills/*`) | при `auth_required=1` (по умолчанию) нужен `Bearer <JWT или API-токен>`; при `auth_required=0` — открыто для LAN |
 
 - `auth_required` переключает **только** MCP-шлюз (карточка «API Access» на Dashboard). Админка требует логин всегда.
 - Любой неизвестный `/api/*` → 404 (`api_404` в `src/api/mod.rs`).
+
+### Карта API (`GET /api/api-map`)
+
+Публичный эндпоинт (без JWT) — полная карта всех маршрутов сервера с параметрами,
+примерами запросов и ответов. Встроен в бинарник на этапе компиляции
+(`include_str!`), файл на диске не нужен.
+
+| Вариант | Формат | Описание |
+|---|---|---|
+| `GET /api/api-map` | `text/markdown` | Человекочитаемая карта (тот же текст, что в [API_MAP.md](API_MAP.md)) |
+| `GET /api/api-map?format=json` | `application/json` | Структурированный список: разделы → маршруты с method/path/параметрами/примерами |
+
+```bash
+# Открыть в браузере или скачать:
+curl -s http://localhost:9224/api/api-map          # markdown
+curl -s http://localhost:9224/api/api-map?format=json | python3 -m json.tool
+```
 
 ### Роли и секции
 

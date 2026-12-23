@@ -1,6 +1,6 @@
 use std::collections::HashMap;
 use std::sync::Arc;
-use axum::{Router, http::StatusCode, routing::{any, get}};
+use axum::{Router, http::StatusCode, response::IntoResponse, routing::{any, get}, extract::Query};
 use serde::Serialize;
 use tokio::sync::Mutex;
 
@@ -78,8 +78,37 @@ pub fn routes(state: Arc<AppState>) -> Router {
             }),
         )
         .nest("/api/admin", admin::routes())
+        // Карта API: публичный список маршрутов с примерами запросов/ответов.
+        // Markdown по умолчанию, `?format=json` — структурированный JSON.
+        .route("/api/api-map", get(api_map))
         // Catch-all AFTER specific routes: unknown /api/* stays 404
         // instead of falling through to the SPA index.html.
         .route("/api/{*rest}", any(api_404))
         .with_state(state)
+}
+
+/// Полная карта API, встроенная в бинарник на этапе компиляции
+/// (`include_str!` — файл на диске не нужен). Публичный маршрут (без JWT):
+/// открывается в браузере по адресу админки.
+/// * `GET /api/api-map`            → markdown (`text/markdown`)
+/// * `GET /api/api-map?format=json` → структурированный JSON (`application/json`)
+const API_MAP_MD: &str = include_str!("../../API_MAP.md");
+const API_MAP_JSON: &str = include_str!("../../api-map.json");
+
+async fn api_map(Query(q): Query<HashMap<String, String>>) -> axum::response::Response {
+    let format = q.get("format").map(|s| s.to_ascii_lowercase());
+    match format.as_deref() {
+        Some("json") => (
+            StatusCode::OK,
+            [(axum::http::header::CONTENT_TYPE, "application/json; charset=utf-8")],
+            API_MAP_JSON,
+        )
+            .into_response(),
+        _ => (
+            StatusCode::OK,
+            [(axum::http::header::CONTENT_TYPE, "text/markdown; charset=utf-8")],
+            API_MAP_MD,
+        )
+            .into_response(),
+    }
 }

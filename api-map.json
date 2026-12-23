@@ -1,0 +1,398 @@
+{
+  "meta": {
+    "title": "AI 1C Server — карта API",
+    "generated": "2026-12-23",
+    "base_url_examples": "http://localhost:9224",
+    "note": "Полная версия с примерами — в API_MAP.md. Здесь структурированный список маршрутов.",
+    "auth_zones": {
+      "public": "Открыто, без JWT: /health, /api/bases, /api/download, /api/bug-reports (POST), /api/api-map, статика админки",
+      "admin": "/api/admin/* — всегда Bearer JWT (логин/пароль); machine-токен → 401; нет RBAC-секции → 403",
+      "mcp_gateway": "/api/mcp*, /api/mcp-aggregated/*, /api/mcp-skills/* — при auth_required=1 нужен Bearer (JWT или API-токен); при 0 открыто",
+      "opencode_gateway": ":9020/:9025 — JWT пользователя 1С (Bearer) или X-AI1C-Token; публичные роуты приложения без авторизации"
+    }
+  },
+  "sections": [
+    {
+      "id": "public",
+      "title": "Публичные роуты (без JWT)",
+      "routes": [
+        {"method": "GET", "path": "/health", "auth": "public", "response_example": "\"OK\"", "note": "На шлюзе OpenCode — {ok:true, gateway:\"opencode\"}"},
+        {"method": "GET", "path": "/api/bases", "auth": "public", "where": ["main", "gateway"], "response_example": [{"name": "ca2_ai", "title": "CA2_ai", "url": "http://host/ca2_ai"}], "note": "Только enabled-записи bases_published"},
+        {"method": "GET", "path": "/api/download", "auth": "public", "where": ["main", "gateway"], "response_example": {"version": "1.2.3", "channel": "stable", "notes": "...", "pub_date": "2026-12-01T10:00:00Z", "releases": [{"platform": "windows", "arch": "x86_64", "file_name": "app.msi", "original_name": "...", "size": 123456, "sha256": "...", "url": "{base}/api/update/download/app.msi"}]}},
+        {"method": "POST", "path": "/api/bug-reports", "auth": "public", "where": ["main", "gateway"], "body": {"client_id": "uuid?", "title": "строка* (1..200)", "message": "текст* (≤64КБ)", "version": "?", "platform": "?", "hostname": "?", "user_name": "?", "attachments": ["a.png"], "files": {"a.png": "<base64>"}}, "response_example": {"id": 42}, "note": "Вложения png/jpg/jpeg/webp/gif ≤10МБ, ≤5 шт; файлы в data/bug_reports/{id}/"},
+        {"method": "GET", "path": "/download.html", "auth": "public", "response_example": "<html>…</html>", "note": "Страница скачивания из admin_dir"},
+        {"method": "GET", "path": "/icon.png", "auth": "public", "response_example": "<image/png>"},
+        {"method": "GET", "path": "/api/api-map", "auth": "public", "query": {"format": "json — опционально, структурированный JSON"}, "response_example": "markdown или JSON (этот файл)", "note": "Публичная карта API; ?format=json → application/json"}
+      ]
+    },
+    {
+      "id": "gateway_public",
+      "title": "Публичные роуты только на gateway (:9020/:9025)",
+      "routes": [
+        {"method": "POST", "path": "/api/auth/login", "auth": "public", "body": {"base": "имя базы*", "login": "*'", "password": "*"}, "response_example": {"access_token": "<HS256 JWT от 1С>", "token_type": "Bearer", "expires_in": 28800, "user": "<логин>", "base": "<имя>"}, "errors": ["400 bad_request", "401 invalid_credentials", "403 token_not_enabled", "404 base_not_found", "423 account_locked", "429 too_many_attempts", "502 onec_unreachable", "503 base_url_not_configured"]},
+        {"method": "GET", "path": "/api/auth/me", "auth": "public", "response_example": {"user": "<логин>", "base": "<имя>", "exp": 1735000000}, "errors": ["401 invalid_token"]},
+        {"method": "GET", "path": "/api/update/check", "auth": "public", "query": {"version": "текущая версия клиента?", "platform": "?", "arch": "? (иначе из User-Agent)", "channel": "? (дефолт stable)"}, "response_example": {"version": "1.2.4", "notes": "...", "pub_date": "2026-12-20T07:29:10Z", "url": "{base}/api/update/download/<file>", "signature": "...", "required": false}, "note": "204 No Content если обновления нет или app_update_enabled выкл"},
+        {"method": "GET|HEAD", "path": "/api/update/download/{file}", "auth": "public", "response_example": "<байты файла>", "note": "Content-Disposition: attachment; счётчик загрузок; 404 для имён с /, \\, .. или с точки"},
+        {"method": "POST", "path": "/api/update/heartbeat", "auth": "public", "body": {"client_id": "uuid* (≤128)", "version": "?", "platform": "?", "hostname": "?", "user_name": "?"}, "response_example": {"ok": true}, "errors": ["400 invalid client_id"]},
+        {"method": "GET", "path": "/api/mcp/{server_name}/tools", "auth": "public", "response_example": {"id": "...", "name": "...", "tools": []}, "note": "Прокси в бэкенд через BACKEND_PORT (дефолт 9225)"}
+      ]
+    },
+    {
+      "id": "mcp_gateway",
+      "title": "MCP-шлюз (основной сервер)",
+      "auth": "mcp_gateway",
+      "routes": [
+        {"method": "GET", "path": "/api/mcp", "response_example": {"servers": [{"id": "...", "name": "..."}]}},
+        {"method": "POST", "path": "/api/mcp/{server_id}", "alias": "/api/mcp/{server_id}/mcp", "body": {"jsonrpc": "2.0", "id": 1, "method": "tools/list|tools/call|initialize|ping|...", "params": {}}, "response_example": {"jsonrpc": "2.0", "id": 1, "result": {"tools": []}}, "note": "server_id = id или name (enabled). Batch → -32600; notification (без id) → 202. initialize отвечает локально: protocolVersion 2025-03-26, serverInfo ai-1c-server/0.1.0"},
+        {"method": "GET", "path": "/api/mcp/{server_id}", "alias": "/api/mcp/{server_id}/mcp", "response_example": "SSE: endpoint + message события", "note": "Legacy SSE; keep-alive ping 15с"},
+        {"method": "GET", "path": "/api/mcp/{server_id}/tools", "response_example": {"id": "...", "name": "...", "tools": [{"name": "...", "description": "...", "inputSchema": {}}]}, "errors": ["404 not found", "502 not running"]},
+        {"method": "POST", "path": "/api/mcp-aggregated/mcp", "response_example": {"jsonrpc": "2.0", "id": 1, "result": {"tools": [{"name": "server__tool"}]}}, "note": "Имена тулзов server__tool (prefix ≤32, full ≤64); tools/call params.name = server__tool"},
+        {"method": "GET", "path": "/api/mcp-aggregated/mcp", "response_example": "SSE"},
+        {"method": "GET", "path": "/api/mcp-aggregated/tools", "response_example": {"tools": [{"server": "...", "server_id": "...", "name": "...", "full_name": "server__tool", "description": "...", "inputSchema": {}}], "errors": []}},
+        {"method": "POST|GET", "path": "/api/mcp-skills/rpc", "response_example": "MCP сервер скиллов", "note": "Тулзы: list_server_skills, get_skill(id), search_skills(query), check_skill_updates(skills[]), export_skills"}
+      ]
+    },
+    {
+      "id": "admin_auth_users",
+      "title": "Admin — Auth / Users",
+      "auth": "admin",
+      "routes": [
+        {"method": "POST", "path": "/api/admin/auth/login", "auth": "public", "body": {"username": "*", "password": "*", "remember": false}, "response_example": {"token": "<JWT>", "username": "admin", "role": "admin", "sections": ["..."]}, "errors": ["401 invalid username or password", "429 too many attempts"]},
+        {"method": "GET", "path": "/api/admin/auth/me", "section": "__self", "response_example": {"username": "admin", "role": "admin", "sections": ["..."], "system": false}},
+        {"method": "POST", "path": "/api/admin/auth/password", "section": "__self", "body": {"old_password": "*", "new_password": "* (6..128)"}, "response_example": {"ok": true}, "errors": ["400 new password must be 6..128 chars", "401 invalid old password"]},
+        {"method": "GET", "path": "/api/admin/auth/token", "section": "auth-manage", "response_example": {"token": "...", "auth_required": true}},
+        {"method": "POST", "path": "/api/admin/auth/rotate", "section": "auth-manage", "response_example": {"token": "<новый>"}, "note": "Старый токен умирает сразу"},
+        {"method": "GET", "path": "/api/admin/users", "section": "users", "response_example": [{"id": "...", "username": "...", "role": "operator", "sections": null, "enabled": true, "created_at": "...", "updated_at": "..."}]},
+        {"method": "POST", "path": "/api/admin/users", "section": "users", "body": {"username": "* (3..32)", "password": "* (6..128)", "role": "* admin|operator|viewer|prompter"}, "response_example": {"id": "...", "username": "...", "role": "..."}, "errors": ["400 валидация", "409 username already exists"]},
+        {"method": "GET", "path": "/api/admin/users/roles", "section": "users", "response_example": {"roles": {"operator": ["..."], "viewer": ["..."], "prompter": ["..."]}}},
+        {"method": "PUT", "path": "/api/admin/users/roles", "section": "users (admin only)", "body": {"roles": {"operator": ["секции"]}}, "response_example": {"ok": true}, "errors": ["403 не-админ", "400 role not configurable"]},
+        {"method": "PUT", "path": "/api/admin/users/{id}", "section": "users", "body": {"role": "?", "enabled": "?", "sections": "{секция: bool} или null"}, "response_example": {"ok": true}, "errors": ["400 self-правки/last admin", "403 не-админ", "404 цель-админ"]},
+        {"method": "DELETE", "path": "/api/admin/users/{id}", "section": "users (admin only)", "response_example": {"ok": true}, "errors": ["400 cannot delete yourself"]},
+        {"method": "POST", "path": "/api/admin/users/{id}/reset-password", "section": "users", "response_example": {"username": "...", "password": "<сгенерированный>"}},
+        {"method": "POST", "path": "/api/admin/users/{id}/password", "section": "users", "body": {"password": "* (6..128)"}, "response_example": {"ok": true, "username": "..."}}
+      ]
+    },
+    {
+      "id": "admin_mcp_servers",
+      "title": "Admin — MCP-серверы",
+      "auth": "admin",
+      "section": "mcp-servers",
+      "routes": [
+        {"method": "GET", "path": "/api/admin/mcp-servers", "response_example": [{"id": "...", "name": "...", "description": null, "server_type": "...", "transport": "stdio|http|sse", "command": "...", "args": "[]", "env": "{}", "url": null, "enabled": true, "config": null, "created_at": "...", "updated_at": "..."}]},
+        {"method": "POST", "path": "/api/admin/mcp-servers", "body": {"id": "?", "name": "*", "description": "?", "server_type": "*", "transport": "?", "command": "?", "args": "JSON-массив строкой?", "env": "JSON-объект строкой? (для http — заголовки)", "url": "? (http/sse)", "enabled": "?", "config": "?"}, "response_example": "<McpServerRow>", "errors": ["400 невалидный JSON в args/env"]},
+        {"method": "GET", "path": "/api/admin/mcp-servers/export", "query": {"format": "opencode|opencode-legacy|claude|cursor", "base": "?", "token": "?", "notoken": "?"}, "response_example": "<конфиг для клиента>"},
+        {"method": "GET", "path": "/api/admin/mcp-servers/{id}", "note": "id или name", "response_example": "<McpServerRow>"},
+        {"method": "PUT", "path": "/api/admin/mcp-servers/{id}", "body": {"name": "?", "description": "?", "server_type": "?", "transport": "?", "command": "?", "args": "?", "env": "?", "url": "?", "enabled": "?", "config": "?"}, "response_example": "<McpServerRow>"},
+        {"method": "DELETE", "path": "/api/admin/mcp-servers/{id}", "response_example": null},
+        {"method": "POST", "path": "/api/admin/mcp-servers/{id}/restart", "response_example": {"id": "...", "running": true}},
+        {"method": "GET", "path": "/api/admin/mcp-servers/{id}/tools", "response_example": {"id": "...", "tools": []}, "errors": ["404", "502 not running"]},
+        {"method": "GET", "path": "/api/admin/mcp-servers/{id}/stats", "response_example": "<вывод тулзы stats>"},
+        {"method": "POST", "path": "/api/admin/mcp-servers/{id}/reindex", "response_example": {"job_id": "..."}},
+        {"method": "GET", "path": "/api/admin/mcp-servers/reindex/job/{job_id}", "response_example": {"job_id": "...", "server_id": "...", "server_name": "...", "state": "running|done|error", "progress": 50, "message": "...", "roots": [], "neighbors": [], "deleted": [], "error": null, "started_at": "...", "finished_at": null}}
+      ]
+    },
+    {
+      "id": "admin_skills",
+      "title": "Admin — Скиллы серверные",
+      "auth": "admin",
+      "section": "skills",
+      "routes": [
+        {"method": "GET", "path": "/api/admin/skills", "response_example": [{"id": "...", "name": "...", "description": null, "instruction": null, "server_id": null, "tool_name": "...", "tool_schema": "...", "category": null, "version": null, "enabled": true, "metadata": null, "created_at": "...", "updated_at": "..."}]},
+        {"method": "POST", "path": "/api/admin/skills", "body": {"id": "?", "name": "*", "description": "?", "instruction": "?", "server_id": "?", "tool_name": "*", "tool_schema": "*", "category": "?", "version": "?", "enabled": true, "metadata": "?"}, "response_example": "<SkillRow>", "note": "Пишет data/skills/<tool_name>/SKILL.md"},
+        {"method": "GET", "path": "/api/admin/skills/{id}", "response_example": "<SkillRow>"},
+        {"method": "PUT", "path": "/api/admin/skills/{id}", "body": {"name": "?", "description": "?", "instruction": "?", "server_id": "?", "tool_name": "?", "tool_schema": "?", "category": "?", "version": "?", "enabled": "?", "metadata": "?"}, "response_example": "<SkillRow>"},
+        {"method": "DELETE", "path": "/api/admin/skills/{id}", "response_example": null, "note": "Удаляет каталог с диска"},
+        {"method": "POST", "path": "/api/admin/skills/import", "body": {"dir": "*"}, "response_example": {"imported": 3, "skipped": 0, "errors": []}},
+        {"method": "POST", "path": "/api/admin/skills/upload", "body": {"files": [{"path": "*", "content": "*"}]}, "response_example": {"imported": 1, "skipped": 0, "errors": []}},
+        {"method": "GET", "path": "/api/admin/skills/export", "response_example": "<ZIP application/zip>", "note": "Записи под .opencode/skills/"}
+      ]
+    },
+    {
+      "id": "admin_configs",
+      "title": "Admin — Профили конфигов",
+      "auth": "admin",
+      "section": "configs",
+      "routes": [
+        {"method": "GET", "path": "/api/admin/config-profiles", "response_example": [{"id": "...", "name": "...", "path": "...", "active": true, "parent_id": null, "last_indexed": null, "created_at": "...", "updated_at": "..."}]},
+        {"method": "POST", "path": "/api/admin/config-profiles", "body": {"id": "?", "name": "*", "path": "*", "active": false, "parent_id": "?"}, "response_example": "<ConfigProfileRow>", "errors": ["400 parent_id = свой id / не главный профиль"], "note": "Триггерит resync_search_servers"},
+        {"method": "GET", "path": "/api/admin/config-profiles/{id}", "response_example": "<ConfigProfileRow>"},
+        {"method": "PUT", "path": "/api/admin/config-profiles/{id}", "body": {"name": "?", "path": "?", "active": "?", "parent_id": "отсутствует=оставить, null=открепить, значение=привязать"}, "response_example": "<ConfigProfileRow>"},
+        {"method": "DELETE", "path": "/api/admin/config-profiles/{id}", "response_example": null}
+      ]
+    },
+    {
+      "id": "admin_clients",
+      "title": "Admin — Версии и клиенты десктопа",
+      "auth": "admin",
+      "section": "dashboard (fallback)",
+      "routes": [
+        {"method": "GET", "path": "/api/admin/client-versions", "response_example": [{"id": "...", "version": "...", "platform": "...", "url": "...", "checksum": "...", "changelog": null, "required": false, "created_at": "..."}]},
+        {"method": "POST", "path": "/api/admin/client-versions", "body": {"id": "?", "version": "*", "platform": "*", "url": "*", "checksum": "*", "changelog": "?", "required": false}, "response_example": "<ClientVersionRow>"},
+        {"method": "GET", "path": "/api/admin/client-versions/{id}", "response_example": "<ClientVersionRow>"},
+        {"method": "PUT", "path": "/api/admin/client-versions/{id}", "body": {"version": "?", "platform": "?", "url": "?", "checksum": "?", "changelog": "?", "required": "?"}, "response_example": "<ClientVersionRow>"},
+        {"method": "DELETE", "path": "/api/admin/client-versions/{id}", "response_example": null},
+        {"method": "GET", "path": "/api/admin/clients", "response_example": [{"id": "...", "name": null, "version": null, "last_seen": null, "config_override": null}], "note": "Legacy-реестр клиентов"}
+      ]
+    },
+    {
+      "id": "admin_bases",
+      "title": "Admin — Базы 1С (публикации) и пользователи",
+      "auth": "admin",
+      "section": "bases-published",
+      "routes": [
+        {"method": "GET", "path": "/api/admin/bases-published", "response_example": [{"id": "...", "name": "...", "title": "...", "url": "...", "enabled": true, "created_at": "...", "updated_at": "..."}]},
+        {"method": "POST", "path": "/api/admin/bases-published", "body": {"name": "*", "title": "?", "url": "* (http(s)://)", "enabled": "?"}, "response_example": "<BaseRow>", "errors": ["400 пустое имя / кривой URL / дубликат"]},
+        {"method": "GET", "path": "/api/admin/bases-published/{id}", "response_example": "<BaseRow>"},
+        {"method": "PUT", "path": "/api/admin/bases-published/{id}", "body": {"name": "?", "title": "?", "url": "?", "enabled": "?"}, "response_example": "<BaseRow>"},
+        {"method": "DELETE", "path": "/api/admin/bases-published/{id}", "response_example": null},
+        {"method": "GET", "path": "/api/admin/onec-users", "response_example": [{"id": "...", "username": "...", "source_base": "...", "created_at": "...", "updated_at": "..."}]},
+        {"method": "POST", "path": "/api/admin/onec-users/sync", "response_example": {"ok": true, "bases_processed": 2, "new_users_added": 5, "errors": []}, "note": "Обход enabled-баз через get_users; Basic из .env агента", "errors": ["400 нет MCP_ONEC_USERNAME/PASSWORD"]},
+        {"method": "DELETE", "path": "/api/admin/onec-users/{id}", "response_example": {"ok": true, "id": "..."}},
+        {"method": "DELETE", "path": "/api/admin/onec-users", "response_example": {"ok": true, "deleted": 10}}
+      ]
+    },
+    {
+      "id": "admin_app",
+      "title": "Admin — Приложение (десктоп-клиент)",
+      "auth": "admin",
+      "section": "app",
+      "routes": [
+        {"method": "GET", "path": "/api/admin/app/overview", "response_example": {"releases": [], "clients": [], "settings": {}}},
+        {"method": "GET", "path": "/api/admin/app/releases", "response_example": [{"id": 1, "version": "...", "platform": "...", "arch": "...", "channel": "...", "file_name": "...", "original_name": "...", "signature": null, "sha256": null, "size": 0, "notes": null, "required": false, "published": true, "downloads": 0, "created_by": "...", "created_at": "..."}]},
+        {"method": "POST", "path": "/api/admin/app/releases", "content_type": "multipart", "body": {"file": "<инсталлятор>", "sig": "<или meta.signature>", "meta": "{version*, platform*, arch*, channel?, notes?, required?, published?}"}, "response_example": "<ReleaseRow>"},
+        {"method": "GET", "path": "/api/admin/app/releases/{id}", "response_example": "<ReleaseRow>"},
+        {"method": "PUT", "path": "/api/admin/app/releases/{id}", "body": {"notes": "?", "required": "?", "published": "?", "signature": "?"}, "response_example": "<ReleaseRow>"},
+        {"method": "DELETE", "path": "/api/admin/app/releases/{id}", "response_example": null, "note": "Удаляет запись и файл"},
+        {"method": "POST", "path": "/api/admin/app/releases/{id}/publish", "body": {"published": true}, "response_example": {"ok": true}},
+        {"method": "GET", "path": "/api/admin/app/clients", "response_example": [{"client_id": "...", "version": "...", "platform": "...", "hostname": "...", "user_name": "...", "last_seen_at": "..."}]},
+        {"method": "POST", "path": "/api/admin/app/clients", "response_example": {"ok": true}, "note": "Очистить реестр"},
+        {"method": "GET", "path": "/api/admin/app/settings", "response_example": {"enabled": false, "base_url": "...", "channel": "stable", "require_signature": false, "pubkey": null}},
+        {"method": "PUT", "path": "/api/admin/app/settings", "body": {"enabled": "?", "base_url": "?", "channel": "?", "require_signature": "?", "pubkey": "?"}, "response_example": "<settings>"},
+        {"method": "GET", "path": "/api/admin/app/update-preview", "query": {"version": "?", "platform": "?", "arch": "?", "channel": "?"}, "response_example": {"status": 200, "body": {}}},
+        {"method": "GET", "path": "/api/admin/app/bug-reports", "query": {"status": "new|in_progress|resolved|closed|wontfix?", "search": "?", "limit": "≤1000, дефолт 200?"}, "response_example": {"reports": [], "counts": {"new": 0}}},
+        {"method": "GET", "path": "/api/admin/app/bug-reports/{id}", "response_example": {"report": {}, "client": null}},
+        {"method": "PUT", "path": "/api/admin/app/bug-reports/{id}", "body": {"status": "*"}, "response_example": "<report>", "errors": ["400 неизвестный статус"]},
+        {"method": "DELETE", "path": "/api/admin/app/bug-reports/{id}", "response_example": {"ok": true}},
+        {"method": "POST", "path": "/api/admin/app/bug-reports/clear", "response_example": {"ok": true, "deleted": 3}},
+        {"method": "GET", "path": "/api/admin/app/bug-reports/{id}/files/{name}", "response_example": "<байты вложения>"}
+      ]
+    },
+    {
+      "id": "admin_models",
+      "title": "Admin — Провайдеры моделей",
+      "auth": "admin",
+      "section": "models",
+      "routes": [
+        {"method": "GET", "path": "/api/admin/model-providers", "response_example": [{"id": "...", "name": "...", "base_url": "...", "api_key_set": true, "models": ["..."], "enabled": true, "is_default": false, "created_at": "...", "updated_at": "..."}], "note": "Ключ никогда не возвращается"},
+        {"method": "POST", "path": "/api/admin/model-providers", "body": {"name": "*", "base_url": "* (http...)", "api_key": "?", "models": "[массив] или \"a, b\"", "enabled": "?", "is_default": "?"}, "response_example": "<ProviderRow>"},
+        {"method": "GET", "path": "/api/admin/model-providers/options", "section": "__agent_files_any", "response_example": {"providers": [{"name": "...", "default_model": "...", "models": [], "is_default": false}]}},
+        {"method": "POST", "path": "/api/admin/model-providers/probe", "body": {"base_url": "*", "api_key": "?"}, "response_example": {"ok": true, "models": []}},
+        {"method": "GET", "path": "/api/admin/model-providers/{id}", "response_example": "<ProviderRow>"},
+        {"method": "PUT", "path": "/api/admin/model-providers/{id}", "body": {"name": "?", "base_url": "?", "api_key": "пустой=оставить", "models": "?", "enabled": "?", "is_default": "?"}, "response_example": "<ProviderRow>"},
+        {"method": "DELETE", "path": "/api/admin/model-providers/{id}", "response_example": null},
+        {"method": "POST", "path": "/api/admin/model-providers/{id}/probe", "response_example": {"ok": true, "models": []}}
+      ]
+    },
+    {
+      "id": "admin_agent_files",
+      "title": "Admin — Agent Studio (файлы агентов)",
+      "auth": "admin",
+      "routes": [
+        {"method": "GET", "path": "/api/admin/agent-files", "section": "__agent_files_any", "response_example": {"root": "...", "root_exists": true, "agents": [], "skills": [], "patterns": []}},
+        {"method": "GET", "path": "/api/admin/agent-files/tools", "section": "__agent_files_any", "response_example": ["tool1", "tool2"]},
+        {"method": "GET", "path": "/api/admin/agent-files/mcp-options", "section": "__agent_files_any", "response_example": {"servers": [{"name": "...", "running": true}]}},
+        {"method": "GET", "path": "/api/admin/agent-files/base-users", "section": "agent-agents", "query": {"base": "?"}, "response_example": {"base": "...", "cached": false, "users": []}},
+        {"method": "POST", "path": "/api/admin/agent-files/agents", "section": "agent-agents", "body": {"name": "* (^[a-z0-9-]+$, ≤64)", "title": "?", "description": "?", "tools": "[]?", "skills": "[]?", "mcp": "[]?", "restricted": "?", "bases": "[]?", "users": "[]?", "model": "?", "provider": "?", "body": "*"}, "response_example": "<agent>"},
+        {"method": "PUT", "path": "/api/admin/agent-files/agents/{name}", "section": "agent-agents", "body": "<то же>", "response_example": "<agent>"},
+        {"method": "DELETE", "path": "/api/admin/agent-files/agents/{name}", "section": "agent-agents", "response_example": null},
+        {"method": "POST", "path": "/api/admin/agent-files/skills", "section": "agent-skills", "body": {"name": "*", "description": "?", "tools": "[]?", "body": "*"}, "response_example": "<skill>"},
+        {"method": "PUT", "path": "/api/admin/agent-files/skills/{name}", "section": "agent-skills", "body": "<то же>", "response_example": "<skill>"},
+        {"method": "DELETE", "path": "/api/admin/agent-files/skills/{name}", "section": "agent-skills", "response_example": null},
+        {"method": "POST", "path": "/api/admin/agent-files/patterns", "section": "agent-patterns", "body": {"name": "*", "description": "?", "body": "*"}, "response_example": "<pattern>"},
+        {"method": "PUT", "path": "/api/admin/agent-files/patterns/{name}", "section": "agent-patterns", "body": "<то же>", "response_example": "<pattern>"},
+        {"method": "DELETE", "path": "/api/admin/agent-files/patterns/{name}", "section": "agent-patterns", "response_example": null},
+        {"method": "POST", "path": "/api/admin/agent-files/patterns/{name}/toggle", "section": "agent-patterns", "response_example": "<PatternItem>"}
+      ]
+    },
+    {
+      "id": "admin_agent_changes",
+      "title": "Admin — История правок агентов",
+      "auth": "admin",
+      "section": "agent-changes",
+      "routes": [
+        {"method": "GET", "path": "/api/admin/agent-changes", "query": {"user_id": "?", "entity_type": "agent|skill|pattern?", "entity_name": "LIKE?", "action": "create|update|delete|revert?", "from": "ISO?", "to": "ISO?", "limit": "≤200, дефолт 50?", "offset": "?"}, "response_example": {"items": [{"id": 1, "timestamp": "...", "user_id": "...", "username": "...", "entity_type": "agent", "entity_name": "...", "action": "update", "git_commit_hash": "...", "diff_summary": "..."}], "total": 1}},
+        {"method": "GET", "path": "/api/admin/agent-changes/distinct", "response_example": {"users": ["..."], "entities": [["agent", "..."]]}},
+        {"method": "GET", "path": "/api/admin/agent-changes/{id}/diff", "response_example": {"commit": "...", "diff": "unified diff"}},
+        {"method": "POST", "path": "/api/admin/agent-changes/{id}/revert", "response_example": {"ok": true, "commit": "..."}},
+        {"method": "DELETE", "path": "/api/admin/agent-changes/purge", "query": {"days": "1..365, дефолт 30?"}, "response_example": {"ok": true, "deleted": 5}}
+      ]
+    },
+    {
+      "id": "admin_agent_backend",
+      "title": "Admin — Agent Backend (Python)",
+      "auth": "admin",
+      "routes": [
+        {"method": "GET", "path": "/api/admin/agent-backend/status", "section": "agent-backend", "response_example": {"services": [], "profiles": [], "backend_url": "...", "project_root": "..."}},
+        {"method": "POST", "path": "/api/admin/agent-backend/up|stop|restart", "section": "agent-backend", "body": {"services": "allowlist postgres,backend,tei,mcp-proxy?", "profiles": "rag,onec?"}, "response_example": "<compose result>", "errors": ["400 чужое имя"]},
+        {"method": "GET", "path": "/api/admin/agent-backend/logs", "section": "agent-backend", "query": {"service": "?", "tail": "1..2000, дефолт 200?", "timestamps": "?", "grep": "?"}, "response_example": "<compose logs>"},
+        {"method": "GET", "path": "/api/admin/agent-backend/env", "section": "env", "response_example": [{"key": "...", "value": "*** или строка|null", "masked": true, "present": true}]},
+        {"method": "PUT", "path": "/api/admin/agent-backend/env", "section": "env", "body": "<запись .env по allowlist 32 ключей>", "response_example": "<entries>"},
+        {"method": "GET", "path": "/api/admin/agent-backend/live/agents|skills|tools", "section": "__agent_files_any", "query": {"agent": "? (skills)", "base_url": "? (tools)"}, "response_example": {"reachable": true, "data": {}}},
+        {"method": "GET", "path": "/api/admin/agent-backend/live/onec-tools", "section": "__agent_files_any", "response_example": {"ok": true, "url": "...", "tools_count": 5}},
+        {"method": "GET", "path": "/api/admin/agent-backend/bases", "section": "bases1c", "response_example": {"source": "bases.conf|env", "bases": [{"name": "...", "url": "..."}]}},
+        {"method": "PUT", "path": "/api/admin/agent-backend/bases", "section": "bases1c", "body": {"name": "* (латиница/цифры/_)", "url": "* (http(s)://)"}, "response_example": "<ok>", "note": "Hot-reload ≤2с"},
+        {"method": "PUT", "path": "/api/admin/agent-backend/bases/{old_name}", "section": "bases1c", "body": {"name": "*", "url": "*"}, "response_example": "<ok>"},
+        {"method": "DELETE", "path": "/api/admin/agent-backend/bases/{name}", "section": "bases1c", "response_example": "<ok>", "errors": ["400 нет такой"]},
+        {"method": "GET", "path": "/api/admin/agent-backend/search-maps", "section": "bases1c", "response_example": "<search-мапа>"},
+        {"method": "PUT", "path": "/api/admin/agent-backend/search-maps/{key}", "section": "bases1c", "body": "<запись>", "response_example": "<ok>"},
+        {"method": "DELETE", "path": "/api/admin/agent-backend/search-maps/{key}", "section": "bases1c", "response_example": "<ok>"},
+        {"method": "POST", "path": "/api/admin/agent-backend/search-maps/convert", "section": "bases1c", "response_example": "<ok>"},
+        {"method": "GET", "path": "/api/admin/agent-backend/stats/requests|summary|distinct", "section": "dashboard", "query": {"user_id": "?", "base_name": "?", "agent": "?", "skill": "?", "status": "?", "from": "?", "to": "?", "limit": "?", "offset": "?"}, "response_example": {"ok": true, "data": {}}},
+        {"method": "GET", "path": "/api/admin/agent-backend/sessions", "section": "agent-backend", "response_example": "<прокси сессий>"},
+        {"method": "GET", "path": "/api/admin/agent-backend/sessions/{session_id}/messages|rounds|stats", "section": "agent-backend", "response_example": "<прокси>"},
+        {"method": "GET", "path": "/api/admin/agent-backend/rag/status", "section": "agent-rag", "response_example": "<состояние корпуса>"},
+        {"method": "GET", "path": "/api/admin/agent-backend/rag/documents", "section": "agent-rag", "query": {"q": "?", "collection": "?", "limit": "?", "offset": "?"}, "response_example": "<документы с чанками>"},
+        {"method": "GET", "path": "/api/admin/agent-backend/rag/documents/{id}", "section": "agent-rag", "response_example": "<документ + chunks[]>"},
+        {"method": "POST", "path": "/api/admin/agent-backend/rag/documents", "section": "agent-rag", "body": {"title": "*", "content": "*", "collection": "?", "access_profile": "?", "agent_name": "?", "filename": "?"}, "response_example": "<документ>"},
+        {"method": "DELETE", "path": "/api/admin/agent-backend/rag/documents/{id}", "section": "agent-rag", "response_example": "<ok>"},
+        {"method": "POST", "path": "/api/admin/agent-backend/rag/search", "section": "agent-rag", "body": {"query": "*", "top_k": "?", "min_score": "?"}, "response_example": "<результаты>"},
+        {"method": "POST", "path": "/api/admin/agent-backend/rag/reingest", "section": "agent-rag", "body": {"collection": "?", "replace": "?", "profile": "?", "agent": "?", "limit": "?"}, "response_example": {"documents": 0, "chunks": 0, "removed": 0, "skipped": 0, "errors": 0}},
+        {"method": "DELETE", "path": "/api/admin/agent-backend/rag/collections/{name}", "section": "agent-rag", "response_example": "<ok>"}
+      ]
+    },
+    {
+      "id": "admin_knowledge_rag",
+      "title": "Admin — Knowledge RAG (:8179)",
+      "auth": "admin",
+      "routes": [
+        {"method": "GET", "path": "/api/admin/knowledge-rag/status", "response_example": "<статистика индекса>"},
+        {"method": "GET", "path": "/api/admin/knowledge-rag/documents", "query": {"q": "?", "limit": "?", "offset": "?"}, "response_example": "<список с пагинацией>"},
+        {"method": "POST", "path": "/api/admin/knowledge-rag/documents", "body": {"title": "*", "content": "*", "filename": "?"}, "response_example": "<документ>", "note": "Документы read-only (монтируются из kb); add может падать с OSError"},
+        {"method": "GET", "path": "/api/admin/knowledge-rag/documents/{filepath}", "note": "id = путь относительно /app/documents", "response_example": "<детали>"},
+        {"method": "DELETE", "path": "/api/admin/knowledge-rag/documents/{filepath}", "response_example": "<ok>"},
+        {"method": "POST", "path": "/api/admin/knowledge-rag/search", "body": {"query": "*", "top_k": "?", "min_score": "?"}, "response_example": {"query": "...", "min_score": 0.3, "found": true, "fragments": [{"title": "file.md", "text": "...", "score": 1.0, "source": "/app/documents/..."}], "error": null}},
+        {"method": "POST", "path": "/api/admin/knowledge-rag/reingest", "body": {"force": "?", "full_rebuild": "?"}, "response_example": {"ok": true, "status": "started", "documents": 309, "chunks": 8253, "files": 309, "removed": 0, "updated": 0, "skipped": 0, "errors": 0, "error": null}, "note": "Ждёт завершения (опрос до 10 мин)"}
+      ]
+    },
+    {
+      "id": "admin_bsl_ls",
+      "title": "Admin — BSL Language Server",
+      "auth": "admin",
+      "section": "bsl-ls",
+      "routes": [
+        {"method": "GET", "path": "/api/admin/bsl-ls", "response_example": {"status": "running|stopped|error", "pid": 123, "error": null, "config": {"java_path": "...", "jar_path": "...", "port": 0, "enabled": true, "data_dir": "..."}}},
+        {"method": "POST", "path": "/api/admin/bsl-ls/config", "body": {"config": {"java_path": "*", "jar_path": "*", "port": "*", "enabled": "*", "data_dir": "*"}}, "response_example": "<BslLsState>", "note": "enabled=true → restart, иначе stop"},
+        {"method": "POST", "path": "/api/admin/bsl-ls/restart", "response_example": "<BslLsState>"},
+        {"method": "POST", "path": "/api/admin/bsl-ls/stop", "response_example": "<BslLsState>"},
+        {"method": "POST", "path": "/api/admin/bsl-ls/install-java", "response_example": {"ok": true, "version": "...", "java_path": "..."}},
+        {"method": "GET", "path": "/api/admin/bsl-ls/logs", "response_example": ["строка лога"]},
+        {"method": "POST", "path": "/api/admin/bsl-ls/logs/clear", "response_example": null},
+        {"method": "GET", "path": "/api/admin/bsl-ls/versions", "response_example": {"java": "...", "bsl_ls_current": "...", "bsl_ls_latest": {"version": "...", "jar_url": "..."}}},
+        {"method": "POST", "path": "/api/admin/bsl-ls/download/{version}", "response_example": {"ok": true, "version": "...", "path": "..."}}
+      ]
+    },
+    {
+      "id": "admin_system",
+      "title": "Admin — Логи, статус, дашборд, настройки, fs",
+      "auth": "admin",
+      "routes": [
+        {"method": "GET", "path": "/api/admin/status", "section": "dashboard", "response_example": [{"id": "...", "name": "...", "status": "running|stopped"}]},
+        {"method": "GET", "path": "/api/admin/dashboard", "section": "dashboard", "response_example": {"servers": 0, "skills": 0, "configs": 0, "clients": 0, "mcp": [], "bsl": {}, "agent_backend": {}}},
+        {"method": "GET", "path": "/api/admin/settings", "section": "settings", "response_example": [{"key": "...", "value": "строка|null"}], "note": "api_token/api_token_hash → null"},
+        {"method": "PUT", "path": "/api/admin/settings", "section": "settings", "body": {"key": "*", "value": "*"}, "response_example": {"key": "...", "value": "..."}, "errors": ["400 invalid key"]},
+        {"method": "GET", "path": "/api/admin/logs", "section": "logs", "query": {"level": "ERROR|WARN|INFO|DEBUG|TRACE?", "limit": "дефолт 300?", "search": "?", "target": "префикс?"}, "response_example": [{"ts": "...", "level": "INFO", "target": "ai_1c_server::...", "msg": "..."}]},
+        {"method": "GET", "path": "/api/admin/logs/history", "section": "logs", "query": {"level": "?", "limit": "дефолт 1000?", "search": "?", "target": "?", "offset": "?"}, "response_example": "[<LogEntry>]"},
+        {"method": "GET", "path": "/api/admin/logs/targets", "section": "logs", "response_example": {"targets": ["ai_1c_server::..."]}},
+        {"method": "POST", "path": "/api/admin/logs/clear", "section": "logs", "response_example": {"ok": true}},
+        {"method": "GET", "path": "/api/admin/fs/browse", "section": "fs", "query": {"path": "дефолт $HOME?", "show_hidden": "дефолт true?"}, "response_example": {"path": "...", "parent": "...", "entries": [{"name": "...", "path": "...", "is_dir": false, "size": 0}]}},
+        {"method": "POST", "path": "/api/admin/reindex", "section": "mcp-servers", "response_example": "Reindex triggered (stub)"}
+      ]
+    },
+    {
+      "id": "admin_opencode",
+      "title": "Admin — OpenCode (/api/admin/opencode/*)",
+      "auth": "admin",
+      "section": "opencode",
+      "routes": [
+        {"method": "GET", "path": "/api/admin/opencode/servers", "response_example": "<список серверов>"},
+        {"method": "POST", "path": "/api/admin/opencode/servers", "body": {"name": "*", "title": "?", "config_dir": "*", "url": "*", "username": "?", "password": "?", "bases": "[]?", "compose_service": "?", "compose_profile": "?", "onec_user": "?", "onec_password": "?", "enabled": "?", "is_default": "?"}, "response_example": "<сервер>"},
+        {"method": "GET", "path": "/api/admin/opencode/servers/next-port", "response_example": "<свободный порт>"},
+        {"method": "GET", "path": "/api/admin/opencode/servers/{id}", "note": "id или name", "response_example": "<сервер>"},
+        {"method": "PUT", "path": "/api/admin/opencode/servers/{id}", "body": "<частичное; пустой password/onec_password = оставить>", "response_example": "<сервер>"},
+        {"method": "DELETE", "path": "/api/admin/opencode/servers/{id}", "response_example": null},
+        {"method": "POST", "path": "/api/admin/opencode/servers/{id}/up|stop|restart", "response_example": "<compose result>", "note": "docker compose <action> <compose_service>"},
+        {"method": "GET", "path": "/api/admin/opencode/servers/{id}/logs", "query": {"tail": "?"}, "response_example": "<compose logs>"},
+        {"method": "GET", "path": "/api/admin/opencode/servers/{id}/config", "response_example": "<нормализованный opencode.jsonc JSON>"},
+        {"method": "PUT", "path": "/api/admin/opencode/servers/{id}/config", "body": "<opencode.jsonc (JSONC, валидация при записи)>", "response_example": "<ok>"},
+        {"method": "GET", "path": "/api/admin/opencode/servers/{id}/config/models", "response_example": {"models": ["provider/model"], "model": "provider/model", "providers_status": {}}},
+        {"method": "GET", "path": "/api/admin/opencode/servers/{id}/mcp-options", "response_example": "<опции MCP>"},
+        {"method": "GET", "path": "/api/admin/opencode/servers/{id}/agents", "response_example": "<агенты config/<server>/agents/*.md>"},
+        {"method": "PUT", "path": "/api/admin/opencode/servers/{id}/agents/{name}", "body": "<агент frontmatter+body, ключ permissions>", "response_example": "<ok>"},
+        {"method": "DELETE", "path": "/api/admin/opencode/servers/{id}/agents/{name}", "response_example": null},
+        {"method": "GET", "path": "/api/admin/opencode/servers/{id}/skills", "response_example": "<скиллы>"},
+        {"method": "PUT", "path": "/api/admin/opencode/servers/{id}/skills/{name}", "body": "<скилл>", "response_example": "<ok>"},
+        {"method": "DELETE", "path": "/api/admin/opencode/servers/{id}/skills/{name}", "response_example": null},
+        {"method": "POST", "path": "/api/admin/opencode/servers/{id}/tools/sync", "response_example": {"ok": true, "count": 5, "path": "...", "token": "..."}, "note": "1С → catalog.json"},
+        {"method": "GET", "path": "/api/admin/opencode/servers/{id}/tools/catalog", "response_example": "<каталог тулзов>"},
+        {"method": "POST", "path": "/api/admin/opencode/servers/{id}/tools/generate", "response_example": {"ok": true, "count": 5, "dir": "..."}, "note": "catalog.json → index.ts (плагин v2)"},
+        {"method": "POST", "path": "/api/admin/opencode/servers/{id}/tools/apply", "response_example": {"ok": true, "synced": true, "generated": true, "changed": true, "restarted": true, "dir": "..."}, "note": "sync → generate → restart (если изменился)"},
+        {"method": "POST", "path": "/api/admin/opencode/servers/{id}/tools/install-deps", "response_example": "<npm install result>"},
+        {"method": "POST", "path": "/api/admin/opencode/servers/{id}/tools/test", "body": {"tool": "*", "arguments": "*"}, "response_example": "<результат вызова 1С>"},
+        {"method": "GET", "path": "/api/admin/opencode/servers/{id}/plugin/token", "response_example": "<X-OpenCode-Token (HMAC)>"}
+      ]
+    },
+    {
+      "id": "admin_opencode_sessions",
+      "title": "Admin — OpenCode (сессии, доступ, прочее)",
+      "auth": "admin",
+      "section": "opencode",
+      "routes": [
+        {"method": "GET", "path": "/api/admin/opencode/sessions", "response_example": [{"session_id": "...", "server": "...", "user": "...", "base": "...", "has_jwt": true, "expires_at": "..."}]},
+        {"method": "POST", "path": "/api/admin/opencode/sessions/drop", "body": {"session_id": "*"}, "response_example": "<ok>"},
+        {"method": "GET", "path": "/api/admin/opencode/servers/{id}/sessions", "response_example": "<сессии сервера>"},
+        {"method": "GET", "path": "/api/admin/opencode/servers/{id}/sessions/{sid}/messages", "response_example": "<сообщения>"},
+        {"method": "GET", "path": "/api/admin/opencode/ai1c/token", "response_example": {"token_set": true}},
+        {"method": "PUT", "path": "/api/admin/opencode/ai1c/token", "body": {"token": "* (пустая строка = выключить)"}, "response_example": "<ok>"},
+        {"method": "GET", "path": "/api/admin/opencode/logs", "query": {"limit": "дефолт 300?"}, "response_example": "<логи шлюза из LogBuffer>"},
+        {"method": "GET", "path": "/api/admin/opencode/stats", "response_example": "<статистика>"},
+        {"method": "GET", "path": "/api/admin/opencode/status", "response_example": {"project_root": "...", "gateway_url": "...", "port": 9020, "servers": []}},
+        {"method": "GET", "path": "/api/admin/opencode/agent-access", "response_example": {"records": [{"user_login": "...", "agents": [], "updated_at": "..."}]}},
+        {"method": "GET", "path": "/api/admin/opencode/agent-access/{user_login}", "response_example": {"user_login": "...", "agents": null, "updated_at": "..."}, "note": "agents: null = все разрешены"},
+        {"method": "PUT", "path": "/api/admin/opencode/agent-access/{user_login}", "body": {"agents": [{"server_id": "*", "agent": "*"}]}, "response_example": "<ok>", "note": "Пустой массив = запретить всех"},
+        {"method": "DELETE", "path": "/api/admin/opencode/agent-access/{user_login}", "response_example": "<ok>"},
+        {"method": "GET", "path": "/api/admin/opencode/onec-users", "response_example": {"users": [{"id": "...", "username": "...", "source_base": "..."}]}},
+        {"method": "POST", "path": "/api/admin/opencode/onec-users/sync", "response_example": {"ok": true, "synced": 5, "bases": []}}
+      ]
+    },
+    {
+      "id": "opencode_gateway",
+      "title": "OpenCode Gateway (:9020/:9025)",
+      "auth": "opencode_gateway",
+      "routes": [
+        {"method": "GET", "path": "/health", "auth": "public", "response_example": {"ok": true, "gateway": "opencode"}},
+        {"method": "GET", "path": "/api/bases", "auth": "public", "response_example": "<как на основном сервере>"},
+        {"method": "POST", "path": "/onec/rpc", "body": {"session_id": "*", "base": "?", "params": {"name": "*", "arguments": {}}}, "headers": {"X-OpenCode-Token": "*"}, "response_example": "<прокси в {base}/hs/mcp/rpc>", "note": "RLS-мост: JWT пользователя из реестра сессий"},
+        {"method": "POST", "path": "/api/session", "body": "<создание сессии OpenCode; agent* для ограниченного пользователя>", "response_example": "<сессия>", "errors": ["401 missing_jwt", "403 agent_required", "403 agent_forbidden"]},
+        {"method": "POST", "path": "/api/session/{id}/prompt|wait|message", "response_example": "<прокси + обновление реестра>"},
+        {"method": "GET", "path": "/api/agent", "response_example": {"data": [{"server": "...", "server_title": "...", "server_id": "..."}]}, "errors": ["502 ни один сервер не ответил", "409 ответили но агентов нет"]},
+        {"method": "GET", "path": "/api/event", "response_example": "SSE поток событий"},
+        {"method": "GET", "path": "/api/fs/{server}/read", "query": {"path": "*"}, "response_example": "<байты файла>", "note": "Прокси /api/experimental/fs/read; path относительно base_dir из /api/location"},
+        {"method": "POST", "path": "/api/fs/{server}/write", "query": {"path": "*"}, "body": "<содержимое файла ≤10МБ>", "response_example": "<ok>", "note": "Content-Type application/octet-stream к апстриму"},
+        {"method": "GET", "path": "/api/fs/{server}/list", "query": {"path": "? (дефолт base_dir)"}, "response_example": "<список файлов>"},
+        {"method": "POST", "path": "/api/fs/{server}/mkdir", "query": {"path": "*"}, "response_example": "<ok>", "note": "Создаёт .keep; родители автоматически"}
+      ]
+    }
+  ],
+  "error_codes": {
+    "400": "валидация (имя, роль, JSON в args/env, секции, self-правки, последний admin, URL базы)",
+    "401": "нет/невалиден Bearer; machine-токен на админке; gateway — нет маркера",
+    "403": "нет RBAC-секции; viewer/prompter пишет не то; admin-only эндпоинт; gateway — агент запрещён",
+    "404": "нет объекта; отключённый/неизвестный MCP; админ-цель для не-админа; неизвестная база/сервер; неизвестный /api/*",
+    "409": "дубликат username; gateway: сервера ответили, но агентов нет",
+    "413": "тело запроса больше лимита (шлюз 10 МБ)",
+    "423": "учётка 1С заблокирована (gateway login)",
+    "429": "лок логина (5+ неудач с IP за 10 мин)",
+    "502": "MCP-сервер не running; gateway: бэкенд/апстрим недоступен",
+    "503": "режим технических работ шлюза; база без настроенного URL"
+  }
+}
