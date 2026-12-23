@@ -22,7 +22,8 @@ const RagTab = lazy(() => import('./pages/RagTab'));
 const Users = lazy(() => import('./pages/Users'));
 const Stats = lazy(() => import('./pages/Stats'));
 const AgentChanges = lazy(() => import('./pages/AgentChanges'));
-const Bases1c = lazy(() => import('./pages/Bases1c'));
+// REMOVED: Базы 1С page removed (replaced by bases-published)
+// const Bases1c = lazy(() => import('./pages/Bases1c'));
 const BasesPublished = lazy(() => import('./pages/BasesPublished'));
 const Agents = lazy(() => import('./pages/Agents'));
 import { Btn, Modal, TextInput } from './components/ui';
@@ -48,7 +49,8 @@ const nav = [
   { to: '/bsl-ls', label: t.nav.bsl, icon: Code, section: 'bsl-ls' },
   { to: '/configs', label: t.nav.configs, icon: FileJson, section: 'configs' },
   { to: '/app', label: t.nav.app, icon: Package, section: 'app' },
-  { to: '/bases-1c', label: t.nav.bases1c, icon: Database, section: 'bases1c' },
+  // REMOVED: Базы 1С nav item removed (replaced by bases-published)
+  // { to: '/bases-1c', label: t.nav.bases1c, icon: Database, section: 'bases1c' },
   { to: '/bases-published', label: t.nav.basesPublished, icon: Globe, section: 'bases-published' },
   { to: '/agents', label: t.nav.agents, icon: Bot, section: 'agents' },
   { to: '/opencode', label: t.nav.opencode, icon: GitBranch, section: 'opencode' },
@@ -177,7 +179,8 @@ function Shell() {
             {/* Старые разделы «Версии клиента» и «Клиенты» — теперь в «Приложении». */}
             <Route path="/client-versions" element={<Navigate to="/app" replace />} />
             <Route path="/clients" element={<Navigate to="/app" replace />} />
-            <Route path="/bases-1c" element={<Guard me={me} section="bases1c"><Bases1c /></Guard>} />
+            {/* REMOVED: Базы 1С route removed (replaced by bases-published) */}
+            {/* <Route path="/bases-1c" element={<Guard me={me} section="bases1c"><Bases1c /></Guard>} /> */}
             <Route path="/bases-published" element={<Guard me={me} section="bases-published"><BasesPublished /></Guard>} />
             <Route path="/agents" element={<Guard me={me} section="agents"><Agents /></Guard>} />
             <Route path="/opencode" element={<Guard me={me} section="opencode"><OpenCode /></Guard>} />

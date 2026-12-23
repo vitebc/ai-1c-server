@@ -154,7 +154,8 @@ pub const SECTIONS: &[&str] = &[
     "agent-rag",
     // Агенты OpenCode (агрегированный список со всех серверов).
     "agents",
-    "bases1c",
+    // REMOVED: bases1c section removed (replaced by bases-published)
+    // "bases1c",
     // Базы 1С (публикации): отдельный реестр веб-публикаций (таблица
     // bases_published), не связан с мапой bases.conf / search-мапой.
     "bases-published",
@@ -196,7 +197,8 @@ fn base_sections(role: &str) -> Vec<String> {
             "agent-changes",
             // "agent-backend", // REMOVED: agent backend disabled
             "agent-rag",
-            "bases1c",
+            // REMOVED: bases1c removed (replaced by bases-published)
+            // "bases1c",
             "bases-published",
             "opencode",
             "skills",
