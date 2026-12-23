@@ -6,6 +6,10 @@
     "description": "Полная версия с примерами — в API_MAP.md. Здесь структурированный список маршрутов.",
     "contact": {
       "name": "AI 1C Server"
+    },
+    "license": {
+      "name": "Proprietary",
+      "url": "https://github.com/vitebc/ai-1c-server"
     }
   },
   "servers": [
@@ -948,73 +952,6 @@
           },
           "404": {
             "$ref": "#/components/responses/NotFound"
-          }
-        },
-        "security": [
-          {
-            "mcpBearer": []
-          },
-          {
-            "adminJwt": []
-          }
-        ]
-      }
-    },
-    "/api/mcp/{server_id}/tools": {
-      "get": {
-        "tags": [
-          "MCP-шлюз (основной сервер)"
-        ],
-        "summary": "GET /api/mcp/{server_id}/tools",
-        "operationId": "get__api_mcp_server_id_tools",
-        "parameters": [
-          {
-            "name": "server_id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Успешный ответ",
-            "content": {
-              "application/json": {
-                "example": {
-                  "id": "...",
-                  "name": "...",
-                  "tools": [
-                    {
-                      "name": "...",
-                      "description": "...",
-                      "inputSchema": {}
-                    }
-                  ]
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "not found",
-            "content": {
-              "application/json": {
-                "example": {
-                  "error": "not found"
-                }
-              }
-            }
-          },
-          "502": {
-            "description": "not running",
-            "content": {
-              "application/json": {
-                "example": {
-                  "error": "not running"
-                }
-              }
-            }
           }
         },
         "security": [
