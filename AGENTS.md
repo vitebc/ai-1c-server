@@ -269,17 +269,30 @@ client_versions, clients, server_settings, audit_log),
 ## Документация
 
 - `API.md` — HTTP API (актуально, обновляется вместе с роутами).
-- `API_MAP.md` — полная карта всех маршрутов сервера (инстансы/порты, публичные,
-  admin, MCP-шлюз, OpenCode gateway) с секциями RBAC и источниками кода.
-  Отдаётся публичным эндпоинтом `GET /api/api-map` (markdown; `?format=json` —
-  структурированный JSON из `api-map.json`). Оба файла вшиты в бинарник
-  (`include_str!`) и обновляются вместе.
+- `docs/openapi.yaml` — **каноническая OpenAPI 3.1 спецификация** (172 пути, 226 операций).
+  Генерируется из `api-map.json` + инвентаря кода скриптом `scripts/docs/generate_openapi.py`.
+- `openapi.json` — сгенерированный JSON (вшивается в бинарник через `include_str!`).
+- `API_MAP.md` — markdown-карта всех маршрутов, **перегенерируется из OpenAPI**
+  скриптом `scripts/docs/generate_markdown.py`. Отдаётся публичным эндпоинтом
+  `GET /api/api-map` (markdown; `?format=json` — OpenAPI JSON).
+- **OpenAPI эндпоинты** (публичные, без JWT):
+  - `GET /api/docs` — интерактивная Swagger UI страница (Try it out, Authorize)
+  - `GET /api/openapi.json` — спецификация OpenAPI 3.1 (JSON)
+  - `GET /api/openapi.yaml` — спецификация OpenAPI 3.1 (YAML)
+- `assets/docs/` — Swagger UI 5.10.3 (CSS + JS bundle + preset, вшиты в бинарник).
 - `SETUP.md` — установка/развёртывание на VPS, systemd, MCP-клиенты.
 
 **Правило:** после каждого коммита проверять необходимость обновления
 документации проекта (`API.md`, `AGENTS.md`, `SETUP.md`) — если в коммите
 изменились роуты, поведение API, структура админки или развёртывание,
 соответствующий файл обновляется в том же или следующем коммите.
+
+**Генерация OpenAPI:** при изменении маршрутов запустить:
+```bash
+python3 scripts/docs/extract_routes.py > /tmp/opencode/routes_inventory.json
+python3 scripts/docs/generate_openapi.py      # → docs/openapi.yaml + openapi.json
+python3 scripts/docs/generate_markdown.py     # → API_MAP.md
+```
 
 ## Backup & Recovery
 

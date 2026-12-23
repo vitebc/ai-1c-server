@@ -16,22 +16,48 @@
 | `GET /health`, статика админки (`/`, `/assets/*`) | открыто |
 | `GET /api/bases` (публичный список баз публикаций) | открыто — см. «Базы 1С (публикации)» |
 | `GET /api/api-map` (карта API: markdown, `?format=json` — JSON) | открыто — см. [API_MAP.md](API_MAP.md) |
+| `GET /api/docs` (Swagger UI), `/api/openapi.json`, `/api/openapi.yaml` | открыто — OpenAPI 3.1 документация |
 | `/api/admin/*` | **всегда** `Authorization: Bearer <JWT>` (логин/пароль). Machine-токен здесь не принимается → 401 |
 | MCP-шлюз (`/api/mcp*`, `/api/mcp-aggregated/*`, `/api/mcp-skills/*`) | при `auth_required=1` (по умолчанию) нужен `Bearer <JWT или API-токен>`; при `auth_required=0` — открыто для LAN |
 
 - `auth_required` переключает **только** MCP-шлюз (карточка «API Access» на Dashboard). Админка требует логин всегда.
 - Любой неизвестный `/api/*` → 404 (`api_404` в `src/api/mod.rs`).
 
+### OpenAPI документация (`GET /api/docs`, `/api/openapi.json`, `/api/openapi.yaml`)
+
+Публичные эндпоинты (без JWT) — полная OpenAPI 3.1 спецификация с интерактивной
+документацией Swagger UI. Все артефакты вшиты в бинарник (`include_str!`/`include_bytes!`).
+
+| Вариант | Формат | Описание |
+|---|---|---|
+| `GET /api/docs` | `text/html` | Интерактивная страница Swagger UI (Try it out, Authorize) |
+| `GET /api/openapi.json` | `application/json` | Спецификация OpenAPI 3.1 (JSON) — для импорта в Postman/Swagger Editor |
+| `GET /api/openapi.yaml` | `application/yaml` | Спецификация OpenAPI 3.1 (YAML) — канонический файл `docs/openapi.yaml` |
+
+```bash
+# Открыть Swagger UI в браузере:
+open http://localhost:9224/api/docs
+
+# Скачать спецификацию:
+curl -s http://localhost:9224/api/openapi.json | python3 -m json.tool
+curl -s http://localhost:9224/api/openapi.yaml > openapi.yaml
+```
+
+**Генерация:** спецификация генерируется из `api-map.json` + инвентаря кода
+скриптами `scripts/docs/generate_openapi.py` и `scripts/docs/generate_markdown.py`.
+Канонический файл — `docs/openapi.yaml`; `openapi.json` и `API_MAP.md` — артефакты.
+
 ### Карта API (`GET /api/api-map`)
 
 Публичный эндпоинт (без JWT) — полная карта всех маршрутов сервера с параметрами,
 примерами запросов и ответов. Встроен в бинарник на этапе компиляции
-(`include_str!`), файл на диске не нужен.
+(`include_str!`), файл на диске не нужен. **Обратная совместимость** со старым
+форматом; теперь отдаёт OpenAPI JSON при `?format=json`.
 
 | Вариант | Формат | Описание |
 |---|---|---|
 | `GET /api/api-map` | `text/markdown` | Человекочитаемая карта (тот же текст, что в [API_MAP.md](API_MAP.md)) |
-| `GET /api/api-map?format=json` | `application/json` | Структурированный список: разделы → маршруты с method/path/параметрами/примерами |
+| `GET /api/api-map?format=json` | `application/json` | OpenAPI 3.1 спецификация (алиас на `/api/openapi.json`) |
 
 ```bash
 # Открыть в браузере или скачать:
