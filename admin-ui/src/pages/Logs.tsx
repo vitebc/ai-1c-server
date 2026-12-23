@@ -92,7 +92,7 @@ export default function Logs() {
   }
 
   return (
-    <div className="flex flex-col h-full">
+    <div>
       <PageHeader
         title={t.logs.title}
         right={<>
@@ -132,7 +132,7 @@ export default function Logs() {
         )}
       </div>
 
-      <div className="flex-1 min-h-0 rounded-xl border border-slate-200 bg-slate-100 font-mono text-xs p-4 overflow-y-auto dark:border-slate-800 dark:bg-slate-950">
+      <div className="rounded-xl border border-slate-200 bg-slate-100 font-mono text-xs p-4 h-[60vh] overflow-y-auto dark:border-slate-800 dark:bg-slate-950">
         {tab === 'server' ? (
           entries.length === 0
             ? <p className="text-slate-500 italic">{t.logs.noEntries}</p>
