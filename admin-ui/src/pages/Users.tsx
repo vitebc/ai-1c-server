@@ -125,14 +125,16 @@ export default function Users() {
         {tab === 'users' && (
           <Btn variant="primary" onClick={() => setShowNew(true)}><Plus size={15} /> {t.users.new}</Btn>
         )}
-        <Segmented
-          value={tab}
-          onChange={setTab}
-          options={[
-            { key: 'users', label: 'Пользователи' },
-            { key: 'roles', label: 'Роли' },
-          ]}
-        />
+        <div className="ml-auto">
+          <Segmented
+            value={tab}
+            onChange={setTab}
+            options={[
+              { key: 'users', label: 'Пользователи' },
+              { key: 'roles', label: 'Роли' },
+            ]}
+          />
+        </div>
       </div>
 
       {error && <div className="mb-4"><Alert tone="red">{error}</Alert></div>}
