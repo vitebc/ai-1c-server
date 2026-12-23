@@ -10,10 +10,6 @@ const ROLES = ['admin', 'operator', 'viewer', 'prompter'];
 
 const SECTION_GROUPS: { title: string; items: { key: string; label: string }[] }[] = [
   { title: 'Общее', items: [{ key: 'dashboard', label: 'Дашборд — главная страница' }] },
-  { title: 'MCP', items: [
-      { key: 'mcp-servers', label: 'MCP-серверы (включая MCP-шлюз)' },
-      { key: 'models', label: 'Модели — провайдеры моделей' },
-    ] },
   {
     title: 'Контент', items: [
       { key: 'agent-rag', label: 'База знаний (RAG: загрузка/переинжест корпуса)' },
@@ -26,6 +22,8 @@ const SECTION_GROUPS: { title: string; items: { key: string; label: string }[] }
   },
   {
     title: 'Система', items: [
+      { key: 'mcp-servers', label: 'MCP-серверы (включая MCP-шлюз)' },
+      { key: 'models', label: 'Модели — провайдеры моделей' },
       { key: 'logs', label: 'Логи сервера' },
       { key: 'settings', label: 'Настройки сервера' },
       { key: 'fs', label: 'Файловый браузер (выбор путей/бинарников)' },
