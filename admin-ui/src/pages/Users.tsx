@@ -121,7 +121,6 @@ export default function Users() {
     <div>
       <PageHeader
         title={t.users.title}
-        hint={`${items.length}`}
         right={
           <>
             <Segmented
