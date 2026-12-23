@@ -335,13 +335,13 @@ function StatBox({ label, value, tone, mono }: { label: string; value: string; t
 interface ServerForm {
   name: string; title: string; config_dir: string; url: string; username: string;
   password: string; bases: OnecBase[]; compose_service: string; compose_profile: string;
-  onec_user: string; onec_password: string; enabled: boolean; is_default: boolean;
+  onec_user: string; onec_password: string; enabled: boolean;
   visible_agents: string[];
 }
 
 const emptyForm: ServerForm = {
   name: '', title: '', config_dir: '', url: 'http://127.0.0.1:4040', username: 'opencode',
-  password: '', bases: [] as OnecBase[], compose_service: '', compose_profile: '', onec_user: '', onec_password: '', enabled: true, is_default: false,
+  password: '', bases: [] as OnecBase[], compose_service: '', compose_profile: '', onec_user: '', onec_password: '', enabled: true,
   visible_agents: [],
 };
 
@@ -389,7 +389,7 @@ function ServersTab({ servers, onChanged, onPick, selId }: { servers: OpencodeSe
     setForm({
       name: s.name, title: s.title, config_dir: s.config_dir, url: s.url, username: s.username,
       password: '', bases: normalizeBases(s.bases), compose_service: s.compose_service, compose_profile: s.compose_profile,
-      onec_user: s.onec_user, onec_password: '', enabled: s.enabled, is_default: s.is_default,
+      onec_user: s.onec_user, onec_password: '', enabled: s.enabled,
       visible_agents: [...(s.visible_agents || [])],
     });
     // Загружаем список агентов сервера для чекбоксов.
@@ -408,7 +408,7 @@ function ServersTab({ servers, onChanged, onPick, selId }: { servers: OpencodeSe
         username: form.username, password: form.password || undefined, bases: form.bases.map(b => ({ name: b.name, title: b.title })),
         compose_service: form.compose_service, compose_profile: form.compose_profile,
         onec_user: form.onec_user, onec_password: form.onec_password || undefined,
-        enabled: form.enabled, is_default: form.is_default,
+        enabled: form.enabled,
         visible_agents: form.visible_agents,
       };
       if (editingId) {
@@ -525,7 +525,6 @@ function ServersTab({ servers, onChanged, onPick, selId }: { servers: OpencodeSe
           </div>
           <div className="flex gap-4 mt-3">
             <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={form.enabled} onChange={e => setForm({ ...form, enabled: e.target.checked })} /> {t.common.enabled}</label>
-            <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={form.is_default} onChange={e => setForm({ ...form, is_default: e.target.checked })} /> {t.opencode.isDefault}</label>
           </div>
           {editingId && agentNames.length > 0 && (
             <div className="mt-3">
