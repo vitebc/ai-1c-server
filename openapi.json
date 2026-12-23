@@ -262,7 +262,7 @@
           "Публичные роуты (без JWT)"
         ],
         "summary": "GET /download.html",
-        "operationId": "get__download.html",
+        "operationId": "get_download_html",
         "description": "Страница скачивания из admin_dir",
         "responses": {
           "200": {
@@ -283,7 +283,7 @@
           "Публичные роуты (без JWT)"
         ],
         "summary": "GET /icon.png",
-        "operationId": "get__icon.png",
+        "operationId": "get_icon_png",
         "responses": {
           "200": {
             "description": "Ответ",
@@ -748,7 +748,7 @@
         },
         "security": [
           {
-            "mcpApiToken": []
+            "mcpBearer": []
           },
           {
             "adminJwt": []
@@ -816,7 +816,7 @@
         },
         "security": [
           {
-            "mcpApiToken": []
+            "mcpBearer": []
           },
           {
             "adminJwt": []
@@ -852,7 +852,7 @@
         },
         "security": [
           {
-            "mcpApiToken": []
+            "mcpBearer": []
           },
           {
             "adminJwt": []
@@ -919,7 +919,7 @@
         },
         "security": [
           {
-            "mcpApiToken": []
+            "mcpBearer": []
           },
           {
             "adminJwt": []
@@ -957,7 +957,7 @@
         },
         "security": [
           {
-            "mcpApiToken": []
+            "mcpBearer": []
           },
           {
             "adminJwt": []
@@ -982,7 +982,7 @@
         },
         "security": [
           {
-            "mcpApiToken": []
+            "mcpBearer": []
           },
           {
             "adminJwt": []
@@ -1021,7 +1021,7 @@
         },
         "security": [
           {
-            "mcpApiToken": []
+            "mcpBearer": []
           },
           {
             "adminJwt": []
@@ -1049,7 +1049,7 @@
         },
         "security": [
           {
-            "mcpApiToken": []
+            "mcpBearer": []
           },
           {
             "adminJwt": []
@@ -1075,7 +1075,7 @@
         },
         "security": [
           {
-            "mcpApiToken": []
+            "mcpBearer": []
           },
           {
             "adminJwt": []
@@ -5455,1147 +5455,6 @@
         ]
       }
     },
-    "/api/admin/agent-backend/status": {
-      "get": {
-        "tags": [
-          "Admin — Agent Backend (Python)"
-        ],
-        "summary": "GET /api/admin/agent-backend/status",
-        "operationId": "get__api_admin_agent_backend_status",
-        "responses": {
-          "200": {
-            "description": "Успешный ответ",
-            "content": {
-              "application/json": {
-                "example": {
-                  "services": [],
-                  "profiles": [],
-                  "backend_url": "...",
-                  "project_root": "..."
-                }
-              }
-            }
-          }
-        },
-        "security": [
-          {
-            "adminJwt": []
-          }
-        ],
-        "x-rbac-section": "agent-backend"
-      }
-    },
-    "/api/admin/agent-backend/up|stop|restart": {
-      "post": {
-        "tags": [
-          "Admin — Agent Backend (Python)"
-        ],
-        "summary": "POST /api/admin/agent-backend/up|stop|restart",
-        "operationId": "post__api_admin_agent_backend_up|stop|restart",
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "type": "object",
-                "properties": {
-                  "services": {
-                    "type": "string",
-                    "description": "allowlist postgres,backend,tei,mcp-proxy"
-                  },
-                  "profiles": {
-                    "type": "string",
-                    "description": "rag,onec"
-                  }
-                }
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": "Ответ",
-            "content": {
-              "text/plain": {
-                "example": "<compose result>"
-              }
-            }
-          },
-          "400": {
-            "description": "чужое имя",
-            "content": {
-              "application/json": {
-                "example": {
-                  "error": "чужое имя"
-                }
-              }
-            }
-          }
-        },
-        "security": [
-          {
-            "adminJwt": []
-          }
-        ],
-        "x-rbac-section": "agent-backend"
-      }
-    },
-    "/api/admin/agent-backend/logs": {
-      "get": {
-        "tags": [
-          "Admin — Agent Backend (Python)"
-        ],
-        "summary": "GET /api/admin/agent-backend/logs",
-        "operationId": "get__api_admin_agent_backend_logs",
-        "parameters": [
-          {
-            "name": "service",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "type": "string"
-            },
-            "description": "?"
-          },
-          {
-            "name": "tail",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "type": "string"
-            },
-            "description": "1..2000, дефолт 200?"
-          },
-          {
-            "name": "timestamps",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "type": "string"
-            },
-            "description": "?"
-          },
-          {
-            "name": "grep",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "type": "string"
-            },
-            "description": "?"
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Ответ",
-            "content": {
-              "text/plain": {
-                "example": "<compose logs>"
-              }
-            }
-          }
-        },
-        "security": [
-          {
-            "adminJwt": []
-          }
-        ],
-        "x-rbac-section": "agent-backend"
-      }
-    },
-    "/api/admin/agent-backend/env": {
-      "get": {
-        "tags": [
-          "Admin — Agent Backend (Python)"
-        ],
-        "summary": "GET /api/admin/agent-backend/env",
-        "operationId": "get__api_admin_agent_backend_env",
-        "responses": {
-          "200": {
-            "description": "Успешный ответ",
-            "content": {
-              "application/json": {
-                "example": [
-                  {
-                    "key": "...",
-                    "value": "*** или строка|null",
-                    "masked": true,
-                    "present": true
-                  }
-                ]
-              }
-            }
-          }
-        },
-        "security": [
-          {
-            "adminJwt": []
-          }
-        ],
-        "x-rbac-section": "env"
-      },
-      "put": {
-        "tags": [
-          "Admin — Agent Backend (Python)"
-        ],
-        "summary": "PUT /api/admin/agent-backend/env",
-        "operationId": "put__api_admin_agent_backend_env",
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "type": "object",
-                "description": "<запись .env по allowlist 32 ключей>"
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": "Ответ",
-            "content": {
-              "text/plain": {
-                "example": "<entries>"
-              }
-            }
-          }
-        },
-        "security": [
-          {
-            "adminJwt": []
-          }
-        ],
-        "x-rbac-section": "env"
-      }
-    },
-    "/api/admin/agent-backend/live/agents|skills|tools": {
-      "get": {
-        "tags": [
-          "Admin — Agent Backend (Python)"
-        ],
-        "summary": "GET /api/admin/agent-backend/live/agents|skills|tools",
-        "operationId": "get__api_admin_agent_backend_live_agents|skills|tools",
-        "parameters": [
-          {
-            "name": "agent",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "type": "string"
-            },
-            "description": "? (skills)"
-          },
-          {
-            "name": "base_url",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "type": "string"
-            },
-            "description": "? (tools)"
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Успешный ответ",
-            "content": {
-              "application/json": {
-                "example": {
-                  "reachable": true,
-                  "data": {}
-                }
-              }
-            }
-          }
-        },
-        "security": [
-          {
-            "adminJwt": []
-          }
-        ],
-        "x-rbac-section": "__agent_files_any"
-      }
-    },
-    "/api/admin/agent-backend/live/onec-tools": {
-      "get": {
-        "tags": [
-          "Admin — Agent Backend (Python)"
-        ],
-        "summary": "GET /api/admin/agent-backend/live/onec-tools",
-        "operationId": "get__api_admin_agent_backend_live_onec_tools",
-        "responses": {
-          "200": {
-            "description": "Успешный ответ",
-            "content": {
-              "application/json": {
-                "example": {
-                  "ok": true,
-                  "url": "...",
-                  "tools_count": 5
-                }
-              }
-            }
-          }
-        },
-        "security": [
-          {
-            "adminJwt": []
-          }
-        ],
-        "x-rbac-section": "__agent_files_any"
-      }
-    },
-    "/api/admin/agent-backend/bases": {
-      "get": {
-        "tags": [
-          "Admin — Agent Backend (Python)"
-        ],
-        "summary": "GET /api/admin/agent-backend/bases",
-        "operationId": "get__api_admin_agent_backend_bases",
-        "responses": {
-          "200": {
-            "description": "Успешный ответ",
-            "content": {
-              "application/json": {
-                "example": {
-                  "source": "bases.conf|env",
-                  "bases": [
-                    {
-                      "name": "...",
-                      "url": "..."
-                    }
-                  ]
-                }
-              }
-            }
-          }
-        },
-        "security": [
-          {
-            "adminJwt": []
-          }
-        ],
-        "x-rbac-section": "bases1c"
-      },
-      "put": {
-        "tags": [
-          "Admin — Agent Backend (Python)"
-        ],
-        "summary": "PUT /api/admin/agent-backend/bases",
-        "operationId": "put__api_admin_agent_backend_bases",
-        "description": "Hot-reload ≤2с",
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "type": "object",
-                "properties": {
-                  "name": {
-                    "type": "string",
-                    "description": "* (латиница/цифры/_)"
-                  },
-                  "url": {
-                    "type": "string",
-                    "description": "* (http(s)://)"
-                  }
-                }
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": "Ответ",
-            "content": {
-              "text/plain": {
-                "example": "<ok>"
-              }
-            }
-          }
-        },
-        "security": [
-          {
-            "adminJwt": []
-          }
-        ],
-        "x-rbac-section": "bases1c"
-      }
-    },
-    "/api/admin/agent-backend/bases/{old_name}": {
-      "put": {
-        "tags": [
-          "Admin — Agent Backend (Python)"
-        ],
-        "summary": "PUT /api/admin/agent-backend/bases/{old_name}",
-        "operationId": "put__api_admin_agent_backend_bases_old_name",
-        "parameters": [
-          {
-            "name": "old_name",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "type": "object",
-                "properties": {
-                  "name": {
-                    "type": "string",
-                    "description": ""
-                  },
-                  "url": {
-                    "type": "string",
-                    "description": ""
-                  }
-                },
-                "required": [
-                  "name",
-                  "url"
-                ]
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": "Ответ",
-            "content": {
-              "text/plain": {
-                "example": "<ok>"
-              }
-            }
-          }
-        },
-        "security": [
-          {
-            "adminJwt": []
-          }
-        ],
-        "x-rbac-section": "bases1c"
-      }
-    },
-    "/api/admin/agent-backend/bases/{name}": {
-      "delete": {
-        "tags": [
-          "Admin — Agent Backend (Python)"
-        ],
-        "summary": "DELETE /api/admin/agent-backend/bases/{name}",
-        "operationId": "delete__api_admin_agent_backend_bases_name",
-        "parameters": [
-          {
-            "name": "name",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Ответ",
-            "content": {
-              "text/plain": {
-                "example": "<ok>"
-              }
-            }
-          },
-          "400": {
-            "description": "нет такой",
-            "content": {
-              "application/json": {
-                "example": {
-                  "error": "нет такой"
-                }
-              }
-            }
-          }
-        },
-        "security": [
-          {
-            "adminJwt": []
-          }
-        ],
-        "x-rbac-section": "bases1c"
-      }
-    },
-    "/api/admin/agent-backend/search-maps": {
-      "get": {
-        "tags": [
-          "Admin — Agent Backend (Python)"
-        ],
-        "summary": "GET /api/admin/agent-backend/search-maps",
-        "operationId": "get__api_admin_agent_backend_search_maps",
-        "responses": {
-          "200": {
-            "description": "Ответ",
-            "content": {
-              "text/plain": {
-                "example": "<search-мапа>"
-              }
-            }
-          }
-        },
-        "security": [
-          {
-            "adminJwt": []
-          }
-        ],
-        "x-rbac-section": "bases1c"
-      }
-    },
-    "/api/admin/agent-backend/search-maps/{key}": {
-      "put": {
-        "tags": [
-          "Admin — Agent Backend (Python)"
-        ],
-        "summary": "PUT /api/admin/agent-backend/search-maps/{key}",
-        "operationId": "put__api_admin_agent_backend_search_maps_key",
-        "parameters": [
-          {
-            "name": "key",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "type": "object",
-                "description": "<запись>"
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": "Ответ",
-            "content": {
-              "text/plain": {
-                "example": "<ok>"
-              }
-            }
-          }
-        },
-        "security": [
-          {
-            "adminJwt": []
-          }
-        ],
-        "x-rbac-section": "bases1c"
-      },
-      "delete": {
-        "tags": [
-          "Admin — Agent Backend (Python)"
-        ],
-        "summary": "DELETE /api/admin/agent-backend/search-maps/{key}",
-        "operationId": "delete__api_admin_agent_backend_search_maps_key",
-        "parameters": [
-          {
-            "name": "key",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Ответ",
-            "content": {
-              "text/plain": {
-                "example": "<ok>"
-              }
-            }
-          }
-        },
-        "security": [
-          {
-            "adminJwt": []
-          }
-        ],
-        "x-rbac-section": "bases1c"
-      }
-    },
-    "/api/admin/agent-backend/search-maps/convert": {
-      "post": {
-        "tags": [
-          "Admin — Agent Backend (Python)"
-        ],
-        "summary": "POST /api/admin/agent-backend/search-maps/convert",
-        "operationId": "post__api_admin_agent_backend_search_maps_convert",
-        "responses": {
-          "200": {
-            "description": "Ответ",
-            "content": {
-              "text/plain": {
-                "example": "<ok>"
-              }
-            }
-          }
-        },
-        "security": [
-          {
-            "adminJwt": []
-          }
-        ],
-        "x-rbac-section": "bases1c"
-      }
-    },
-    "/api/admin/agent-backend/stats/requests|summary|distinct": {
-      "get": {
-        "tags": [
-          "Admin — Agent Backend (Python)"
-        ],
-        "summary": "GET /api/admin/agent-backend/stats/requests|summary|distinct",
-        "operationId": "get__api_admin_agent_backend_stats_requests|summary|distinct",
-        "parameters": [
-          {
-            "name": "user_id",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "type": "string"
-            },
-            "description": "?"
-          },
-          {
-            "name": "base_name",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "type": "string"
-            },
-            "description": "?"
-          },
-          {
-            "name": "agent",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "type": "string"
-            },
-            "description": "?"
-          },
-          {
-            "name": "skill",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "type": "string"
-            },
-            "description": "?"
-          },
-          {
-            "name": "status",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "type": "string"
-            },
-            "description": "?"
-          },
-          {
-            "name": "from",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "type": "string"
-            },
-            "description": "?"
-          },
-          {
-            "name": "to",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "type": "string"
-            },
-            "description": "?"
-          },
-          {
-            "name": "limit",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "type": "string"
-            },
-            "description": "?"
-          },
-          {
-            "name": "offset",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "type": "string"
-            },
-            "description": "?"
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Успешный ответ",
-            "content": {
-              "application/json": {
-                "example": {
-                  "ok": true,
-                  "data": {}
-                }
-              }
-            }
-          }
-        },
-        "security": [
-          {
-            "adminJwt": []
-          }
-        ],
-        "x-rbac-section": "dashboard"
-      }
-    },
-    "/api/admin/agent-backend/sessions": {
-      "get": {
-        "tags": [
-          "Admin — Agent Backend (Python)"
-        ],
-        "summary": "GET /api/admin/agent-backend/sessions",
-        "operationId": "get__api_admin_agent_backend_sessions",
-        "responses": {
-          "200": {
-            "description": "Ответ",
-            "content": {
-              "text/plain": {
-                "example": "<прокси сессий>"
-              }
-            }
-          }
-        },
-        "security": [
-          {
-            "adminJwt": []
-          }
-        ],
-        "x-rbac-section": "agent-backend"
-      }
-    },
-    "/api/admin/agent-backend/sessions/{session_id}/messages|rounds|stats": {
-      "get": {
-        "tags": [
-          "Admin — Agent Backend (Python)"
-        ],
-        "summary": "GET /api/admin/agent-backend/sessions/{session_id}/messages|rounds|stats",
-        "operationId": "get__api_admin_agent_backend_sessions_session_id_messages|rounds|stats",
-        "parameters": [
-          {
-            "name": "session_id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Ответ",
-            "content": {
-              "text/plain": {
-                "example": "<прокси>"
-              }
-            }
-          }
-        },
-        "security": [
-          {
-            "adminJwt": []
-          }
-        ],
-        "x-rbac-section": "agent-backend"
-      }
-    },
-    "/api/admin/agent-backend/rag/status": {
-      "get": {
-        "tags": [
-          "Admin — Agent Backend (Python)"
-        ],
-        "summary": "GET /api/admin/agent-backend/rag/status",
-        "operationId": "get__api_admin_agent_backend_rag_status",
-        "responses": {
-          "200": {
-            "description": "Ответ",
-            "content": {
-              "text/plain": {
-                "example": "<состояние корпуса>"
-              }
-            }
-          }
-        },
-        "security": [
-          {
-            "adminJwt": []
-          }
-        ],
-        "x-rbac-section": "agent-rag"
-      }
-    },
-    "/api/admin/agent-backend/rag/documents": {
-      "get": {
-        "tags": [
-          "Admin — Agent Backend (Python)"
-        ],
-        "summary": "GET /api/admin/agent-backend/rag/documents",
-        "operationId": "get__api_admin_agent_backend_rag_documents",
-        "parameters": [
-          {
-            "name": "q",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "type": "string"
-            },
-            "description": "?"
-          },
-          {
-            "name": "collection",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "type": "string"
-            },
-            "description": "?"
-          },
-          {
-            "name": "limit",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "type": "string"
-            },
-            "description": "?"
-          },
-          {
-            "name": "offset",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "type": "string"
-            },
-            "description": "?"
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Ответ",
-            "content": {
-              "text/plain": {
-                "example": "<документы с чанками>"
-              }
-            }
-          }
-        },
-        "security": [
-          {
-            "adminJwt": []
-          }
-        ],
-        "x-rbac-section": "agent-rag"
-      },
-      "post": {
-        "tags": [
-          "Admin — Agent Backend (Python)"
-        ],
-        "summary": "POST /api/admin/agent-backend/rag/documents",
-        "operationId": "post__api_admin_agent_backend_rag_documents",
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "type": "object",
-                "properties": {
-                  "title": {
-                    "type": "string",
-                    "description": ""
-                  },
-                  "content": {
-                    "type": "string",
-                    "description": ""
-                  },
-                  "collection": {
-                    "type": "string",
-                    "description": ""
-                  },
-                  "access_profile": {
-                    "type": "string",
-                    "description": ""
-                  },
-                  "agent_name": {
-                    "type": "string",
-                    "description": ""
-                  },
-                  "filename": {
-                    "type": "string",
-                    "description": ""
-                  }
-                },
-                "required": [
-                  "title",
-                  "content"
-                ]
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": "Ответ",
-            "content": {
-              "text/plain": {
-                "example": "<документ>"
-              }
-            }
-          }
-        },
-        "security": [
-          {
-            "adminJwt": []
-          }
-        ],
-        "x-rbac-section": "agent-rag"
-      }
-    },
-    "/api/admin/agent-backend/rag/documents/{id}": {
-      "get": {
-        "tags": [
-          "Admin — Agent Backend (Python)"
-        ],
-        "summary": "GET /api/admin/agent-backend/rag/documents/{id}",
-        "operationId": "get__api_admin_agent_backend_rag_documents_id",
-        "parameters": [
-          {
-            "name": "id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Ответ",
-            "content": {
-              "text/plain": {
-                "example": "<документ + chunks[]>"
-              }
-            }
-          }
-        },
-        "security": [
-          {
-            "adminJwt": []
-          }
-        ],
-        "x-rbac-section": "agent-rag"
-      },
-      "delete": {
-        "tags": [
-          "Admin — Agent Backend (Python)"
-        ],
-        "summary": "DELETE /api/admin/agent-backend/rag/documents/{id}",
-        "operationId": "delete__api_admin_agent_backend_rag_documents_id",
-        "parameters": [
-          {
-            "name": "id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Ответ",
-            "content": {
-              "text/plain": {
-                "example": "<ok>"
-              }
-            }
-          }
-        },
-        "security": [
-          {
-            "adminJwt": []
-          }
-        ],
-        "x-rbac-section": "agent-rag"
-      }
-    },
-    "/api/admin/agent-backend/rag/search": {
-      "post": {
-        "tags": [
-          "Admin — Agent Backend (Python)"
-        ],
-        "summary": "POST /api/admin/agent-backend/rag/search",
-        "operationId": "post__api_admin_agent_backend_rag_search",
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "type": "object",
-                "properties": {
-                  "query": {
-                    "type": "string",
-                    "description": ""
-                  },
-                  "top_k": {
-                    "type": "string",
-                    "description": ""
-                  },
-                  "min_score": {
-                    "type": "string",
-                    "description": ""
-                  }
-                },
-                "required": [
-                  "query"
-                ]
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": "Ответ",
-            "content": {
-              "text/plain": {
-                "example": "<результаты>"
-              }
-            }
-          }
-        },
-        "security": [
-          {
-            "adminJwt": []
-          }
-        ],
-        "x-rbac-section": "agent-rag"
-      }
-    },
-    "/api/admin/agent-backend/rag/reingest": {
-      "post": {
-        "tags": [
-          "Admin — Agent Backend (Python)"
-        ],
-        "summary": "POST /api/admin/agent-backend/rag/reingest",
-        "operationId": "post__api_admin_agent_backend_rag_reingest",
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "type": "object",
-                "properties": {
-                  "collection": {
-                    "type": "string",
-                    "description": ""
-                  },
-                  "replace": {
-                    "type": "string",
-                    "description": ""
-                  },
-                  "profile": {
-                    "type": "string",
-                    "description": ""
-                  },
-                  "agent": {
-                    "type": "string",
-                    "description": ""
-                  },
-                  "limit": {
-                    "type": "string",
-                    "description": ""
-                  }
-                }
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": "Успешный ответ",
-            "content": {
-              "application/json": {
-                "example": {
-                  "documents": 0,
-                  "chunks": 0,
-                  "removed": 0,
-                  "skipped": 0,
-                  "errors": 0
-                }
-              }
-            }
-          }
-        },
-        "security": [
-          {
-            "adminJwt": []
-          }
-        ],
-        "x-rbac-section": "agent-rag"
-      }
-    },
-    "/api/admin/agent-backend/rag/collections/{name}": {
-      "delete": {
-        "tags": [
-          "Admin — Agent Backend (Python)"
-        ],
-        "summary": "DELETE /api/admin/agent-backend/rag/collections/{name}",
-        "operationId": "delete__api_admin_agent_backend_rag_collections_name",
-        "parameters": [
-          {
-            "name": "name",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Ответ",
-            "content": {
-              "text/plain": {
-                "example": "<ok>"
-              }
-            }
-          }
-        },
-        "security": [
-          {
-            "adminJwt": []
-          }
-        ],
-        "x-rbac-section": "agent-rag"
-      }
-    },
     "/api/admin/knowledge-rag/status": {
       "get": {
         "tags": [
@@ -7845,41 +6704,6 @@
         "responses": {
           "200": {
             "description": "Пустой ответ"
-          }
-        },
-        "security": [
-          {
-            "adminJwt": []
-          }
-        ]
-      }
-    },
-    "/api/admin/opencode/servers/{id}/up|stop|restart": {
-      "post": {
-        "tags": [
-          "Admin — OpenCode (/api/admin/opencode/*)"
-        ],
-        "summary": "POST /api/admin/opencode/servers/{id}/up|stop|restart",
-        "operationId": "post__api_admin_opencode_servers_id_up|stop|restart",
-        "description": "docker compose <action> <compose_service>",
-        "parameters": [
-          {
-            "name": "id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Ответ",
-            "content": {
-              "text/plain": {
-                "example": "<compose result>"
-              }
-            }
           }
         },
         "security": [
@@ -9238,43 +8062,6 @@
         ]
       }
     },
-    "/api/session/{id}/prompt|wait|message": {
-      "post": {
-        "tags": [
-          "OpenCode Gateway (:9020/:9025)"
-        ],
-        "summary": "POST /api/session/{id}/prompt|wait|message",
-        "operationId": "post__api_session_id_prompt|wait|message",
-        "parameters": [
-          {
-            "name": "id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Ответ",
-            "content": {
-              "text/plain": {
-                "example": "<прокси + обновление реестра>"
-              }
-            }
-          }
-        },
-        "security": [
-          {
-            "onecJwt": []
-          },
-          {
-            "ai1cToken": []
-          }
-        ]
-      }
-    },
     "/api/agent": {
       "get": {
         "tags": [
@@ -9316,33 +8103,6 @@
                 "example": {
                   "error": "ответили но агентов нет"
                 }
-              }
-            }
-          }
-        },
-        "security": [
-          {
-            "onecJwt": []
-          },
-          {
-            "ai1cToken": []
-          }
-        ]
-      }
-    },
-    "/api/event": {
-      "get": {
-        "tags": [
-          "OpenCode Gateway (:9020/:9025)"
-        ],
-        "summary": "GET /api/event",
-        "operationId": "get__api_event",
-        "responses": {
-          "200": {
-            "description": "Ответ",
-            "content": {
-              "text/plain": {
-                "example": "SSE поток событий"
               }
             }
           }
@@ -9702,6 +8462,186 @@
           }
         ]
       }
+    },
+    "/api/session/{id}/prompt": {
+      "post": {
+        "tags": [
+          "OpenCode Gateway (:9020/:9025)"
+        ],
+        "summary": "POST /api/session/{id}/prompt",
+        "operationId": "post_api_session_id_prompt",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Ответ",
+            "content": {
+              "text/plain": {
+                "example": "<прокси + обновление реестра>"
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "onecJwt": []
+          },
+          {
+            "ai1cToken": []
+          }
+        ]
+      }
+    },
+    "/api/session/{id}/wait": {
+      "post": {
+        "tags": [
+          "OpenCode Gateway (:9020/:9025)"
+        ],
+        "summary": "POST /api/session/{id}/wait",
+        "operationId": "post_api_session_id_wait",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Ответ",
+            "content": {
+              "text/plain": {
+                "example": "<прокси + обновление реестра>"
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "onecJwt": []
+          },
+          {
+            "ai1cToken": []
+          }
+        ]
+      }
+    },
+    "/api/session/{id}/message": {
+      "post": {
+        "tags": [
+          "OpenCode Gateway (:9020/:9025)"
+        ],
+        "summary": "POST /api/session/{id}/message",
+        "operationId": "post_api_session_id_message",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Ответ",
+            "content": {
+              "text/plain": {
+                "example": "<прокси + обновление реестра>"
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "onecJwt": []
+          },
+          {
+            "ai1cToken": []
+          }
+        ]
+      }
+    },
+    "/api/docs": {
+      "get": {
+        "tags": [
+          "Documentation"
+        ],
+        "summary": "GET /api/docs",
+        "description": "HTML-страница Scalar API Reference",
+        "operationId": "get_api_docs",
+        "responses": {
+          "200": {
+            "description": "HTML-страница с рендерером OpenAPI",
+            "content": {
+              "text/html": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        },
+        "security": []
+      }
+    },
+    "/api/openapi.json": {
+      "get": {
+        "tags": [
+          "Documentation"
+        ],
+        "summary": "GET /api/openapi.json",
+        "description": "Спецификация OpenAPI 3.1 (JSON)",
+        "operationId": "get_api_openapi_json",
+        "responses": {
+          "200": {
+            "description": "OpenAPI спецификация в JSON",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        },
+        "security": []
+      }
+    },
+    "/api/openapi.yaml": {
+      "get": {
+        "tags": [
+          "Documentation"
+        ],
+        "summary": "GET /api/openapi.yaml",
+        "description": "Спецификация OpenAPI 3.1 (YAML)",
+        "operationId": "get_api_openapi_yaml",
+        "responses": {
+          "200": {
+            "description": "OpenAPI спецификация в YAML",
+            "content": {
+              "application/yaml": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        },
+        "security": []
+      }
     }
   },
   "components": {
@@ -9710,12 +8650,6 @@
         "type": "http",
         "scheme": "bearer",
         "description": "JWT админки (логин/пароль, 12ч/7дн)"
-      },
-      "mcpApiToken": {
-        "type": "apiKey",
-        "in": "header",
-        "name": "Authorization",
-        "description": "API-токен для MCP-шлюза (при auth_required=1)"
       },
       "onecJwt": {
         "type": "http",
@@ -9727,6 +8661,11 @@
         "in": "header",
         "name": "X-AI1C-Token",
         "description": "Токен AI-1C приложения (OpenCode Gateway)"
+      },
+      "mcpBearer": {
+        "type": "http",
+        "scheme": "bearer",
+        "description": "API-токен для MCP-шлюза (при auth_required=1)"
       }
     },
     "schemas": {},
