@@ -123,6 +123,9 @@ export default function Users() {
         title={t.users.title}
         right={
           <>
+            {tab === 'users' && (
+              <Btn variant="primary" onClick={() => setShowNew(true)}><Plus size={15} /> {t.users.new}</Btn>
+            )}
             <Segmented
               value={tab}
               onChange={setTab}
@@ -131,9 +134,6 @@ export default function Users() {
                 { key: 'roles', label: 'Роли' },
               ]}
             />
-            {tab === 'users' && (
-              <Btn variant="primary" onClick={() => setShowNew(true)}><Plus size={15} /> {t.users.new}</Btn>
-            )}
           </>
         }
       />
