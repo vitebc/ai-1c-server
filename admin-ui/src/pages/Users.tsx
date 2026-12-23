@@ -15,15 +15,6 @@ const SECTION_GROUPS: { title: string; items: { key: string; label: string }[] }
       { key: 'models', label: 'Модели — провайдеры моделей' },
     ] },
   {
-    title: 'AI Agent Studio', items: [
-      { key: 'agent-agents', label: 'Вкладка «Агенты» (CRUD агентов)' },
-      { key: 'agent-skills', label: 'Вкладка «Скиллы агентов»' },
-      { key: 'agent-patterns', label: 'Вкладка «Паттерны»' },
-      { key: 'agent-changes', label: 'История изменений агентов (git-история, откат)' },
-      { key: 'env', label: 'Конфиг (.env) — Agent Studio Config' },
-    ],
-  },
-  {
     title: 'Контент', items: [
       { key: 'agent-rag', label: 'База знаний (RAG: загрузка/переинжест корпуса)' },
       { key: 'skills', label: 'Скиллы сервера (sidebar)' },
