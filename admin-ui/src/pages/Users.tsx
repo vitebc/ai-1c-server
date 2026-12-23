@@ -4,7 +4,7 @@ import { api } from '../api/client';
 import type { UserDto } from '../types';
 import { t } from '../i18n';
 import { errText } from '../errors';
-import { PageHeader, TableShell, Th, Td, Row, Badge, IconBtn, Btn, Modal, Field, TextInput, Select, Alert, Confirm } from '../components/ui';
+import { PageHeader, TableShell, Th, Td, Row, Badge, IconBtn, Btn, Modal, Field, TextInput, Select, Alert, Confirm, Segmented } from '../components/ui';
 
 const ROLES = ['admin', 'operator', 'viewer', 'prompter'];
 
@@ -56,6 +56,7 @@ const ROLE_BASE: Record<string, string[]> = {
 };
 
 export default function Users() {
+  const [tab, setTab] = useState<'users' | 'roles'>('users');
   const [items, setItems] = useState<UserDto[]>([]);
   const [error, setError] = useState('');
   const [showNew, setShowNew] = useState(false);
@@ -121,7 +122,21 @@ export default function Users() {
       <PageHeader
         title={t.users.title}
         hint={`${items.length}`}
-        right={<Btn variant="primary" onClick={() => setShowNew(true)}><Plus size={15} /> {t.users.new}</Btn>}
+        right={
+          <>
+            <Segmented
+              value={tab}
+              onChange={setTab}
+              options={[
+                { key: 'users', label: 'Пользователи' },
+                { key: 'roles', label: 'Роли' },
+              ]}
+            />
+            {tab === 'users' && (
+              <Btn variant="primary" onClick={() => setShowNew(true)}><Plus size={15} /> {t.users.new}</Btn>
+            )}
+          </>
+        }
       />
 
       {error && <div className="mb-4"><Alert tone="red">{error}</Alert></div>}
@@ -150,7 +165,7 @@ export default function Users() {
         />
       )}
       {showNew && <NewUserForm onClose={() => setShowNew(false)} onSaved={load} onError={setError} />}
-      {selfRole === 'admin' && (
+      {tab === 'roles' && selfRole === 'admin' && (
         <RolesMatrix roleBase={roleBase} canEdit={selfRole === 'admin'} onChanged={load} onError={setError} />
       )}
       {setPwFor && (
@@ -167,6 +182,7 @@ export default function Users() {
         </Modal>
       )}
 
+      {tab === 'users' && (
       <TableShell
         colSpan={5}
         empty={items.length === 0 ? { text: t.common.empty } : null}
@@ -203,6 +219,7 @@ export default function Users() {
           </Row>
         ))}
       </TableShell>
+      )}
     </div>
   );
 }
