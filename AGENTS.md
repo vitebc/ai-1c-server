@@ -276,10 +276,10 @@ client_versions, clients, server_settings, audit_log),
   скриптом `scripts/docs/generate_markdown.py`. Отдаётся публичным эндпоинтом
   `GET /api/api-map` (markdown; `?format=json` — OpenAPI JSON).
 - **OpenAPI эндпоинты** (публичные, без JWT):
-  - `GET /api/docs` — интерактивная Swagger UI страница (Try it out, Authorize)
+  - `GET /api/docs` — интерактивная Scalar API Reference страница (Try it out, Authorize)
   - `GET /api/openapi.json` — спецификация OpenAPI 3.1 (JSON)
   - `GET /api/openapi.yaml` — спецификация OpenAPI 3.1 (YAML)
-- `assets/docs/` — Swagger UI 5.10.3 (CSS + JS bundle + preset, вшиты в бинарник).
+- `assets/docs/` — Scalar API Reference 1.89.0 (CSS + JS bundle, вшиты в бинарник).
 - `SETUP.md` — установка/развёртывание на VPS, systemd, MCP-клиенты.
 
 **Правило:** после каждого коммита проверять необходимость обновления

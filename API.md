@@ -16,7 +16,7 @@
 | `GET /health`, статика админки (`/`, `/assets/*`) | открыто |
 | `GET /api/bases` (публичный список баз публикаций) | открыто — см. «Базы 1С (публикации)» |
 | `GET /api/api-map` (карта API: markdown, `?format=json` — JSON) | открыто — см. [API_MAP.md](API_MAP.md) |
-| `GET /api/docs` (Swagger UI), `/api/openapi.json`, `/api/openapi.yaml` | открыто — OpenAPI 3.1 документация |
+| `GET /api/docs` (Scalar API Reference), `/api/openapi.json`, `/api/openapi.yaml` | открыто — OpenAPI 3.1 документация |
 | `/api/admin/*` | **всегда** `Authorization: Bearer <JWT>` (логин/пароль). Machine-токен здесь не принимается → 401 |
 | MCP-шлюз (`/api/mcp*`, `/api/mcp-aggregated/*`, `/api/mcp-skills/*`) | при `auth_required=1` (по умолчанию) нужен `Bearer <JWT или API-токен>`; при `auth_required=0` — открыто для LAN |
 
@@ -26,16 +26,16 @@
 ### OpenAPI документация (`GET /api/docs`, `/api/openapi.json`, `/api/openapi.yaml`)
 
 Публичные эндпоинты (без JWT) — полная OpenAPI 3.1 спецификация с интерактивной
-документацией Swagger UI. Все артефакты вшиты в бинарник (`include_str!`/`include_bytes!`).
+документацией Scalar API Reference. Все артефакты вшиты в бинарник (`include_str!`/`include_bytes!`).
 
 | Вариант | Формат | Описание |
 |---|---|---|
-| `GET /api/docs` | `text/html` | Интерактивная страница Swagger UI (Try it out, Authorize) |
+| `GET /api/docs` | `text/html` | Интерактивная страница Scalar API Reference (Try it out, Authorize) |
 | `GET /api/openapi.json` | `application/json` | Спецификация OpenAPI 3.1 (JSON) — для импорта в Postman/Swagger Editor |
 | `GET /api/openapi.yaml` | `application/yaml` | Спецификация OpenAPI 3.1 (YAML) — канонический файл `docs/openapi.yaml` |
 
 ```bash
-# Открыть Swagger UI в браузере:
+# Открыть Scalar API Reference в браузере:
 open http://localhost:9224/api/docs
 
 # Скачать спецификацию:
