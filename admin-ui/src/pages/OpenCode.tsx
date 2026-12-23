@@ -1,9 +1,9 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Plus, Pencil, Trash2, Play, Square, RotateCw, Check, X, RefreshCw, KeyRound, Package, Network, ChevronRight, Server as ServerIcon, MessageSquare, FolderOpen } from 'lucide-react';
+import { Plus, Pencil, Trash2, Play, Square, RotateCw, Check, RefreshCw, KeyRound, Package, Network, ChevronRight, Server as ServerIcon, MessageSquare, FolderOpen } from 'lucide-react';
 import * as yaml from 'js-yaml';
 import { api } from '../api/client';
 import FileBrowser from '../components/FileBrowser';
-import type { ModelProvider, OnecBase, OpencodeServer } from '../types';
+import type { ModelProvider, OnecBase, OpencodeServer, BasePublished } from '../types';
 import { t } from '../i18n';
 import { errText } from '../errors';
 import { PageHeader, Btn, IconBtn, Badge, TableShell, Th, Td, Row, TextInput, TextArea, Select, Field, Alert, Modal, Confirm, Segmented, Toggle, inputCls, monoCls } from '../components/ui';
@@ -368,6 +368,12 @@ function ServersTab({ servers, onChanged, onPick, selId }: { servers: OpencodeSe
 
   const [agentNames, setAgentNames] = useState<string[]>([]);
   const [nextPort, setNextPort] = useState<number | null>(null);
+  const [publishedBases, setPublishedBases] = useState<BasePublished[]>([]);
+
+  // Загружаем список баз из bases_published при открытии формы.
+  useEffect(() => {
+    api.getBasesPublished().then(setPublishedBases).catch(() => setPublishedBases([]));
+  }, []);
 
   async function openNew() {
     setEditingId(null);
@@ -513,7 +519,7 @@ function ServersTab({ servers, onChanged, onPick, selId }: { servers: OpencodeSe
               </div>
             </Field>
             <Field label={t.opencode.bases} hint={t.opencode.basesHint}>
-              <BasesEditor bases={form.bases} onChange={v => setForm({ ...form, bases: v })} />
+              <BasesSelect bases={form.bases} onChange={v => setForm({ ...form, bases: v })} publishedBases={publishedBases} />
             </Field>
             <Field label={t.opencode.composeService}><TextInput value={form.compose_service} mono onChange={e => setForm({ ...form, compose_service: e.target.value })} placeholder={`server-${form.name || 'имя'}`} /></Field>
             <Field label={t.opencode.onecUser}><TextInput value={form.onec_user} mono onChange={e => setForm({ ...form, onec_user: e.target.value })} placeholder="agent" /></Field>
@@ -593,54 +599,50 @@ function ServersTab({ servers, onChanged, onPick, selId }: { servers: OpencodeSe
 
 
 
-/// Базы 1С сервера: имя (маршрутизация) + «Авторизация» (title для AI-1C).
-function BasesEditor({ bases, onChange }: { bases: OnecBase[]; onChange: (v: OnecBase[]) => void }) {
-  const [draft, setDraft] = useState('');
-  function commit() {
-    const v = draft.trim().toLowerCase();
-    if (v && !bases.some(b => b.name === v)) onChange([...bases, { name: v, title: '' }]);
-    setDraft('');
+/// Выбор баз 1С из списка bases_published.
+function BasesSelect({ bases, onChange, publishedBases }: { 
+  bases: OnecBase[]; 
+  onChange: (v: OnecBase[]) => void;
+  publishedBases: BasePublished[];
+}) {
+  const availableBases = publishedBases.filter(pb => pb.enabled);
+  const selectedNames = new Set(bases.map(b => b.name));
+
+  function toggleBase(baseName: string) {
+    if (selectedNames.has(baseName)) {
+      // Убрать базу
+      onChange(bases.filter(b => b.name !== baseName));
+    } else {
+      // Добавить базу с пустым title
+      onChange([...bases, { name: baseName, title: '' }]);
+    }
   }
+
   return (
-    <div>
-      {bases.length > 0 && (
-        <div className="space-y-1 mb-2">
-          {bases.map((b, i) => (
-            <div key={b.name} className="flex items-center gap-2">
+    <div className="space-y-2">
+      {availableBases.length === 0 ? (
+        <p className="text-xs text-slate-500 dark:text-slate-400">Нет доступных баз в списке публикаций</p>
+      ) : (
+        <div className="space-y-1 max-h-48 overflow-y-auto border border-slate-200 dark:border-slate-700 rounded-lg p-2">
+          {availableBases.map(pb => (
+            <label key={pb.name} className="flex items-center gap-2 text-sm cursor-pointer hover:bg-slate-50 dark:hover:bg-slate-800/50 px-2 py-1 rounded">
               <input
                 type="checkbox"
-                title={t.opencode.baseAuthHint}
-                checked={(b.title || '').trim() !== ''}
-                onChange={e => {
-                  const next = [...bases];
-                  next[i] = { ...next[i], title: e.target.checked ? (next[i].title || ' ') : '' };
-                  onChange(next);
-                }}
+                checked={selectedNames.has(pb.name)}
+                onChange={() => toggleBase(pb.name)}
+                className="rounded accent-blue-600"
               />
-              <span className={`text-sm w-28 shrink-0 truncate ${monoCls}`} title={b.name}>{b.name}</span>
-              <input
-                value={b.title}
-                placeholder={t.opencode.baseTitlePlaceholder}
-                onChange={e => {
-                  const next = [...bases];
-                  next[i] = { ...next[i], title: e.target.value };
-                  onChange(next);
-                }}
-                className="flex-1 min-w-0 bg-transparent outline-none text-sm border-b border-slate-200 dark:border-slate-700 focus:border-blue-400 py-0.5"
-              />
-              <button onClick={() => onChange(bases.filter((_, j) => j !== i))} className="text-slate-400 hover:text-red-500 shrink-0"><X size={13} /></button>
-            </div>
+              <span className={`flex-1 ${monoCls}`} title={pb.url}>{pb.name}</span>
+              {pb.title && <span className="text-xs text-slate-500 dark:text-slate-400 truncate max-w-[120px]" title={pb.title}>{pb.title}</span>}
+            </label>
           ))}
         </div>
       )}
-      <input
-        value={draft}
-        onChange={e => setDraft(e.target.value)}
-        onKeyDown={e => { if (e.key === 'Enter' || e.key === ',') { e.preventDefault(); commit(); } }}
-        onBlur={commit}
-        placeholder="ca2_ai + Enter"
-        className={inputCls + ' w-full'}
-      />
+      {bases.length > 0 && (
+        <p className="text-xs text-slate-500 dark:text-slate-400">
+          Выбрано: {bases.map(b => b.name).join(', ')}
+        </p>
+      )}
     </div>
   );
 }
