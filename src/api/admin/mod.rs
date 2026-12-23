@@ -14,7 +14,7 @@ use super::AppState;
 use crate::log_buffer::LogEntry;
 
 pub mod agent_audit;
-pub mod agent_backend;
+// pub mod agent_backend; // REMOVED: agent backend disabled
 pub mod agent_files;
 pub mod app;
 pub mod bases_published;
@@ -230,7 +230,6 @@ async fn dashboard(State(state): State<Arc<AppState>>) -> Json<Value> {
     };
     let mcp = status(State(state.clone())).await.0;
     let bsl = bsl_ls::get_state(State(state.clone())).await.0;
-    let agent_backend = agent_backend::status(State(state.clone())).await.0;
     Json(json!({
         "servers": servers,
         "skills": skills,
@@ -238,7 +237,6 @@ async fn dashboard(State(state): State<Arc<AppState>>) -> Json<Value> {
         "clients": clients,
         "mcp": mcp,
         "bsl": bsl,
-        "agent_backend": agent_backend,
     }))
 }
 
@@ -419,92 +417,7 @@ pub fn routes() -> Router<Arc<AppState>> {
             "/agent-changes/{id}/revert",
             post(agent_audit::revert_change),
         )
-        .route("/agent-backend/status", get(agent_backend::status))
-        .route("/agent-backend/up", post(agent_backend::up))
-        .route("/agent-backend/stop", post(agent_backend::stop))
-        .route("/agent-backend/restart", post(agent_backend::restart))
-        .route("/agent-backend/logs", get(agent_backend::logs))
-        .route(
-            "/agent-backend/env",
-            get(agent_backend::env_list).put(agent_backend::env_put),
-        )
-        .route(
-            "/agent-backend/live/agents",
-            get(agent_backend::live_agents),
-        )
-        .route(
-            "/agent-backend/live/skills",
-            get(agent_backend::live_skills),
-        )
-        .route("/agent-backend/live/tools", get(agent_backend::live_tools))
-        .route(
-            "/agent-backend/live/onec-tools",
-            get(agent_backend::onec_tools),
-        )
-        .route(
-            "/agent-backend/bases",
-            get(agent_backend::bases_list).put(agent_backend::bases_put),
-        )
-        .route(
-            "/agent-backend/bases/{name}",
-            put(agent_backend::bases_put_named).delete(agent_backend::bases_delete),
-        )
-        .route(
-            "/agent-backend/search-maps",
-            get(agent_backend::search_maps_get),
-        )
-        .route(
-            "/agent-backend/search-maps/convert",
-            post(agent_backend::search_maps_convert),
-        )
-        .route(
-            "/agent-backend/search-maps/{key}",
-            put(agent_backend::search_maps_put).delete(agent_backend::search_maps_delete),
-        )
-        .route(
-            "/agent-backend/stats/requests",
-            get(agent_backend::stats_requests),
-        )
-        .route(
-            "/agent-backend/stats/summary",
-            get(agent_backend::stats_summary),
-        )
-        .route(
-            "/agent-backend/stats/distinct",
-            get(agent_backend::stats_distinct),
-        )
-        .route("/agent-backend/sessions", get(agent_backend::sessions_list))
-        .route(
-            "/agent-backend/sessions/{session_id}/messages",
-            get(agent_backend::session_messages),
-        )
-        .route(
-            "/agent-backend/sessions/{session_id}/rounds",
-            get(agent_backend::session_rounds),
-        )
-        .route(
-            "/agent-backend/sessions/{session_id}/stats",
-            get(agent_backend::session_stats),
-        )
-        // База знаний (RAG): состояние корпуса, документы, поиск, переинжест.
-        .route("/agent-backend/rag/status", get(agent_backend::rag_status))
-        .route(
-            "/agent-backend/rag/documents",
-            get(agent_backend::rag_documents).post(agent_backend::rag_document_upload),
-        )
-        .route(
-            "/agent-backend/rag/documents/{document_id}",
-            get(agent_backend::rag_document).delete(agent_backend::rag_document_delete),
-        )
-        .route("/agent-backend/rag/search", post(agent_backend::rag_search))
-        .route(
-            "/agent-backend/rag/reingest",
-            post(agent_backend::rag_reingest),
-        )
-        .route(
-            "/agent-backend/rag/collections/{name}",
-            delete(agent_backend::rag_collection_delete),
-        )
+        // REMOVED: agent backend routes disabled
         // Knowledge RAG (новый сервер :8179, заменяет agent-backend/rag).
         .route("/knowledge-rag/status", get(knowledge_rag::status))
         .route(

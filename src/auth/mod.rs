@@ -150,7 +150,7 @@ pub const SECTIONS: &[&str] = &[
     "agent-skills",
     "agent-patterns",
     "agent-changes",
-    "agent-backend",
+    // "agent-backend", // REMOVED: agent backend disabled
     "agent-rag",
     // Агенты OpenCode (агрегированный список со всех серверов).
     "agents",
@@ -179,7 +179,7 @@ pub const AGENT_READ_SECTIONS: &[&str] = &[
     "agent-agents",
     "agent-skills",
     "agent-patterns",
-    "agent-backend",
+    // "agent-backend", // REMOVED: agent backend disabled
 ];
 
 fn base_sections(role: &str) -> Vec<String> {
@@ -194,7 +194,7 @@ fn base_sections(role: &str) -> Vec<String> {
             "agent-skills",
             "agent-patterns",
             "agent-changes",
-            "agent-backend",
+            // "agent-backend", // REMOVED: agent backend disabled
             "agent-rag",
             "bases1c",
             "bases-published",

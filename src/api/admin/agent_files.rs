@@ -24,6 +24,35 @@ use serde_json::{json, Value};
 
 use super::super::AppState;
 
+/// Parse bases.conf format: "name=url;name2=url2" with comments (#) and validation.
+pub fn parse_bases_lines_pub(raw: &str) -> Vec<(String, String)> {
+    let mut out = Vec::new();
+    // Сначала убираем комментарии (строки, начинающиеся с #), чтобы `;` внутри
+    // комментария не разрезал данные.
+    let no_comments: Vec<&str> = raw
+        .lines()
+        .filter(|l| !l.trim_start().starts_with('#'))
+        .collect();
+    for line in &no_comments {
+        for chunk_raw in line.split(';') {
+            let chunk = chunk_raw.trim();
+            if chunk.is_empty() {
+                continue;
+            }
+            if let Some((name, url)) = chunk.split_once('=') {
+                let name = name.trim().to_lowercase();
+                let url = url.trim();
+                let name_ok =
+                    !name.is_empty() && name.chars().all(|c| c.is_ascii_alphanumeric() || c == '_');
+                if name_ok && (url.starts_with("http://") || url.starts_with("https://")) {
+                    out.push((name, url.to_string()));
+                }
+            }
+        }
+    }
+    out
+}
+
 /// Default project root follows the server process owner:
 /// `$HOME/project/ai-1c-server/agent` (e.g. `/root/...` or `/home/test/...`).
 /// Monorepo: the `1c-ai-agent` project lives in the `agent/` subdirectory.
@@ -1386,7 +1415,7 @@ pub async fn base_users(
         let conf = root.join("backend").join("bases.conf");
         if conf.is_file() {
             let text = std::fs::read_to_string(&conf).unwrap_or_default();
-            for (name, url) in super::agent_backend::parse_bases_lines_pub(&text) {
+            for (name, url) in super::agent_files::parse_bases_lines_pub(&text) {
                 if name == base.to_lowercase() {
                     return Ok(url);
                 }

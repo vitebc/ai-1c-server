@@ -17,7 +17,7 @@ const Application = lazy(() => import('./pages/Application'));
 const Logs = lazy(() => import('./pages/Logs'));
 const BslLs = lazy(() => import('./pages/BslLs'));
 const OpenCode = lazy(() => import('./pages/OpenCode'));
-const AgentStudio = lazy(() => import('./pages/AgentStudio'));
+// const AgentStudio = lazy(() => import('./pages/AgentStudio')); // REMOVED: agent backend disabled
 const RagTab = lazy(() => import('./pages/RagTab'));
 const Users = lazy(() => import('./pages/Users'));
 const Stats = lazy(() => import('./pages/Stats'));
@@ -27,7 +27,7 @@ const BasesPublished = lazy(() => import('./pages/BasesPublished'));
 const Agents = lazy(() => import('./pages/Agents'));
 import { Btn, Modal, TextInput } from './components/ui';
 
-const AGENT_TAB_SECTIONS = ['agent-agents', 'agent-skills', 'agent-patterns', 'agent-backend', 'env'];
+const AGENT_TAB_SECTIONS = ['agent-agents', 'agent-skills', 'agent-patterns', 'env'];
 
 function canSee(me: Me | null, section: string): boolean {
   if (!me) return true;
@@ -41,7 +41,8 @@ const nav = [
   { to: '/', label: t.nav.dashboard, icon: LayoutDashboard, section: 'dashboard' },
   { to: '/mcp-servers', label: t.nav.mcp, icon: Server, section: 'mcp-servers' },
   { to: '/models', label: t.nav.models, icon: Cpu, section: 'models' },
-  { to: '/agent-studio', label: t.nav.studio, icon: Bot, section: 'agent-studio' },
+  // REMOVED: Agent Studio nav item disabled (agent backend removed)
+  // { to: '/agent-studio', label: t.nav.studio, icon: Bot, section: 'agent-studio' },
   { to: '/rag', label: t.nav.rag, icon: Database, section: 'agent-rag' },
   { to: '/skills', label: t.nav.skills, icon: Brain, section: 'skills' },
   { to: '/bsl-ls', label: t.nav.bsl, icon: Code, section: 'bsl-ls' },
@@ -181,7 +182,7 @@ function Shell() {
             <Route path="/agents" element={<Guard me={me} section="agents"><Agents /></Guard>} />
             <Route path="/opencode" element={<Guard me={me} section="opencode"><OpenCode /></Guard>} />
             <Route path="/bsl-ls" element={<Guard me={me} section="bsl-ls"><BslLs /></Guard>} />
-            <Route path="/agent-studio" element={<Guard me={me} section="agent-studio" anyOf={['agent-agents', 'agent-skills', 'agent-patterns', 'agent-backend', 'env']}><AgentStudio me={me} /></Guard>} />
+            // REMOVED: Agent Studio route disabled (agent backend removed)
             <Route path="/rag" element={<Guard me={me} section="agent-rag"><RagTab /></Guard>} />
             <Route path="/stats" element={<Guard me={me} section="dashboard"><Stats me={me} /></Guard>} />
             <Route path="/agent-changes" element={<Guard me={me} section="agent-changes"><AgentChanges /></Guard>} />

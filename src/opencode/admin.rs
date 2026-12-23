@@ -1870,7 +1870,7 @@ async fn resolve_base_url(state: &Arc<AppState>, base: Option<&str>) -> Option<S
     };
     // bases.conf: "имя=url;..."
     if let Ok(raw) = std::fs::read_to_string(root.join("backend").join("bases.conf")) {
-        for (name, url) in crate::api::admin::agent_backend::parse_bases_lines_pub(&raw) {
+        for (name, url) in crate::api::admin::agent_files::parse_bases_lines_pub(&raw) {
             if name.eq_ignore_ascii_case(base) {
                 return Some(url);
             }
@@ -1890,7 +1890,7 @@ async fn resolve_base_url(state: &Arc<AppState>, base: Option<&str>) -> Option<S
                     {
                         v = v[1..v.len() - 1].to_string();
                     }
-                    for (name, url) in crate::api::admin::agent_backend::parse_bases_lines_pub(&v) {
+                    for (name, url) in crate::api::admin::agent_files::parse_bases_lines_pub(&v) {
                         if name.eq_ignore_ascii_case(base) {
                             return Some(url);
                         }
