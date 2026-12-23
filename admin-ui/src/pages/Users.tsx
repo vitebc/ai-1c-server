@@ -121,13 +121,10 @@ export default function Users() {
     <div>
       <PageHeader title={t.users.title} />
 
-      {tab === 'users' && (
-        <div className="mb-4">
+      <div className="flex items-center gap-3 mb-4">
+        {tab === 'users' && (
           <Btn variant="primary" onClick={() => setShowNew(true)}><Plus size={15} /> {t.users.new}</Btn>
-        </div>
-      )}
-
-      <div className="mb-4">
+        )}
         <Segmented
           value={tab}
           onChange={setTab}
