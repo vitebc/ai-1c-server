@@ -476,7 +476,6 @@ function ServersTab({ servers, onChanged, onPick, selId }: { servers: OpencodeSe
             <Td className="text-right"><span className="text-xs">{s.compose_service || '—'}</span></Td>
             <Td className="text-right">
               <div className="flex gap-1 justify-end">
-                {s.is_default && <Badge tone="green">{t.opencode.defaultBadge}</Badge>}
                 {!s.enabled && <Badge tone="red">{t.common.disabled}</Badge>}
               </div>
             </Td>
