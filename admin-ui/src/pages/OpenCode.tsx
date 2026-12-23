@@ -89,7 +89,6 @@ export default function OpenCode() {
                   <ChevronRight size={13} className={`shrink-0 transition-transform ${expanded[s.id] ? 'rotate-90' : ''}`} />
                   <ServerIcon size={14} className="shrink-0" />
                   <span className="truncate flex-1">{s.name}</span>
-                  {s.is_default && <Badge tone="green">★</Badge>}
                 </div>
                 {expanded[s.id] && (
                   <div className="ml-5 pl-2 border-l border-slate-200 dark:border-slate-800 my-0.5">
