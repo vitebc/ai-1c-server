@@ -20,13 +20,13 @@ const SECTION_GROUPS: { title: string; items: { key: string; label: string }[] }
       { key: 'agent-skills', label: 'Вкладка «Скиллы агентов»' },
       { key: 'agent-patterns', label: 'Вкладка «Паттерны»' },
       { key: 'agent-backend', label: 'Вкладка «Бэкенд» (запуск/остановка, логи)' },
-      { key: 'agent-rag', label: 'База знаний (RAG: загрузка/переинжест корпуса)' },
       { key: 'agent-changes', label: 'История изменений агентов (git-история, откат)' },
       { key: 'env', label: 'Конфиг (.env) — Agent Studio Config' },
     ],
   },
   {
     title: 'Контент', items: [
+      { key: 'agent-rag', label: 'База знаний (RAG: загрузка/переинжест корпуса)' },
       { key: 'skills', label: 'Скиллы сервера (sidebar)' },
       { key: 'bsl-ls', label: 'BSL Language Server' },
       { key: 'configs', label: 'Профили конфигураций' },
