@@ -1,8 +1,8 @@
-✓ Generated /home/test/project/ai-1c-server/API_MAP.md
-  Lines: 2436
-  Tags: 21
-  Operations: 201
-� версия с примерами — в API_MAP.md. Здесь структурированный список маршрутов.
+# API Map — AI 1C Server (OpenAPI 3.1)
+
+**Версия:** 1.0.0
+
+**Описание:** Полная версия с примерами — в API_MAP.md. Здесь структурированный список маршрутов.
 
 
 ## Серверы
