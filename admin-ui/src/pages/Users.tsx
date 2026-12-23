@@ -371,7 +371,7 @@ function RolesMatrix({ roleBase, canEdit, onChanged, onError }: {
             <p className="text-[11px] font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wide mb-1">
               {role} <span className="normal-case font-normal">({(shown[role] || []).length})</span>
             </p>
-            <div className="space-y-2 max-h-64 overflow-y-auto pr-1">
+            <div className="space-y-2 pr-1">
               {SECTION_GROUPS.map(g => {
                 const items = g.items.filter(i => (shown[role] || []).includes(i.key) || canEdit);
                 if (!items.length) return null;
