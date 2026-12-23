@@ -179,6 +179,22 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
                 ))
                 .layer(CorsLayer::permissive());
 
+            // Статические ассеты Swagger UI (вшиты в бинарник, публичные).
+            // Добавляем ДО условия admin_dir, чтобы работали всегда.
+            app = app
+                .route(
+                    "/assets/docs/swagger-ui.css",
+                    axum::routing::get(crate::api::swagger_ui_css),
+                )
+                .route(
+                    "/assets/docs/swagger-ui-bundle.js",
+                    axum::routing::get(crate::api::swagger_ui_js),
+                )
+                .route(
+                    "/assets/docs/swagger-ui-standalone-preset.js",
+                    axum::routing::get(crate::api::swagger_ui_preset_js),
+                );
+
             if let Some(admin_dir) = &cli.admin_dir {
                 // Static assets + SPA fallback: /assets/* served as files,
                 // every other non-API path gets index.html with 200 so

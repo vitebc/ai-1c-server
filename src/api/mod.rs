@@ -78,8 +78,12 @@ pub fn routes(state: Arc<AppState>) -> Router {
             }),
         )
         .nest("/api/admin", admin::routes())
-        // Карта API: публичный список маршрутов с примерами запросов/ответов.
-        // Markdown по умолчанию, `?format=json` — структурированный JSON.
+        // OpenAPI документация: Swagger UI, спецификация, markdown.
+        // Публичные маршруты (без JWT), открываются в браузере.
+        .route("/api/docs", get(api_docs_html))
+        .route("/api/openapi.json", get(api_openapi_json))
+        .route("/api/openapi.yaml", get(api_openapi_yaml))
+        // Старый эндпоинт для совместимости: markdown по умолчанию, ?format=json.
         .route("/api/api-map", get(api_map))
         // Catch-all AFTER specific routes: unknown /api/* stays 404
         // instead of falling through to the SPA index.html.
@@ -87,14 +91,66 @@ pub fn routes(state: Arc<AppState>) -> Router {
         .with_state(state)
 }
 
-/// Полная карта API, встроенная в бинарник на этапе компиляции
-/// (`include_str!` — файл на диске не нужен). Публичный маршрут (без JWT):
-/// открывается в браузере по адресу админки.
-/// * `GET /api/api-map`            → markdown (`text/markdown`)
-/// * `GET /api/api-map?format=json` → структурированный JSON (`application/json`)
-const API_MAP_MD: &str = include_str!("../../API_MAP.md");
-const API_MAP_JSON: &str = include_str!("../../api-map.json");
+// ============================================================================
+// OpenAPI документация (Swagger UI + спецификация)
+// ============================================================================
 
+/// Спецификация OpenAPI 3.1 (JSON), вшитая в бинарник.
+const OPENAPI_JSON: &str = include_str!("../../openapi.json");
+
+/// Спецификация OpenAPI 3.1 (YAML), вшитая в бинарник.
+const OPENAPI_YAML: &str = include_str!("../../docs/openapi.yaml");
+
+/// Swagger UI HTML-страница, вшитая в бинарник.
+const SWAGGER_UI_HTML: &str = include_str!("../../assets/docs/swagger-ui.html");
+
+/// Swagger UI CSS, вшитый в бинарник.
+const SWAGGER_UI_CSS: &[u8] = include_bytes!("../../assets/docs/swagger-ui.css");
+
+/// Swagger UI JS bundle, вшитый в бинарник.
+const SWAGGER_UI_JS: &[u8] = include_bytes!("../../assets/docs/swagger-ui-bundle.js");
+
+/// Swagger UI standalone preset, вшитый в бинарник.
+const SWAGGER_UI_PRESET_JS: &[u8] = include_bytes!("../../assets/docs/swagger-ui-standalone-preset.js");
+
+/// Полная карта API (markdown), вшитая в бинарник.
+const API_MAP_MD: &str = include_str!("../../API_MAP.md");
+
+/// Старый JSON-формат карты API (для совместимости с ?format=json).
+const API_MAP_JSON: &str = include_str!("../../openapi.json");
+
+/// GET /api/docs — HTML-страница Swagger UI.
+async fn api_docs_html() -> axum::response::Response {
+    (
+        StatusCode::OK,
+        [(axum::http::header::CONTENT_TYPE, "text/html; charset=utf-8")],
+        SWAGGER_UI_HTML,
+    )
+        .into_response()
+}
+
+/// GET /api/openapi.json — спецификация OpenAPI 3.1 (JSON).
+async fn api_openapi_json() -> axum::response::Response {
+    (
+        StatusCode::OK,
+        [(axum::http::header::CONTENT_TYPE, "application/json; charset=utf-8")],
+        OPENAPI_JSON,
+    )
+        .into_response()
+}
+
+/// GET /api/openapi.yaml — спецификация OpenAPI 3.1 (YAML).
+async fn api_openapi_yaml() -> axum::response::Response {
+    (
+        StatusCode::OK,
+        [(axum::http::header::CONTENT_TYPE, "application/yaml; charset=utf-8")],
+        OPENAPI_YAML,
+    )
+        .into_response()
+}
+
+/// GET /api/api-map — карта API (markdown по умолчанию, ?format=json для JSON).
+/// Обратная совместимость со старым эндпоинтом.
 async fn api_map(Query(q): Query<HashMap<String, String>>) -> axum::response::Response {
     let format = q.get("format").map(|s| s.to_ascii_lowercase());
     match format.as_deref() {
@@ -111,4 +167,34 @@ async fn api_map(Query(q): Query<HashMap<String, String>>) -> axum::response::Re
         )
             .into_response(),
     }
+}
+
+/// GET /assets/docs/swagger-ui.css — CSS для Swagger UI.
+pub async fn swagger_ui_css() -> axum::response::Response {
+    (
+        StatusCode::OK,
+        [(axum::http::header::CONTENT_TYPE, "text/css; charset=utf-8")],
+        SWAGGER_UI_CSS,
+    )
+        .into_response()
+}
+
+/// GET /assets/docs/swagger-ui-bundle.js — JS bundle для Swagger UI.
+pub async fn swagger_ui_js() -> axum::response::Response {
+    (
+        StatusCode::OK,
+        [(axum::http::header::CONTENT_TYPE, "application/javascript; charset=utf-8")],
+        SWAGGER_UI_JS,
+    )
+        .into_response()
+}
+
+/// GET /assets/docs/swagger-ui-standalone-preset.js — preset для Swagger UI.
+pub async fn swagger_ui_preset_js() -> axum::response::Response {
+    (
+        StatusCode::OK,
+        [(axum::http::header::CONTENT_TYPE, "application/javascript; charset=utf-8")],
+        SWAGGER_UI_PRESET_JS,
+    )
+        .into_response()
 }

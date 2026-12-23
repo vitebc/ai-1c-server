@@ -794,6 +794,16 @@ pub async fn bearer_auth(
         return next.run(req).await;
     }
 
+    // OpenAPI документация: Swagger UI, спецификация (публичные, без JWT).
+    if path == "/api/docs" || path == "/api/openapi.json" || path == "/api/openapi.yaml" {
+        return next.run(req).await;
+    }
+
+    // Статические ассеты Swagger UI (вшиты в бинарник, публичные).
+    if path.starts_with("/assets/docs/") {
+        return next.run(req).await;
+    }
+
     let bearer: Option<String> = req
         .headers()
         .get(axum::http::header::AUTHORIZATION)

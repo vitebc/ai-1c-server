@@ -1,0 +1,18 @@
+extends:
+  - recommended
+
+rules:
+  # Отключаем строгие правила, которые не критичны для нашего API
+  no-identical-paths: off
+  operation-operationId: off
+  operation-4xx-response: off
+  info-license: off
+  info-description: off
+  info-contact: off
+  no-server-example.com: off
+  server-example.com: off
+  
+  # Оставляем важные правила
+  spec: error
+  no-invalid-media-type-examples: error
+  no-invalid-schema-examples: error

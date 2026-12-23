@@ -1,0 +1,6025 @@
+openapi: 3.1.0
+info:
+  title: AI 1C Server API
+  version: 1.0.0
+  description: Полная версия с примерами — в API_MAP.md. Здесь структурированный список маршрутов.
+  contact:
+    name: AI 1C Server
+servers:
+- url: http://localhost:9224
+  description: Prod (основной сервер + админка)
+- url: http://localhost:9020
+  description: OpenCode Gateway (prod)
+tags:
+- name: Публичные роуты (без JWT)
+  description: 'Раздел: Публичные роуты (без JWT)'
+- name: Публичные роуты только на gateway (:9020/:9025)
+  description: 'Раздел: Публичные роуты только на gateway (:9020/:9025)'
+- name: MCP-шлюз (основной сервер)
+  description: 'Раздел: MCP-шлюз (основной сервер)'
+- name: Admin — Auth / Users
+  description: 'Раздел: Admin — Auth / Users'
+- name: Admin — MCP-серверы
+  description: 'Раздел: Admin — MCP-серверы'
+- name: Admin — Скиллы серверные
+  description: 'Раздел: Admin — Скиллы серверные'
+- name: Admin — Профили конфигов
+  description: 'Раздел: Admin — Профили конфигов'
+- name: Admin — Версии и клиенты десктопа
+  description: 'Раздел: Admin — Версии и клиенты десктопа'
+- name: Admin — Базы 1С (публикации) и пользователи
+  description: 'Раздел: Admin — Базы 1С (публикации) и пользователи'
+- name: Admin — Приложение (десктоп-клиент)
+  description: 'Раздел: Admin — Приложение (десктоп-клиент)'
+- name: Admin — Провайдеры моделей
+  description: 'Раздел: Admin — Провайдеры моделей'
+- name: Admin — Agent Studio (файлы агентов)
+  description: 'Раздел: Admin — Agent Studio (файлы агентов)'
+- name: Admin — История правок агентов
+  description: 'Раздел: Admin — История правок агентов'
+- name: Admin — Agent Backend (Python)
+  description: 'Раздел: Admin — Agent Backend (Python)'
+- name: Admin — Knowledge RAG (:8179)
+  description: 'Раздел: Admin — Knowledge RAG (:8179)'
+- name: Admin — BSL Language Server
+  description: 'Раздел: Admin — BSL Language Server'
+- name: Admin — Логи, статус, дашборд, настройки, fs
+  description: 'Раздел: Admin — Логи, статус, дашборд, настройки, fs'
+- name: Admin — OpenCode (/api/admin/opencode/*)
+  description: 'Раздел: Admin — OpenCode (/api/admin/opencode/*)'
+- name: Admin — OpenCode (сессии, доступ, прочее)
+  description: 'Раздел: Admin — OpenCode (сессии, доступ, прочее)'
+- name: OpenCode Gateway (:9020/:9025)
+  description: 'Раздел: OpenCode Gateway (:9020/:9025)'
+- name: Маршруты из кода (не в api-map.json)
+  description: 'Раздел: Маршруты из кода (не в api-map.json)'
+paths:
+  /health:
+    get:
+      tags:
+      - OpenCode Gateway (:9020/:9025)
+      summary: GET /health
+      operationId: get__health
+      responses:
+        '200':
+          description: Успешный ответ
+          content:
+            application/json:
+              example:
+                ok: true
+                gateway: opencode
+      security: []
+  /api/bases:
+    get:
+      tags:
+      - OpenCode Gateway (:9020/:9025)
+      summary: GET /api/bases
+      operationId: get__api_bases
+      responses:
+        '200':
+          description: Ответ
+          content:
+            text/plain:
+              example: <как на основном сервере>
+      security: []
+  /api/download:
+    get:
+      tags:
+      - Публичные роуты (без JWT)
+      summary: GET /api/download
+      operationId: get__api_download
+      responses:
+        '200':
+          description: Успешный ответ
+          content:
+            application/json:
+              example:
+                version: 1.2.3
+                channel: stable
+                notes: '...'
+                pub_date: '2026-12-01T10:00:00Z'
+                releases:
+                - platform: windows
+                  arch: x86_64
+                  file_name: app.msi
+                  original_name: '...'
+                  size: 123456
+                  sha256: '...'
+                  url: '{base}/api/update/download/app.msi'
+      security: []
+  /api/bug-reports:
+    post:
+      tags:
+      - Публичные роуты (без JWT)
+      summary: POST /api/bug-reports
+      operationId: post__api_bug_reports
+      description: Вложения png/jpg/jpeg/webp/gif ≤10МБ, ≤5 шт; файлы в data/bug_reports/{id}/
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                client_id:
+                  type: string
+                  description: uuid
+                title:
+                  type: string
+                  description: строка* (1..200)
+                message:
+                  type: string
+                  description: текст* (≤64КБ)
+                version:
+                  type: string
+                  description: ''
+                platform:
+                  type: string
+                  description: ''
+                hostname:
+                  type: string
+                  description: ''
+                user_name:
+                  type: string
+                  description: ''
+                attachments:
+                  type: array
+                  items:
+                    type: string
+                files:
+                  type: object
+      responses:
+        '200':
+          description: Успешный ответ
+          content:
+            application/json:
+              example:
+                id: 42
+      security: []
+  /download.html:
+    get:
+      tags:
+      - Публичные роуты (без JWT)
+      summary: GET /download.html
+      operationId: get__download.html
+      description: Страница скачивания из admin_dir
+      responses:
+        '200':
+          description: Ответ
+          content:
+            text/plain:
+              example: <html>…</html>
+      security: []
+  /icon.png:
+    get:
+      tags:
+      - Публичные роуты (без JWT)
+      summary: GET /icon.png
+      operationId: get__icon.png
+      responses:
+        '200':
+          description: Ответ
+          content:
+            text/plain:
+              example: <image/png>
+      security: []
+  /api/api-map:
+    get:
+      tags:
+      - Публичные роуты (без JWT)
+      summary: GET /api/api-map
+      operationId: get__api_api_map
+      description: Публичная карта API; ?format=json → application/json
+      parameters:
+      - name: format
+        in: query
+        required: false
+        schema:
+          type: string
+        description: json — опционально, структурированный JSON
+      responses:
+        '200':
+          description: Ответ
+          content:
+            text/plain:
+              example: markdown или JSON (этот файл)
+      security: []
+  /api/auth/login:
+    post:
+      tags:
+      - Публичные роуты только на gateway (:9020/:9025)
+      summary: POST /api/auth/login
+      operationId: post__api_auth_login
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                base:
+                  type: string
+                  description: имя базы
+                login:
+                  type: string
+                  description: '*'''
+                password:
+                  type: string
+                  description: ''
+              required:
+              - base
+              - password
+      responses:
+        '200':
+          description: Успешный ответ
+          content:
+            application/json:
+              example:
+                access_token: <HS256 JWT от 1С>
+                token_type: Bearer
+                expires_in: 28800
+                user: <логин>
+                base: <имя>
+        '400':
+          description: bad_request
+          content:
+            application/json:
+              example:
+                error: bad_request
+        '401':
+          description: invalid_credentials
+          content:
+            application/json:
+              example:
+                error: invalid_credentials
+        '403':
+          description: token_not_enabled
+          content:
+            application/json:
+              example:
+                error: token_not_enabled
+        '404':
+          description: base_not_found
+          content:
+            application/json:
+              example:
+                error: base_not_found
+        '423':
+          description: account_locked
+          content:
+            application/json:
+              example:
+                error: account_locked
+        '429':
+          description: too_many_attempts
+          content:
+            application/json:
+              example:
+                error: too_many_attempts
+        '502':
+          description: onec_unreachable
+          content:
+            application/json:
+              example:
+                error: onec_unreachable
+        '503':
+          description: base_url_not_configured
+          content:
+            application/json:
+              example:
+                error: base_url_not_configured
+      security: []
+  /api/auth/me:
+    get:
+      tags:
+      - Публичные роуты только на gateway (:9020/:9025)
+      summary: GET /api/auth/me
+      operationId: get__api_auth_me
+      responses:
+        '200':
+          description: Успешный ответ
+          content:
+            application/json:
+              example:
+                user: <логин>
+                base: <имя>
+                exp: 1735000000
+        '401':
+          description: invalid_token
+          content:
+            application/json:
+              example:
+                error: invalid_token
+      security: []
+  /api/update/check:
+    get:
+      tags:
+      - Публичные роуты только на gateway (:9020/:9025)
+      summary: GET /api/update/check
+      operationId: get__api_update_check
+      description: 204 No Content если обновления нет или app_update_enabled выкл
+      parameters:
+      - name: version
+        in: query
+        required: false
+        schema:
+          type: string
+        description: текущая версия клиента?
+      - name: platform
+        in: query
+        required: false
+        schema:
+          type: string
+        description: '?'
+      - name: arch
+        in: query
+        required: false
+        schema:
+          type: string
+        description: '? (иначе из User-Agent)'
+      - name: channel
+        in: query
+        required: false
+        schema:
+          type: string
+        description: '? (дефолт stable)'
+      responses:
+        '200':
+          description: Успешный ответ
+          content:
+            application/json:
+              example:
+                version: 1.2.4
+                notes: '...'
+                pub_date: '2026-12-20T07:29:10Z'
+                url: '{base}/api/update/download/<file>'
+                signature: '...'
+                required: false
+      security: []
+  /api/update/download/{file}:
+    get:
+      tags:
+      - Публичные роуты только на gateway (:9020/:9025)
+      summary: GET /api/update/download/{file}
+      operationId: get__api_update_download_file
+      description: 'Content-Disposition: attachment; счётчик загрузок; 404 для имён с /, \, .. или с точки'
+      parameters:
+      - name: file
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: Ответ
+          content:
+            text/plain:
+              example: <байты файла>
+      security: []
+    head:
+      tags:
+      - Публичные роуты только на gateway (:9020/:9025)
+      summary: HEAD /api/update/download/{file}
+      operationId: head__api_update_download_file
+      description: 'Content-Disposition: attachment; счётчик загрузок; 404 для имён с /, \, .. или с точки'
+      parameters:
+      - name: file
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: Ответ
+          content:
+            text/plain:
+              example: <байты файла>
+      security: []
+  /api/update/heartbeat:
+    post:
+      tags:
+      - Публичные роуты только на gateway (:9020/:9025)
+      summary: POST /api/update/heartbeat
+      operationId: post__api_update_heartbeat
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                client_id:
+                  type: string
+                  description: uuid* (≤128)
+                version:
+                  type: string
+                  description: ''
+                platform:
+                  type: string
+                  description: ''
+                hostname:
+                  type: string
+                  description: ''
+                user_name:
+                  type: string
+                  description: ''
+      responses:
+        '200':
+          description: Успешный ответ
+          content:
+            application/json:
+              example:
+                ok: true
+        '400':
+          description: invalid client_id
+          content:
+            application/json:
+              example:
+                error: invalid client_id
+      security: []
+  /api/mcp/{server_name}/tools:
+    get:
+      tags:
+      - Публичные роуты только на gateway (:9020/:9025)
+      summary: GET /api/mcp/{server_name}/tools
+      operationId: get__api_mcp_server_name_tools
+      description: Прокси в бэкенд через BACKEND_PORT (дефолт 9225)
+      parameters:
+      - name: server_name
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: Успешный ответ
+          content:
+            application/json:
+              example:
+                id: '...'
+                name: '...'
+                tools: []
+      security: []
+  /api/mcp:
+    get:
+      tags:
+      - MCP-шлюз (основной сервер)
+      summary: GET /api/mcp
+      operationId: get__api_mcp
+      responses:
+        '200':
+          description: Успешный ответ
+          content:
+            application/json:
+              example:
+                servers:
+                - id: '...'
+                  name: '...'
+      security:
+      - mcpApiToken: []
+      - adminJwt: []
+  /api/mcp/{server_id}:
+    post:
+      tags:
+      - MCP-шлюз (основной сервер)
+      summary: POST /api/mcp/{server_id}
+      operationId: post__api_mcp_server_id
+      description: 'server_id = id или name (enabled). Batch → -32600; notification (без id) → 202. initialize отвечает локально:
+        protocolVersion 2025-03-26, serverInfo ai-1c-server/0.1.0'
+      parameters:
+      - name: server_id
+        in: path
+        required: true
+        schema:
+          type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                jsonrpc:
+                  type: string
+                  description: '2.0'
+                id: {}
+                method:
+                  type: string
+                  description: tools/list|tools/call|initialize|ping|...
+                params:
+                  type: object
+      responses:
+        '200':
+          description: Успешный ответ
+          content:
+            application/json:
+              example:
+                jsonrpc: '2.0'
+                id: 1
+                result:
+                  tools: []
+      security:
+      - mcpApiToken: []
+      - adminJwt: []
+    get:
+      tags:
+      - MCP-шлюз (основной сервер)
+      summary: GET /api/mcp/{server_id}
+      operationId: get__api_mcp_server_id
+      description: Legacy SSE; keep-alive ping 15с
+      parameters:
+      - name: server_id
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: Ответ
+          content:
+            text/plain:
+              example: 'SSE: endpoint + message события'
+      security:
+      - mcpApiToken: []
+      - adminJwt: []
+  /api/mcp/{server_id}/tools:
+    get:
+      tags:
+      - MCP-шлюз (основной сервер)
+      summary: GET /api/mcp/{server_id}/tools
+      operationId: get__api_mcp_server_id_tools
+      parameters:
+      - name: server_id
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: Успешный ответ
+          content:
+            application/json:
+              example:
+                id: '...'
+                name: '...'
+                tools:
+                - name: '...'
+                  description: '...'
+                  inputSchema: {}
+        '404':
+          description: not found
+          content:
+            application/json:
+              example:
+                error: not found
+        '502':
+          description: not running
+          content:
+            application/json:
+              example:
+                error: not running
+      security:
+      - mcpApiToken: []
+      - adminJwt: []
+  /api/mcp-aggregated/mcp:
+    post:
+      tags:
+      - MCP-шлюз (основной сервер)
+      summary: POST /api/mcp-aggregated/mcp
+      operationId: post__api_mcp_aggregated_mcp
+      description: Имена тулзов server__tool (prefix ≤32, full ≤64); tools/call params.name = server__tool
+      responses:
+        '200':
+          description: Успешный ответ
+          content:
+            application/json:
+              example:
+                jsonrpc: '2.0'
+                id: 1
+                result:
+                  tools:
+                  - name: server__tool
+      security:
+      - mcpApiToken: []
+      - adminJwt: []
+    get:
+      tags:
+      - MCP-шлюз (основной сервер)
+      summary: GET /api/mcp-aggregated/mcp
+      operationId: get__api_mcp_aggregated_mcp
+      responses:
+        '200':
+          description: Ответ
+          content:
+            text/plain:
+              example: SSE
+      security:
+      - mcpApiToken: []
+      - adminJwt: []
+  /api/mcp-aggregated/tools:
+    get:
+      tags:
+      - MCP-шлюз (основной сервер)
+      summary: GET /api/mcp-aggregated/tools
+      operationId: get__api_mcp_aggregated_tools
+      responses:
+        '200':
+          description: Успешный ответ
+          content:
+            application/json:
+              example:
+                tools:
+                - server: '...'
+                  server_id: '...'
+                  name: '...'
+                  full_name: server__tool
+                  description: '...'
+                  inputSchema: {}
+                errors: []
+      security:
+      - mcpApiToken: []
+      - adminJwt: []
+  /api/mcp-skills/rpc:
+    post:
+      tags:
+      - MCP-шлюз (основной сервер)
+      summary: POST /api/mcp-skills/rpc
+      operationId: post__api_mcp_skills_rpc
+      description: 'Тулзы: list_server_skills, get_skill(id), search_skills(query), check_skill_updates(skills[]), export_skills'
+      responses:
+        '200':
+          description: Ответ
+          content:
+            text/plain:
+              example: MCP сервер скиллов
+      security:
+      - mcpApiToken: []
+      - adminJwt: []
+    get:
+      tags:
+      - MCP-шлюз (основной сервер)
+      summary: GET /api/mcp-skills/rpc
+      operationId: get__api_mcp_skills_rpc
+      description: 'Тулзы: list_server_skills, get_skill(id), search_skills(query), check_skill_updates(skills[]), export_skills'
+      responses:
+        '200':
+          description: Ответ
+          content:
+            text/plain:
+              example: MCP сервер скиллов
+      security:
+      - mcpApiToken: []
+      - adminJwt: []
+  /api/admin/auth/login:
+    post:
+      tags:
+      - Admin — Auth / Users
+      summary: POST /api/admin/auth/login
+      operationId: post__api_admin_auth_login
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                username:
+                  type: string
+                  description: ''
+                password:
+                  type: string
+                  description: ''
+                remember: {}
+              required:
+              - username
+              - password
+      responses:
+        '200':
+          description: Успешный ответ
+          content:
+            application/json:
+              example:
+                token: <JWT>
+                username: admin
+                role: admin
+                sections:
+                - '...'
+        '401':
+          description: invalid username or password
+          content:
+            application/json:
+              example:
+                error: invalid username or password
+        '429':
+          description: too many attempts
+          content:
+            application/json:
+              example:
+                error: too many attempts
+      security: []
+  /api/admin/auth/me:
+    get:
+      tags:
+      - Admin — Auth / Users
+      summary: GET /api/admin/auth/me
+      operationId: get__api_admin_auth_me
+      responses:
+        '200':
+          description: Успешный ответ
+          content:
+            application/json:
+              example:
+                username: admin
+                role: admin
+                sections:
+                - '...'
+                system: false
+      security:
+      - adminJwt: []
+      x-rbac-section: __self
+  /api/admin/auth/password:
+    post:
+      tags:
+      - Admin — Auth / Users
+      summary: POST /api/admin/auth/password
+      operationId: post__api_admin_auth_password
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                old_password:
+                  type: string
+                  description: ''
+                new_password:
+                  type: string
+                  description: '* (6..128)'
+              required:
+              - old_password
+      responses:
+        '200':
+          description: Успешный ответ
+          content:
+            application/json:
+              example:
+                ok: true
+        '400':
+          description: new password must be 6..128 chars
+          content:
+            application/json:
+              example:
+                error: new password must be 6..128 chars
+        '401':
+          description: invalid old password
+          content:
+            application/json:
+              example:
+                error: invalid old password
+      security:
+      - adminJwt: []
+      x-rbac-section: __self
+  /api/admin/auth/token:
+    get:
+      tags:
+      - Admin — Auth / Users
+      summary: GET /api/admin/auth/token
+      operationId: get__api_admin_auth_token
+      responses:
+        '200':
+          description: Успешный ответ
+          content:
+            application/json:
+              example:
+                token: '...'
+                auth_required: true
+      security:
+      - adminJwt: []
+      x-rbac-section: auth-manage
+  /api/admin/auth/rotate:
+    post:
+      tags:
+      - Admin — Auth / Users
+      summary: POST /api/admin/auth/rotate
+      operationId: post__api_admin_auth_rotate
+      description: Старый токен умирает сразу
+      responses:
+        '200':
+          description: Успешный ответ
+          content:
+            application/json:
+              example:
+                token: <новый>
+      security:
+      - adminJwt: []
+      x-rbac-section: auth-manage
+  /api/admin/users:
+    get:
+      tags:
+      - Admin — Auth / Users
+      summary: GET /api/admin/users
+      operationId: get__api_admin_users
+      responses:
+        '200':
+          description: Успешный ответ
+          content:
+            application/json:
+              example:
+              - id: '...'
+                username: '...'
+                role: operator
+                sections: null
+                enabled: true
+                created_at: '...'
+                updated_at: '...'
+      security:
+      - adminJwt: []
+      x-rbac-section: users
+    post:
+      tags:
+      - Admin — Auth / Users
+      summary: POST /api/admin/users
+      operationId: post__api_admin_users
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                username:
+                  type: string
+                  description: '* (3..32)'
+                password:
+                  type: string
+                  description: '* (6..128)'
+                role:
+                  type: string
+                  description: '* admin|operator|viewer|prompter'
+      responses:
+        '200':
+          description: Успешный ответ
+          content:
+            application/json:
+              example:
+                id: '...'
+                username: '...'
+                role: '...'
+        '400':
+          description: валидация
+          content:
+            application/json:
+              example:
+                error: валидация
+        '409':
+          description: username already exists
+          content:
+            application/json:
+              example:
+                error: username already exists
+      security:
+      - adminJwt: []
+      x-rbac-section: users
+  /api/admin/users/roles:
+    get:
+      tags:
+      - Admin — Auth / Users
+      summary: GET /api/admin/users/roles
+      operationId: get__api_admin_users_roles
+      responses:
+        '200':
+          description: Успешный ответ
+          content:
+            application/json:
+              example:
+                roles:
+                  operator:
+                  - '...'
+                  viewer:
+                  - '...'
+                  prompter:
+                  - '...'
+      security:
+      - adminJwt: []
+      x-rbac-section: users
+    put:
+      tags:
+      - Admin — Auth / Users
+      summary: PUT /api/admin/users/roles
+      operationId: put__api_admin_users_roles
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                roles:
+                  type: object
+      responses:
+        '200':
+          description: Успешный ответ
+          content:
+            application/json:
+              example:
+                ok: true
+        '403':
+          description: не-админ
+          content:
+            application/json:
+              example:
+                error: не-админ
+        '400':
+          description: role not configurable
+          content:
+            application/json:
+              example:
+                error: role not configurable
+      security:
+      - adminJwt: []
+      x-rbac-section: users (admin only)
+  /api/admin/users/{id}:
+    put:
+      tags:
+      - Admin — Auth / Users
+      summary: PUT /api/admin/users/{id}
+      operationId: put__api_admin_users_id
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                role:
+                  type: string
+                  description: ''
+                enabled:
+                  type: string
+                  description: ''
+                sections:
+                  type: string
+                  description: '{секция: bool} или null'
+      responses:
+        '200':
+          description: Успешный ответ
+          content:
+            application/json:
+              example:
+                ok: true
+        '400':
+          description: self-правки/last admin
+          content:
+            application/json:
+              example:
+                error: self-правки/last admin
+        '403':
+          description: не-админ
+          content:
+            application/json:
+              example:
+                error: не-админ
+        '404':
+          description: цель-админ
+          content:
+            application/json:
+              example:
+                error: цель-админ
+      security:
+      - adminJwt: []
+      x-rbac-section: users
+    delete:
+      tags:
+      - Admin — Auth / Users
+      summary: DELETE /api/admin/users/{id}
+      operationId: delete__api_admin_users_id
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: Успешный ответ
+          content:
+            application/json:
+              example:
+                ok: true
+        '400':
+          description: cannot delete yourself
+          content:
+            application/json:
+              example:
+                error: cannot delete yourself
+      security:
+      - adminJwt: []
+      x-rbac-section: users (admin only)
+  /api/admin/users/{id}/reset-password:
+    post:
+      tags:
+      - Admin — Auth / Users
+      summary: POST /api/admin/users/{id}/reset-password
+      operationId: post__api_admin_users_id_reset_password
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: Успешный ответ
+          content:
+            application/json:
+              example:
+                username: '...'
+                password: <сгенерированный>
+      security:
+      - adminJwt: []
+      x-rbac-section: users
+  /api/admin/users/{id}/password:
+    post:
+      tags:
+      - Admin — Auth / Users
+      summary: POST /api/admin/users/{id}/password
+      operationId: post__api_admin_users_id_password
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                password:
+                  type: string
+                  description: '* (6..128)'
+      responses:
+        '200':
+          description: Успешный ответ
+          content:
+            application/json:
+              example:
+                ok: true
+                username: '...'
+      security:
+      - adminJwt: []
+      x-rbac-section: users
+  /api/admin/mcp-servers:
+    get:
+      tags:
+      - Admin — MCP-серверы
+      summary: GET /api/admin/mcp-servers
+      operationId: get__api_admin_mcp_servers
+      responses:
+        '200':
+          description: Успешный ответ
+          content:
+            application/json:
+              example:
+              - id: '...'
+                name: '...'
+                description: null
+                server_type: '...'
+                transport: stdio|http|sse
+                command: '...'
+                args: '[]'
+                env: '{}'
+                url: null
+                enabled: true
+                config: null
+                created_at: '...'
+                updated_at: '...'
+      security:
+      - adminJwt: []
+    post:
+      tags:
+      - Admin — MCP-серверы
+      summary: POST /api/admin/mcp-servers
+      operationId: post__api_admin_mcp_servers
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                id:
+                  type: string
+                  description: ''
+                name:
+                  type: string
+                  description: ''
+                description:
+                  type: string
+                  description: ''
+                server_type:
+                  type: string
+                  description: ''
+                transport:
+                  type: string
+                  description: ''
+                command:
+                  type: string
+                  description: ''
+                args:
+                  type: string
+                  description: JSON-массив строкой
+                env:
+                  type: string
+                  description: JSON-объект строкой? (для http — заголовки)
+                url:
+                  type: string
+                  description: '? (http/sse)'
+                enabled:
+                  type: string
+                  description: ''
+                config:
+                  type: string
+                  description: ''
+              required:
+              - name
+              - server_type
+      responses:
+        '200':
+          description: Ответ
+          content:
+            text/plain:
+              example: <McpServerRow>
+        '400':
+          description: невалидный JSON в args/env
+          content:
+            application/json:
+              example:
+                error: невалидный JSON в args/env
+      security:
+      - adminJwt: []
+  /api/admin/mcp-servers/export:
+    get:
+      tags:
+      - Admin — MCP-серверы
+      summary: GET /api/admin/mcp-servers/export
+      operationId: get__api_admin_mcp_servers_export
+      parameters:
+      - name: format
+        in: query
+        required: false
+        schema:
+          type: string
+        description: opencode|opencode-legacy|claude|cursor
+      - name: base
+        in: query
+        required: false
+        schema:
+          type: string
+        description: '?'
+      - name: token
+        in: query
+        required: false
+        schema:
+          type: string
+        description: '?'
+      - name: notoken
+        in: query
+        required: false
+        schema:
+          type: string
+        description: '?'
+      responses:
+        '200':
+          description: Ответ
+          content:
+            text/plain:
+              example: <конфиг для клиента>
+      security:
+      - adminJwt: []
+  /api/admin/mcp-servers/{id}:
+    get:
+      tags:
+      - Admin — MCP-серверы
+      summary: GET /api/admin/mcp-servers/{id}
+      operationId: get__api_admin_mcp_servers_id
+      description: id или name
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: Ответ
+          content:
+            text/plain:
+              example: <McpServerRow>
+      security:
+      - adminJwt: []
+    put:
+      tags:
+      - Admin — MCP-серверы
+      summary: PUT /api/admin/mcp-servers/{id}
+      operationId: put__api_admin_mcp_servers_id
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                name:
+                  type: string
+                  description: ''
+                description:
+                  type: string
+                  description: ''
+                server_type:
+                  type: string
+                  description: ''
+                transport:
+                  type: string
+                  description: ''
+                command:
+                  type: string
+                  description: ''
+                args:
+                  type: string
+                  description: ''
+                env:
+                  type: string
+                  description: ''
+                url:
+                  type: string
+                  description: ''
+                enabled:
+                  type: string
+                  description: ''
+                config:
+                  type: string
+                  description: ''
+      responses:
+        '200':
+          description: Ответ
+          content:
+            text/plain:
+              example: <McpServerRow>
+      security:
+      - adminJwt: []
+    delete:
+      tags:
+      - Admin — MCP-серверы
+      summary: DELETE /api/admin/mcp-servers/{id}
+      operationId: delete__api_admin_mcp_servers_id
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: Пустой ответ
+      security:
+      - adminJwt: []
+  /api/admin/mcp-servers/{id}/restart:
+    post:
+      tags:
+      - Admin — MCP-серверы
+      summary: POST /api/admin/mcp-servers/{id}/restart
+      operationId: post__api_admin_mcp_servers_id_restart
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: Успешный ответ
+          content:
+            application/json:
+              example:
+                id: '...'
+                running: true
+      security:
+      - adminJwt: []
+  /api/admin/mcp-servers/{id}/tools:
+    get:
+      tags:
+      - Admin — MCP-серверы
+      summary: GET /api/admin/mcp-servers/{id}/tools
+      operationId: get__api_admin_mcp_servers_id_tools
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: Успешный ответ
+          content:
+            application/json:
+              example:
+                id: '...'
+                tools: []
+        '502':
+          description: not running
+          content:
+            application/json:
+              example:
+                error: not running
+      security:
+      - adminJwt: []
+  /api/admin/mcp-servers/{id}/stats:
+    get:
+      tags:
+      - Admin — MCP-серверы
+      summary: GET /api/admin/mcp-servers/{id}/stats
+      operationId: get__api_admin_mcp_servers_id_stats
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: Ответ
+          content:
+            text/plain:
+              example: <вывод тулзы stats>
+      security:
+      - adminJwt: []
+  /api/admin/mcp-servers/{id}/reindex:
+    post:
+      tags:
+      - Admin — MCP-серверы
+      summary: POST /api/admin/mcp-servers/{id}/reindex
+      operationId: post__api_admin_mcp_servers_id_reindex
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: Успешный ответ
+          content:
+            application/json:
+              example:
+                job_id: '...'
+      security:
+      - adminJwt: []
+  /api/admin/mcp-servers/reindex/job/{job_id}:
+    get:
+      tags:
+      - Admin — MCP-серверы
+      summary: GET /api/admin/mcp-servers/reindex/job/{job_id}
+      operationId: get__api_admin_mcp_servers_reindex_job_job_id
+      parameters:
+      - name: job_id
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: Успешный ответ
+          content:
+            application/json:
+              example:
+                job_id: '...'
+                server_id: '...'
+                server_name: '...'
+                state: running|done|error
+                progress: 50
+                message: '...'
+                roots: []
+                neighbors: []
+                deleted: []
+                error: null
+                started_at: '...'
+                finished_at: null
+      security:
+      - adminJwt: []
+  /api/admin/skills:
+    get:
+      tags:
+      - Admin — Скиллы серверные
+      summary: GET /api/admin/skills
+      operationId: get__api_admin_skills
+      responses:
+        '200':
+          description: Успешный ответ
+          content:
+            application/json:
+              example:
+              - id: '...'
+                name: '...'
+                description: null
+                instruction: null
+                server_id: null
+                tool_name: '...'
+                tool_schema: '...'
+                category: null
+                version: null
+                enabled: true
+                metadata: null
+                created_at: '...'
+                updated_at: '...'
+      security:
+      - adminJwt: []
+    post:
+      tags:
+      - Admin — Скиллы серверные
+      summary: POST /api/admin/skills
+      operationId: post__api_admin_skills
+      description: Пишет data/skills/<tool_name>/SKILL.md
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                id:
+                  type: string
+                  description: ''
+                name:
+                  type: string
+                  description: ''
+                description:
+                  type: string
+                  description: ''
+                instruction:
+                  type: string
+                  description: ''
+                server_id:
+                  type: string
+                  description: ''
+                tool_name:
+                  type: string
+                  description: ''
+                tool_schema:
+                  type: string
+                  description: ''
+                category:
+                  type: string
+                  description: ''
+                version:
+                  type: string
+                  description: ''
+                enabled: {}
+                metadata:
+                  type: string
+                  description: ''
+              required:
+              - name
+              - tool_name
+              - tool_schema
+      responses:
+        '200':
+          description: Ответ
+          content:
+            text/plain:
+              example: <SkillRow>
+      security:
+      - adminJwt: []
+  /api/admin/skills/{id}:
+    get:
+      tags:
+      - Admin — Скиллы серверные
+      summary: GET /api/admin/skills/{id}
+      operationId: get__api_admin_skills_id
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: Ответ
+          content:
+            text/plain:
+              example: <SkillRow>
+      security:
+      - adminJwt: []
+    put:
+      tags:
+      - Admin — Скиллы серверные
+      summary: PUT /api/admin/skills/{id}
+      operationId: put__api_admin_skills_id
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                name:
+                  type: string
+                  description: ''
+                description:
+                  type: string
+                  description: ''
+                instruction:
+                  type: string
+                  description: ''
+                server_id:
+                  type: string
+                  description: ''
+                tool_name:
+                  type: string
+                  description: ''
+                tool_schema:
+                  type: string
+                  description: ''
+                category:
+                  type: string
+                  description: ''
+                version:
+                  type: string
+                  description: ''
+                enabled:
+                  type: string
+                  description: ''
+                metadata:
+                  type: string
+                  description: ''
+      responses:
+        '200':
+          description: Ответ
+          content:
+            text/plain:
+              example: <SkillRow>
+      security:
+      - adminJwt: []
+    delete:
+      tags:
+      - Admin — Скиллы серверные
+      summary: DELETE /api/admin/skills/{id}
+      operationId: delete__api_admin_skills_id
+      description: Удаляет каталог с диска
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: Пустой ответ
+      security:
+      - adminJwt: []
+  /api/admin/skills/import:
+    post:
+      tags:
+      - Admin — Скиллы серверные
+      summary: POST /api/admin/skills/import
+      operationId: post__api_admin_skills_import
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                dir:
+                  type: string
+                  description: ''
+              required:
+              - dir
+      responses:
+        '200':
+          description: Успешный ответ
+          content:
+            application/json:
+              example:
+                imported: 3
+                skipped: 0
+                errors: []
+      security:
+      - adminJwt: []
+  /api/admin/skills/upload:
+    post:
+      tags:
+      - Admin — Скиллы серверные
+      summary: POST /api/admin/skills/upload
+      operationId: post__api_admin_skills_upload
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                files:
+                  type: array
+                  items:
+                    type: string
+      responses:
+        '200':
+          description: Успешный ответ
+          content:
+            application/json:
+              example:
+                imported: 1
+                skipped: 0
+                errors: []
+      security:
+      - adminJwt: []
+  /api/admin/skills/export:
+    get:
+      tags:
+      - Admin — Скиллы серверные
+      summary: GET /api/admin/skills/export
+      operationId: get__api_admin_skills_export
+      description: Записи под .opencode/skills/
+      responses:
+        '200':
+          description: Ответ
+          content:
+            text/plain:
+              example: <ZIP application/zip>
+      security:
+      - adminJwt: []
+  /api/admin/config-profiles:
+    get:
+      tags:
+      - Admin — Профили конфигов
+      summary: GET /api/admin/config-profiles
+      operationId: get__api_admin_config_profiles
+      responses:
+        '200':
+          description: Успешный ответ
+          content:
+            application/json:
+              example:
+              - id: '...'
+                name: '...'
+                path: '...'
+                active: true
+                parent_id: null
+                last_indexed: null
+                created_at: '...'
+                updated_at: '...'
+      security:
+      - adminJwt: []
+    post:
+      tags:
+      - Admin — Профили конфигов
+      summary: POST /api/admin/config-profiles
+      operationId: post__api_admin_config_profiles
+      description: Триггерит resync_search_servers
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                id:
+                  type: string
+                  description: ''
+                name:
+                  type: string
+                  description: ''
+                path:
+                  type: string
+                  description: ''
+                active: {}
+                parent_id:
+                  type: string
+                  description: ''
+              required:
+              - name
+              - path
+      responses:
+        '200':
+          description: Ответ
+          content:
+            text/plain:
+              example: <ConfigProfileRow>
+        '400':
+          description: parent_id = свой id / не главный профиль
+          content:
+            application/json:
+              example:
+                error: parent_id = свой id / не главный профиль
+      security:
+      - adminJwt: []
+  /api/admin/config-profiles/{id}:
+    get:
+      tags:
+      - Admin — Профили конфигов
+      summary: GET /api/admin/config-profiles/{id}
+      operationId: get__api_admin_config_profiles_id
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: Ответ
+          content:
+            text/plain:
+              example: <ConfigProfileRow>
+      security:
+      - adminJwt: []
+    put:
+      tags:
+      - Admin — Профили конфигов
+      summary: PUT /api/admin/config-profiles/{id}
+      operationId: put__api_admin_config_profiles_id
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                name:
+                  type: string
+                  description: ''
+                path:
+                  type: string
+                  description: ''
+                active:
+                  type: string
+                  description: ''
+                parent_id:
+                  type: string
+                  description: отсутствует=оставить, null=открепить, значение=привязать
+      responses:
+        '200':
+          description: Ответ
+          content:
+            text/plain:
+              example: <ConfigProfileRow>
+      security:
+      - adminJwt: []
+    delete:
+      tags:
+      - Admin — Профили конфигов
+      summary: DELETE /api/admin/config-profiles/{id}
+      operationId: delete__api_admin_config_profiles_id
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: Пустой ответ
+      security:
+      - adminJwt: []
+  /api/admin/client-versions:
+    get:
+      tags:
+      - Admin — Версии и клиенты десктопа
+      summary: GET /api/admin/client-versions
+      operationId: get__api_admin_client_versions
+      responses:
+        '200':
+          description: Успешный ответ
+          content:
+            application/json:
+              example:
+              - id: '...'
+                version: '...'
+                platform: '...'
+                url: '...'
+                checksum: '...'
+                changelog: null
+                required: false
+                created_at: '...'
+      security:
+      - adminJwt: []
+    post:
+      tags:
+      - Admin — Версии и клиенты десктопа
+      summary: POST /api/admin/client-versions
+      operationId: post__api_admin_client_versions
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                id:
+                  type: string
+                  description: ''
+                version:
+                  type: string
+                  description: ''
+                platform:
+                  type: string
+                  description: ''
+                url:
+                  type: string
+                  description: ''
+                checksum:
+                  type: string
+                  description: ''
+                changelog:
+                  type: string
+                  description: ''
+                required: {}
+              required:
+              - version
+              - platform
+              - url
+              - checksum
+      responses:
+        '200':
+          description: Ответ
+          content:
+            text/plain:
+              example: <ClientVersionRow>
+      security:
+      - adminJwt: []
+  /api/admin/client-versions/{id}:
+    get:
+      tags:
+      - Admin — Версии и клиенты десктопа
+      summary: GET /api/admin/client-versions/{id}
+      operationId: get__api_admin_client_versions_id
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: Ответ
+          content:
+            text/plain:
+              example: <ClientVersionRow>
+      security:
+      - adminJwt: []
+    put:
+      tags:
+      - Admin — Версии и клиенты десктопа
+      summary: PUT /api/admin/client-versions/{id}
+      operationId: put__api_admin_client_versions_id
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                version:
+                  type: string
+                  description: ''
+                platform:
+                  type: string
+                  description: ''
+                url:
+                  type: string
+                  description: ''
+                checksum:
+                  type: string
+                  description: ''
+                changelog:
+                  type: string
+                  description: ''
+                required:
+                  type: string
+                  description: ''
+      responses:
+        '200':
+          description: Ответ
+          content:
+            text/plain:
+              example: <ClientVersionRow>
+      security:
+      - adminJwt: []
+    delete:
+      tags:
+      - Admin — Версии и клиенты десктопа
+      summary: DELETE /api/admin/client-versions/{id}
+      operationId: delete__api_admin_client_versions_id
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: Пустой ответ
+      security:
+      - adminJwt: []
+  /api/admin/clients:
+    get:
+      tags:
+      - Admin — Версии и клиенты десктопа
+      summary: GET /api/admin/clients
+      operationId: get__api_admin_clients
+      description: Legacy-реестр клиентов
+      responses:
+        '200':
+          description: Успешный ответ
+          content:
+            application/json:
+              example:
+              - id: '...'
+                name: null
+                version: null
+                last_seen: null
+                config_override: null
+      security:
+      - adminJwt: []
+  /api/admin/bases-published:
+    get:
+      tags:
+      - Admin — Базы 1С (публикации) и пользователи
+      summary: GET /api/admin/bases-published
+      operationId: get__api_admin_bases_published
+      responses:
+        '200':
+          description: Успешный ответ
+          content:
+            application/json:
+              example:
+              - id: '...'
+                name: '...'
+                title: '...'
+                url: '...'
+                enabled: true
+                created_at: '...'
+                updated_at: '...'
+      security:
+      - adminJwt: []
+    post:
+      tags:
+      - Admin — Базы 1С (публикации) и пользователи
+      summary: POST /api/admin/bases-published
+      operationId: post__api_admin_bases_published
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                name:
+                  type: string
+                  description: ''
+                title:
+                  type: string
+                  description: ''
+                url:
+                  type: string
+                  description: '* (http(s)://)'
+                enabled:
+                  type: string
+                  description: ''
+              required:
+              - name
+      responses:
+        '200':
+          description: Ответ
+          content:
+            text/plain:
+              example: <BaseRow>
+        '400':
+          description: пустое имя / кривой URL / дубликат
+          content:
+            application/json:
+              example:
+                error: пустое имя / кривой URL / дубликат
+      security:
+      - adminJwt: []
+  /api/admin/bases-published/{id}:
+    get:
+      tags:
+      - Admin — Базы 1С (публикации) и пользователи
+      summary: GET /api/admin/bases-published/{id}
+      operationId: get__api_admin_bases_published_id
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: Ответ
+          content:
+            text/plain:
+              example: <BaseRow>
+      security:
+      - adminJwt: []
+    put:
+      tags:
+      - Admin — Базы 1С (публикации) и пользователи
+      summary: PUT /api/admin/bases-published/{id}
+      operationId: put__api_admin_bases_published_id
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                name:
+                  type: string
+                  description: ''
+                title:
+                  type: string
+                  description: ''
+                url:
+                  type: string
+                  description: ''
+                enabled:
+                  type: string
+                  description: ''
+      responses:
+        '200':
+          description: Ответ
+          content:
+            text/plain:
+              example: <BaseRow>
+      security:
+      - adminJwt: []
+    delete:
+      tags:
+      - Admin — Базы 1С (публикации) и пользователи
+      summary: DELETE /api/admin/bases-published/{id}
+      operationId: delete__api_admin_bases_published_id
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: Пустой ответ
+      security:
+      - adminJwt: []
+  /api/admin/onec-users:
+    get:
+      tags:
+      - Admin — Базы 1С (публикации) и пользователи
+      summary: GET /api/admin/onec-users
+      operationId: get__api_admin_onec_users
+      responses:
+        '200':
+          description: Успешный ответ
+          content:
+            application/json:
+              example:
+              - id: '...'
+                username: '...'
+                source_base: '...'
+                created_at: '...'
+                updated_at: '...'
+      security:
+      - adminJwt: []
+    delete:
+      tags:
+      - Admin — Базы 1С (публикации) и пользователи
+      summary: DELETE /api/admin/onec-users
+      operationId: delete__api_admin_onec_users
+      responses:
+        '200':
+          description: Успешный ответ
+          content:
+            application/json:
+              example:
+                ok: true
+                deleted: 10
+      security:
+      - adminJwt: []
+  /api/admin/onec-users/sync:
+    post:
+      tags:
+      - Admin — Базы 1С (публикации) и пользователи
+      summary: POST /api/admin/onec-users/sync
+      operationId: post__api_admin_onec_users_sync
+      description: Обход enabled-баз через get_users; Basic из .env агента
+      responses:
+        '200':
+          description: Успешный ответ
+          content:
+            application/json:
+              example:
+                ok: true
+                bases_processed: 2
+                new_users_added: 5
+                errors: []
+        '400':
+          description: нет MCP_ONEC_USERNAME/PASSWORD
+          content:
+            application/json:
+              example:
+                error: нет MCP_ONEC_USERNAME/PASSWORD
+      security:
+      - adminJwt: []
+  /api/admin/onec-users/{id}:
+    delete:
+      tags:
+      - Admin — Базы 1С (публикации) и пользователи
+      summary: DELETE /api/admin/onec-users/{id}
+      operationId: delete__api_admin_onec_users_id
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: Успешный ответ
+          content:
+            application/json:
+              example:
+                ok: true
+                id: '...'
+      security:
+      - adminJwt: []
+  /api/admin/app/overview:
+    get:
+      tags:
+      - Admin — Приложение (десктоп-клиент)
+      summary: GET /api/admin/app/overview
+      operationId: get__api_admin_app_overview
+      responses:
+        '200':
+          description: Успешный ответ
+          content:
+            application/json:
+              example:
+                releases: []
+                clients: []
+                settings: {}
+      security:
+      - adminJwt: []
+  /api/admin/app/releases:
+    get:
+      tags:
+      - Admin — Приложение (десктоп-клиент)
+      summary: GET /api/admin/app/releases
+      operationId: get__api_admin_app_releases
+      responses:
+        '200':
+          description: Успешный ответ
+          content:
+            application/json:
+              example:
+              - id: 1
+                version: '...'
+                platform: '...'
+                arch: '...'
+                channel: '...'
+                file_name: '...'
+                original_name: '...'
+                signature: null
+                sha256: null
+                size: 0
+                notes: null
+                required: false
+                published: true
+                downloads: 0
+                created_by: '...'
+                created_at: '...'
+      security:
+      - adminJwt: []
+    post:
+      tags:
+      - Admin — Приложение (десктоп-клиент)
+      summary: POST /api/admin/app/releases
+      operationId: post__api_admin_app_releases
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                file:
+                  type: string
+                  description: <инсталлятор>
+                sig:
+                  type: string
+                  description: <или meta.signature>
+                meta:
+                  type: string
+                  description: '{version*, platform*, arch*, channel?, notes?, required?, published?}'
+      responses:
+        '200':
+          description: Ответ
+          content:
+            text/plain:
+              example: <ReleaseRow>
+      security:
+      - adminJwt: []
+  /api/admin/app/releases/{id}:
+    get:
+      tags:
+      - Admin — Приложение (десктоп-клиент)
+      summary: GET /api/admin/app/releases/{id}
+      operationId: get__api_admin_app_releases_id
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: Ответ
+          content:
+            text/plain:
+              example: <ReleaseRow>
+      security:
+      - adminJwt: []
+    put:
+      tags:
+      - Admin — Приложение (десктоп-клиент)
+      summary: PUT /api/admin/app/releases/{id}
+      operationId: put__api_admin_app_releases_id
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                notes:
+                  type: string
+                  description: ''
+                required:
+                  type: string
+                  description: ''
+                published:
+                  type: string
+                  description: ''
+                signature:
+                  type: string
+                  description: ''
+      responses:
+        '200':
+          description: Ответ
+          content:
+            text/plain:
+              example: <ReleaseRow>
+      security:
+      - adminJwt: []
+    delete:
+      tags:
+      - Admin — Приложение (десктоп-клиент)
+      summary: DELETE /api/admin/app/releases/{id}
+      operationId: delete__api_admin_app_releases_id
+      description: Удаляет запись и файл
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: Пустой ответ
+      security:
+      - adminJwt: []
+  /api/admin/app/releases/{id}/publish:
+    post:
+      tags:
+      - Admin — Приложение (десктоп-клиент)
+      summary: POST /api/admin/app/releases/{id}/publish
+      operationId: post__api_admin_app_releases_id_publish
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                published: {}
+      responses:
+        '200':
+          description: Успешный ответ
+          content:
+            application/json:
+              example:
+                ok: true
+      security:
+      - adminJwt: []
+  /api/admin/app/clients:
+    get:
+      tags:
+      - Admin — Приложение (десктоп-клиент)
+      summary: GET /api/admin/app/clients
+      operationId: get__api_admin_app_clients
+      responses:
+        '200':
+          description: Успешный ответ
+          content:
+            application/json:
+              example:
+              - client_id: '...'
+                version: '...'
+                platform: '...'
+                hostname: '...'
+                user_name: '...'
+                last_seen_at: '...'
+      security:
+      - adminJwt: []
+    post:
+      tags:
+      - Admin — Приложение (десктоп-клиент)
+      summary: POST /api/admin/app/clients
+      operationId: post__api_admin_app_clients
+      description: Очистить реестр
+      responses:
+        '200':
+          description: Успешный ответ
+          content:
+            application/json:
+              example:
+                ok: true
+      security:
+      - adminJwt: []
+  /api/admin/app/settings:
+    get:
+      tags:
+      - Admin — Приложение (десктоп-клиент)
+      summary: GET /api/admin/app/settings
+      operationId: get__api_admin_app_settings
+      responses:
+        '200':
+          description: Успешный ответ
+          content:
+            application/json:
+              example:
+                enabled: false
+                base_url: '...'
+                channel: stable
+                require_signature: false
+                pubkey: null
+      security:
+      - adminJwt: []
+    put:
+      tags:
+      - Admin — Приложение (десктоп-клиент)
+      summary: PUT /api/admin/app/settings
+      operationId: put__api_admin_app_settings
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                enabled:
+                  type: string
+                  description: ''
+                base_url:
+                  type: string
+                  description: ''
+                channel:
+                  type: string
+                  description: ''
+                require_signature:
+                  type: string
+                  description: ''
+                pubkey:
+                  type: string
+                  description: ''
+      responses:
+        '200':
+          description: Ответ
+          content:
+            text/plain:
+              example: <settings>
+      security:
+      - adminJwt: []
+  /api/admin/app/update-preview:
+    get:
+      tags:
+      - Admin — Приложение (десктоп-клиент)
+      summary: GET /api/admin/app/update-preview
+      operationId: get__api_admin_app_update_preview
+      parameters:
+      - name: version
+        in: query
+        required: false
+        schema:
+          type: string
+        description: '?'
+      - name: platform
+        in: query
+        required: false
+        schema:
+          type: string
+        description: '?'
+      - name: arch
+        in: query
+        required: false
+        schema:
+          type: string
+        description: '?'
+      - name: channel
+        in: query
+        required: false
+        schema:
+          type: string
+        description: '?'
+      responses:
+        '200':
+          description: Успешный ответ
+          content:
+            application/json:
+              example:
+                status: 200
+                body: {}
+      security:
+      - adminJwt: []
+  /api/admin/app/bug-reports:
+    get:
+      tags:
+      - Admin — Приложение (десктоп-клиент)
+      summary: GET /api/admin/app/bug-reports
+      operationId: get__api_admin_app_bug_reports
+      parameters:
+      - name: status
+        in: query
+        required: false
+        schema:
+          type: string
+        description: new|in_progress|resolved|closed|wontfix?
+      - name: search
+        in: query
+        required: false
+        schema:
+          type: string
+        description: '?'
+      - name: limit
+        in: query
+        required: false
+        schema:
+          type: string
+        description: ≤1000, дефолт 200?
+      responses:
+        '200':
+          description: Успешный ответ
+          content:
+            application/json:
+              example:
+                reports: []
+                counts:
+                  new: 0
+      security:
+      - adminJwt: []
+  /api/admin/app/bug-reports/{id}:
+    get:
+      tags:
+      - Admin — Приложение (десктоп-клиент)
+      summary: GET /api/admin/app/bug-reports/{id}
+      operationId: get__api_admin_app_bug_reports_id
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: Успешный ответ
+          content:
+            application/json:
+              example:
+                report: {}
+                client: null
+      security:
+      - adminJwt: []
+    put:
+      tags:
+      - Admin — Приложение (десктоп-клиент)
+      summary: PUT /api/admin/app/bug-reports/{id}
+      operationId: put__api_admin_app_bug_reports_id
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                status:
+                  type: string
+                  description: ''
+              required:
+              - status
+      responses:
+        '200':
+          description: Ответ
+          content:
+            text/plain:
+              example: <report>
+        '400':
+          description: неизвестный статус
+          content:
+            application/json:
+              example:
+                error: неизвестный статус
+      security:
+      - adminJwt: []
+    delete:
+      tags:
+      - Admin — Приложение (десктоп-клиент)
+      summary: DELETE /api/admin/app/bug-reports/{id}
+      operationId: delete__api_admin_app_bug_reports_id
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: Успешный ответ
+          content:
+            application/json:
+              example:
+                ok: true
+      security:
+      - adminJwt: []
+  /api/admin/app/bug-reports/clear:
+    post:
+      tags:
+      - Admin — Приложение (десктоп-клиент)
+      summary: POST /api/admin/app/bug-reports/clear
+      operationId: post__api_admin_app_bug_reports_clear
+      responses:
+        '200':
+          description: Успешный ответ
+          content:
+            application/json:
+              example:
+                ok: true
+                deleted: 3
+      security:
+      - adminJwt: []
+  /api/admin/app/bug-reports/{id}/files/{name}:
+    get:
+      tags:
+      - Admin — Приложение (десктоп-клиент)
+      summary: GET /api/admin/app/bug-reports/{id}/files/{name}
+      operationId: get__api_admin_app_bug_reports_id_files_name
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: name
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: Ответ
+          content:
+            text/plain:
+              example: <байты вложения>
+      security:
+      - adminJwt: []
+  /api/admin/model-providers:
+    get:
+      tags:
+      - Admin — Провайдеры моделей
+      summary: GET /api/admin/model-providers
+      operationId: get__api_admin_model_providers
+      description: Ключ никогда не возвращается
+      responses:
+        '200':
+          description: Успешный ответ
+          content:
+            application/json:
+              example:
+              - id: '...'
+                name: '...'
+                base_url: '...'
+                api_key_set: true
+                models:
+                - '...'
+                enabled: true
+                is_default: false
+                created_at: '...'
+                updated_at: '...'
+      security:
+      - adminJwt: []
+    post:
+      tags:
+      - Admin — Провайдеры моделей
+      summary: POST /api/admin/model-providers
+      operationId: post__api_admin_model_providers
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                name:
+                  type: string
+                  description: ''
+                base_url:
+                  type: string
+                  description: '* (http...)'
+                api_key:
+                  type: string
+                  description: ''
+                models:
+                  type: string
+                  description: '[массив] или "a, b"'
+                enabled:
+                  type: string
+                  description: ''
+                is_default:
+                  type: string
+                  description: ''
+              required:
+              - name
+      responses:
+        '200':
+          description: Ответ
+          content:
+            text/plain:
+              example: <ProviderRow>
+      security:
+      - adminJwt: []
+  /api/admin/model-providers/options:
+    get:
+      tags:
+      - Admin — Провайдеры моделей
+      summary: GET /api/admin/model-providers/options
+      operationId: get__api_admin_model_providers_options
+      responses:
+        '200':
+          description: Успешный ответ
+          content:
+            application/json:
+              example:
+                providers:
+                - name: '...'
+                  default_model: '...'
+                  models: []
+                  is_default: false
+      security:
+      - adminJwt: []
+      x-rbac-section: __agent_files_any
+  /api/admin/model-providers/probe:
+    post:
+      tags:
+      - Admin — Провайдеры моделей
+      summary: POST /api/admin/model-providers/probe
+      operationId: post__api_admin_model_providers_probe
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                base_url:
+                  type: string
+                  description: ''
+                api_key:
+                  type: string
+                  description: ''
+              required:
+              - base_url
+      responses:
+        '200':
+          description: Успешный ответ
+          content:
+            application/json:
+              example:
+                ok: true
+                models: []
+      security:
+      - adminJwt: []
+  /api/admin/model-providers/{id}:
+    get:
+      tags:
+      - Admin — Провайдеры моделей
+      summary: GET /api/admin/model-providers/{id}
+      operationId: get__api_admin_model_providers_id
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: Ответ
+          content:
+            text/plain:
+              example: <ProviderRow>
+      security:
+      - adminJwt: []
+    put:
+      tags:
+      - Admin — Провайдеры моделей
+      summary: PUT /api/admin/model-providers/{id}
+      operationId: put__api_admin_model_providers_id
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                name:
+                  type: string
+                  description: ''
+                base_url:
+                  type: string
+                  description: ''
+                api_key:
+                  type: string
+                  description: пустой=оставить
+                models:
+                  type: string
+                  description: ''
+                enabled:
+                  type: string
+                  description: ''
+                is_default:
+                  type: string
+                  description: ''
+      responses:
+        '200':
+          description: Ответ
+          content:
+            text/plain:
+              example: <ProviderRow>
+      security:
+      - adminJwt: []
+    delete:
+      tags:
+      - Admin — Провайдеры моделей
+      summary: DELETE /api/admin/model-providers/{id}
+      operationId: delete__api_admin_model_providers_id
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: Пустой ответ
+      security:
+      - adminJwt: []
+  /api/admin/model-providers/{id}/probe:
+    post:
+      tags:
+      - Admin — Провайдеры моделей
+      summary: POST /api/admin/model-providers/{id}/probe
+      operationId: post__api_admin_model_providers_id_probe
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: Успешный ответ
+          content:
+            application/json:
+              example:
+                ok: true
+                models: []
+      security:
+      - adminJwt: []
+  /api/admin/agent-files:
+    get:
+      tags:
+      - Admin — Agent Studio (файлы агентов)
+      summary: GET /api/admin/agent-files
+      operationId: get__api_admin_agent_files
+      responses:
+        '200':
+          description: Успешный ответ
+          content:
+            application/json:
+              example:
+                root: '...'
+                root_exists: true
+                agents: []
+                skills: []
+                patterns: []
+      security:
+      - adminJwt: []
+      x-rbac-section: __agent_files_any
+  /api/admin/agent-files/tools:
+    get:
+      tags:
+      - Admin — Agent Studio (файлы агентов)
+      summary: GET /api/admin/agent-files/tools
+      operationId: get__api_admin_agent_files_tools
+      responses:
+        '200':
+          description: Успешный ответ
+          content:
+            application/json:
+              example:
+              - tool1
+              - tool2
+      security:
+      - adminJwt: []
+      x-rbac-section: __agent_files_any
+  /api/admin/agent-files/mcp-options:
+    get:
+      tags:
+      - Admin — Agent Studio (файлы агентов)
+      summary: GET /api/admin/agent-files/mcp-options
+      operationId: get__api_admin_agent_files_mcp_options
+      responses:
+        '200':
+          description: Успешный ответ
+          content:
+            application/json:
+              example:
+                servers:
+                - name: '...'
+                  running: true
+      security:
+      - adminJwt: []
+      x-rbac-section: __agent_files_any
+  /api/admin/agent-files/base-users:
+    get:
+      tags:
+      - Admin — Agent Studio (файлы агентов)
+      summary: GET /api/admin/agent-files/base-users
+      operationId: get__api_admin_agent_files_base_users
+      parameters:
+      - name: base
+        in: query
+        required: false
+        schema:
+          type: string
+        description: '?'
+      responses:
+        '200':
+          description: Успешный ответ
+          content:
+            application/json:
+              example:
+                base: '...'
+                cached: false
+                users: []
+      security:
+      - adminJwt: []
+      x-rbac-section: agent-agents
+  /api/admin/agent-files/agents:
+    post:
+      tags:
+      - Admin — Agent Studio (файлы агентов)
+      summary: POST /api/admin/agent-files/agents
+      operationId: post__api_admin_agent_files_agents
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                name:
+                  type: string
+                  description: '* (^[a-z0-9-]+$, ≤64)'
+                title:
+                  type: string
+                  description: ''
+                description:
+                  type: string
+                  description: ''
+                tools:
+                  type: string
+                  description: '[]'
+                skills:
+                  type: string
+                  description: '[]'
+                mcp:
+                  type: string
+                  description: '[]'
+                restricted:
+                  type: string
+                  description: ''
+                bases:
+                  type: string
+                  description: '[]'
+                users:
+                  type: string
+                  description: '[]'
+                model:
+                  type: string
+                  description: ''
+                provider:
+                  type: string
+                  description: ''
+                body:
+                  type: string
+                  description: ''
+              required:
+              - body
+      responses:
+        '200':
+          description: Ответ
+          content:
+            text/plain:
+              example: <agent>
+      security:
+      - adminJwt: []
+      x-rbac-section: agent-agents
+  /api/admin/agent-files/agents/{name}:
+    put:
+      tags:
+      - Admin — Agent Studio (файлы агентов)
+      summary: PUT /api/admin/agent-files/agents/{name}
+      operationId: put__api_admin_agent_files_agents_name
+      parameters:
+      - name: name
+        in: path
+        required: true
+        schema:
+          type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              description: <то же>
+      responses:
+        '200':
+          description: Ответ
+          content:
+            text/plain:
+              example: <agent>
+      security:
+      - adminJwt: []
+      x-rbac-section: agent-agents
+    delete:
+      tags:
+      - Admin — Agent Studio (файлы агентов)
+      summary: DELETE /api/admin/agent-files/agents/{name}
+      operationId: delete__api_admin_agent_files_agents_name
+      parameters:
+      - name: name
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: Пустой ответ
+      security:
+      - adminJwt: []
+      x-rbac-section: agent-agents
+  /api/admin/agent-files/skills:
+    post:
+      tags:
+      - Admin — Agent Studio (файлы агентов)
+      summary: POST /api/admin/agent-files/skills
+      operationId: post__api_admin_agent_files_skills
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                name:
+                  type: string
+                  description: ''
+                description:
+                  type: string
+                  description: ''
+                tools:
+                  type: string
+                  description: '[]'
+                body:
+                  type: string
+                  description: ''
+              required:
+              - name
+              - body
+      responses:
+        '200':
+          description: Ответ
+          content:
+            text/plain:
+              example: <skill>
+      security:
+      - adminJwt: []
+      x-rbac-section: agent-skills
+  /api/admin/agent-files/skills/{name}:
+    put:
+      tags:
+      - Admin — Agent Studio (файлы агентов)
+      summary: PUT /api/admin/agent-files/skills/{name}
+      operationId: put__api_admin_agent_files_skills_name
+      parameters:
+      - name: name
+        in: path
+        required: true
+        schema:
+          type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              description: <то же>
+      responses:
+        '200':
+          description: Ответ
+          content:
+            text/plain:
+              example: <skill>
+      security:
+      - adminJwt: []
+      x-rbac-section: agent-skills
+    delete:
+      tags:
+      - Admin — Agent Studio (файлы агентов)
+      summary: DELETE /api/admin/agent-files/skills/{name}
+      operationId: delete__api_admin_agent_files_skills_name
+      parameters:
+      - name: name
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: Пустой ответ
+      security:
+      - adminJwt: []
+      x-rbac-section: agent-skills
+  /api/admin/agent-files/patterns:
+    post:
+      tags:
+      - Admin — Agent Studio (файлы агентов)
+      summary: POST /api/admin/agent-files/patterns
+      operationId: post__api_admin_agent_files_patterns
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                name:
+                  type: string
+                  description: ''
+                description:
+                  type: string
+                  description: ''
+                body:
+                  type: string
+                  description: ''
+              required:
+              - name
+              - body
+      responses:
+        '200':
+          description: Ответ
+          content:
+            text/plain:
+              example: <pattern>
+      security:
+      - adminJwt: []
+      x-rbac-section: agent-patterns
+  /api/admin/agent-files/patterns/{name}:
+    put:
+      tags:
+      - Admin — Agent Studio (файлы агентов)
+      summary: PUT /api/admin/agent-files/patterns/{name}
+      operationId: put__api_admin_agent_files_patterns_name
+      parameters:
+      - name: name
+        in: path
+        required: true
+        schema:
+          type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              description: <то же>
+      responses:
+        '200':
+          description: Ответ
+          content:
+            text/plain:
+              example: <pattern>
+      security:
+      - adminJwt: []
+      x-rbac-section: agent-patterns
+    delete:
+      tags:
+      - Admin — Agent Studio (файлы агентов)
+      summary: DELETE /api/admin/agent-files/patterns/{name}
+      operationId: delete__api_admin_agent_files_patterns_name
+      parameters:
+      - name: name
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: Пустой ответ
+      security:
+      - adminJwt: []
+      x-rbac-section: agent-patterns
+  /api/admin/agent-files/patterns/{name}/toggle:
+    post:
+      tags:
+      - Admin — Agent Studio (файлы агентов)
+      summary: POST /api/admin/agent-files/patterns/{name}/toggle
+      operationId: post__api_admin_agent_files_patterns_name_toggle
+      parameters:
+      - name: name
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: Ответ
+          content:
+            text/plain:
+              example: <PatternItem>
+      security:
+      - adminJwt: []
+      x-rbac-section: agent-patterns
+  /api/admin/agent-changes:
+    get:
+      tags:
+      - Admin — История правок агентов
+      summary: GET /api/admin/agent-changes
+      operationId: get__api_admin_agent_changes
+      parameters:
+      - name: user_id
+        in: query
+        required: false
+        schema:
+          type: string
+        description: '?'
+      - name: entity_type
+        in: query
+        required: false
+        schema:
+          type: string
+        description: agent|skill|pattern?
+      - name: entity_name
+        in: query
+        required: false
+        schema:
+          type: string
+        description: LIKE?
+      - name: action
+        in: query
+        required: false
+        schema:
+          type: string
+        description: create|update|delete|revert?
+      - name: from
+        in: query
+        required: false
+        schema:
+          type: string
+        description: ISO?
+      - name: to
+        in: query
+        required: false
+        schema:
+          type: string
+        description: ISO?
+      - name: limit
+        in: query
+        required: false
+        schema:
+          type: string
+        description: ≤200, дефолт 50?
+      - name: offset
+        in: query
+        required: false
+        schema:
+          type: string
+        description: '?'
+      responses:
+        '200':
+          description: Успешный ответ
+          content:
+            application/json:
+              example:
+                items:
+                - id: 1
+                  timestamp: '...'
+                  user_id: '...'
+                  username: '...'
+                  entity_type: agent
+                  entity_name: '...'
+                  action: update
+                  git_commit_hash: '...'
+                  diff_summary: '...'
+                total: 1
+      security:
+      - adminJwt: []
+  /api/admin/agent-changes/distinct:
+    get:
+      tags:
+      - Admin — История правок агентов
+      summary: GET /api/admin/agent-changes/distinct
+      operationId: get__api_admin_agent_changes_distinct
+      responses:
+        '200':
+          description: Успешный ответ
+          content:
+            application/json:
+              example:
+                users:
+                - '...'
+                entities:
+                - - agent
+                  - '...'
+      security:
+      - adminJwt: []
+  /api/admin/agent-changes/{id}/diff:
+    get:
+      tags:
+      - Admin — История правок агентов
+      summary: GET /api/admin/agent-changes/{id}/diff
+      operationId: get__api_admin_agent_changes_id_diff
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: Успешный ответ
+          content:
+            application/json:
+              example:
+                commit: '...'
+                diff: unified diff
+      security:
+      - adminJwt: []
+  /api/admin/agent-changes/{id}/revert:
+    post:
+      tags:
+      - Admin — История правок агентов
+      summary: POST /api/admin/agent-changes/{id}/revert
+      operationId: post__api_admin_agent_changes_id_revert
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: Успешный ответ
+          content:
+            application/json:
+              example:
+                ok: true
+                commit: '...'
+      security:
+      - adminJwt: []
+  /api/admin/agent-changes/purge:
+    delete:
+      tags:
+      - Admin — История правок агентов
+      summary: DELETE /api/admin/agent-changes/purge
+      operationId: delete__api_admin_agent_changes_purge
+      parameters:
+      - name: days
+        in: query
+        required: false
+        schema:
+          type: string
+        description: 1..365, дефолт 30?
+      responses:
+        '200':
+          description: Успешный ответ
+          content:
+            application/json:
+              example:
+                ok: true
+                deleted: 5
+      security:
+      - adminJwt: []
+  /api/admin/agent-backend/status:
+    get:
+      tags:
+      - Admin — Agent Backend (Python)
+      summary: GET /api/admin/agent-backend/status
+      operationId: get__api_admin_agent_backend_status
+      responses:
+        '200':
+          description: Успешный ответ
+          content:
+            application/json:
+              example:
+                services: []
+                profiles: []
+                backend_url: '...'
+                project_root: '...'
+      security:
+      - adminJwt: []
+      x-rbac-section: agent-backend
+  /api/admin/agent-backend/up|stop|restart:
+    post:
+      tags:
+      - Admin — Agent Backend (Python)
+      summary: POST /api/admin/agent-backend/up|stop|restart
+      operationId: post__api_admin_agent_backend_up|stop|restart
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                services:
+                  type: string
+                  description: allowlist postgres,backend,tei,mcp-proxy
+                profiles:
+                  type: string
+                  description: rag,onec
+      responses:
+        '200':
+          description: Ответ
+          content:
+            text/plain:
+              example: <compose result>
+        '400':
+          description: чужое имя
+          content:
+            application/json:
+              example:
+                error: чужое имя
+      security:
+      - adminJwt: []
+      x-rbac-section: agent-backend
+  /api/admin/agent-backend/logs:
+    get:
+      tags:
+      - Admin — Agent Backend (Python)
+      summary: GET /api/admin/agent-backend/logs
+      operationId: get__api_admin_agent_backend_logs
+      parameters:
+      - name: service
+        in: query
+        required: false
+        schema:
+          type: string
+        description: '?'
+      - name: tail
+        in: query
+        required: false
+        schema:
+          type: string
+        description: 1..2000, дефолт 200?
+      - name: timestamps
+        in: query
+        required: false
+        schema:
+          type: string
+        description: '?'
+      - name: grep
+        in: query
+        required: false
+        schema:
+          type: string
+        description: '?'
+      responses:
+        '200':
+          description: Ответ
+          content:
+            text/plain:
+              example: <compose logs>
+      security:
+      - adminJwt: []
+      x-rbac-section: agent-backend
+  /api/admin/agent-backend/env:
+    get:
+      tags:
+      - Admin — Agent Backend (Python)
+      summary: GET /api/admin/agent-backend/env
+      operationId: get__api_admin_agent_backend_env
+      responses:
+        '200':
+          description: Успешный ответ
+          content:
+            application/json:
+              example:
+              - key: '...'
+                value: '*** или строка|null'
+                masked: true
+                present: true
+      security:
+      - adminJwt: []
+      x-rbac-section: env
+    put:
+      tags:
+      - Admin — Agent Backend (Python)
+      summary: PUT /api/admin/agent-backend/env
+      operationId: put__api_admin_agent_backend_env
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              description: <запись .env по allowlist 32 ключей>
+      responses:
+        '200':
+          description: Ответ
+          content:
+            text/plain:
+              example: <entries>
+      security:
+      - adminJwt: []
+      x-rbac-section: env
+  /api/admin/agent-backend/live/agents|skills|tools:
+    get:
+      tags:
+      - Admin — Agent Backend (Python)
+      summary: GET /api/admin/agent-backend/live/agents|skills|tools
+      operationId: get__api_admin_agent_backend_live_agents|skills|tools
+      parameters:
+      - name: agent
+        in: query
+        required: false
+        schema:
+          type: string
+        description: '? (skills)'
+      - name: base_url
+        in: query
+        required: false
+        schema:
+          type: string
+        description: '? (tools)'
+      responses:
+        '200':
+          description: Успешный ответ
+          content:
+            application/json:
+              example:
+                reachable: true
+                data: {}
+      security:
+      - adminJwt: []
+      x-rbac-section: __agent_files_any
+  /api/admin/agent-backend/live/onec-tools:
+    get:
+      tags:
+      - Admin — Agent Backend (Python)
+      summary: GET /api/admin/agent-backend/live/onec-tools
+      operationId: get__api_admin_agent_backend_live_onec_tools
+      responses:
+        '200':
+          description: Успешный ответ
+          content:
+            application/json:
+              example:
+                ok: true
+                url: '...'
+                tools_count: 5
+      security:
+      - adminJwt: []
+      x-rbac-section: __agent_files_any
+  /api/admin/agent-backend/bases:
+    get:
+      tags:
+      - Admin — Agent Backend (Python)
+      summary: GET /api/admin/agent-backend/bases
+      operationId: get__api_admin_agent_backend_bases
+      responses:
+        '200':
+          description: Успешный ответ
+          content:
+            application/json:
+              example:
+                source: bases.conf|env
+                bases:
+                - name: '...'
+                  url: '...'
+      security:
+      - adminJwt: []
+      x-rbac-section: bases1c
+    put:
+      tags:
+      - Admin — Agent Backend (Python)
+      summary: PUT /api/admin/agent-backend/bases
+      operationId: put__api_admin_agent_backend_bases
+      description: Hot-reload ≤2с
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                name:
+                  type: string
+                  description: '* (латиница/цифры/_)'
+                url:
+                  type: string
+                  description: '* (http(s)://)'
+      responses:
+        '200':
+          description: Ответ
+          content:
+            text/plain:
+              example: <ok>
+      security:
+      - adminJwt: []
+      x-rbac-section: bases1c
+  /api/admin/agent-backend/bases/{old_name}:
+    put:
+      tags:
+      - Admin — Agent Backend (Python)
+      summary: PUT /api/admin/agent-backend/bases/{old_name}
+      operationId: put__api_admin_agent_backend_bases_old_name
+      parameters:
+      - name: old_name
+        in: path
+        required: true
+        schema:
+          type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                name:
+                  type: string
+                  description: ''
+                url:
+                  type: string
+                  description: ''
+              required:
+              - name
+              - url
+      responses:
+        '200':
+          description: Ответ
+          content:
+            text/plain:
+              example: <ok>
+      security:
+      - adminJwt: []
+      x-rbac-section: bases1c
+  /api/admin/agent-backend/bases/{name}:
+    delete:
+      tags:
+      - Admin — Agent Backend (Python)
+      summary: DELETE /api/admin/agent-backend/bases/{name}
+      operationId: delete__api_admin_agent_backend_bases_name
+      parameters:
+      - name: name
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: Ответ
+          content:
+            text/plain:
+              example: <ok>
+        '400':
+          description: нет такой
+          content:
+            application/json:
+              example:
+                error: нет такой
+      security:
+      - adminJwt: []
+      x-rbac-section: bases1c
+  /api/admin/agent-backend/search-maps:
+    get:
+      tags:
+      - Admin — Agent Backend (Python)
+      summary: GET /api/admin/agent-backend/search-maps
+      operationId: get__api_admin_agent_backend_search_maps
+      responses:
+        '200':
+          description: Ответ
+          content:
+            text/plain:
+              example: <search-мапа>
+      security:
+      - adminJwt: []
+      x-rbac-section: bases1c
+  /api/admin/agent-backend/search-maps/{key}:
+    put:
+      tags:
+      - Admin — Agent Backend (Python)
+      summary: PUT /api/admin/agent-backend/search-maps/{key}
+      operationId: put__api_admin_agent_backend_search_maps_key
+      parameters:
+      - name: key
+        in: path
+        required: true
+        schema:
+          type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              description: <запись>
+      responses:
+        '200':
+          description: Ответ
+          content:
+            text/plain:
+              example: <ok>
+      security:
+      - adminJwt: []
+      x-rbac-section: bases1c
+    delete:
+      tags:
+      - Admin — Agent Backend (Python)
+      summary: DELETE /api/admin/agent-backend/search-maps/{key}
+      operationId: delete__api_admin_agent_backend_search_maps_key
+      parameters:
+      - name: key
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: Ответ
+          content:
+            text/plain:
+              example: <ok>
+      security:
+      - adminJwt: []
+      x-rbac-section: bases1c
+  /api/admin/agent-backend/search-maps/convert:
+    post:
+      tags:
+      - Admin — Agent Backend (Python)
+      summary: POST /api/admin/agent-backend/search-maps/convert
+      operationId: post__api_admin_agent_backend_search_maps_convert
+      responses:
+        '200':
+          description: Ответ
+          content:
+            text/plain:
+              example: <ok>
+      security:
+      - adminJwt: []
+      x-rbac-section: bases1c
+  /api/admin/agent-backend/stats/requests|summary|distinct:
+    get:
+      tags:
+      - Admin — Agent Backend (Python)
+      summary: GET /api/admin/agent-backend/stats/requests|summary|distinct
+      operationId: get__api_admin_agent_backend_stats_requests|summary|distinct
+      parameters:
+      - name: user_id
+        in: query
+        required: false
+        schema:
+          type: string
+        description: '?'
+      - name: base_name
+        in: query
+        required: false
+        schema:
+          type: string
+        description: '?'
+      - name: agent
+        in: query
+        required: false
+        schema:
+          type: string
+        description: '?'
+      - name: skill
+        in: query
+        required: false
+        schema:
+          type: string
+        description: '?'
+      - name: status
+        in: query
+        required: false
+        schema:
+          type: string
+        description: '?'
+      - name: from
+        in: query
+        required: false
+        schema:
+          type: string
+        description: '?'
+      - name: to
+        in: query
+        required: false
+        schema:
+          type: string
+        description: '?'
+      - name: limit
+        in: query
+        required: false
+        schema:
+          type: string
+        description: '?'
+      - name: offset
+        in: query
+        required: false
+        schema:
+          type: string
+        description: '?'
+      responses:
+        '200':
+          description: Успешный ответ
+          content:
+            application/json:
+              example:
+                ok: true
+                data: {}
+      security:
+      - adminJwt: []
+      x-rbac-section: dashboard
+  /api/admin/agent-backend/sessions:
+    get:
+      tags:
+      - Admin — Agent Backend (Python)
+      summary: GET /api/admin/agent-backend/sessions
+      operationId: get__api_admin_agent_backend_sessions
+      responses:
+        '200':
+          description: Ответ
+          content:
+            text/plain:
+              example: <прокси сессий>
+      security:
+      - adminJwt: []
+      x-rbac-section: agent-backend
+  /api/admin/agent-backend/sessions/{session_id}/messages|rounds|stats:
+    get:
+      tags:
+      - Admin — Agent Backend (Python)
+      summary: GET /api/admin/agent-backend/sessions/{session_id}/messages|rounds|stats
+      operationId: get__api_admin_agent_backend_sessions_session_id_messages|rounds|stats
+      parameters:
+      - name: session_id
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: Ответ
+          content:
+            text/plain:
+              example: <прокси>
+      security:
+      - adminJwt: []
+      x-rbac-section: agent-backend
+  /api/admin/agent-backend/rag/status:
+    get:
+      tags:
+      - Admin — Agent Backend (Python)
+      summary: GET /api/admin/agent-backend/rag/status
+      operationId: get__api_admin_agent_backend_rag_status
+      responses:
+        '200':
+          description: Ответ
+          content:
+            text/plain:
+              example: <состояние корпуса>
+      security:
+      - adminJwt: []
+      x-rbac-section: agent-rag
+  /api/admin/agent-backend/rag/documents:
+    get:
+      tags:
+      - Admin — Agent Backend (Python)
+      summary: GET /api/admin/agent-backend/rag/documents
+      operationId: get__api_admin_agent_backend_rag_documents
+      parameters:
+      - name: q
+        in: query
+        required: false
+        schema:
+          type: string
+        description: '?'
+      - name: collection
+        in: query
+        required: false
+        schema:
+          type: string
+        description: '?'
+      - name: limit
+        in: query
+        required: false
+        schema:
+          type: string
+        description: '?'
+      - name: offset
+        in: query
+        required: false
+        schema:
+          type: string
+        description: '?'
+      responses:
+        '200':
+          description: Ответ
+          content:
+            text/plain:
+              example: <документы с чанками>
+      security:
+      - adminJwt: []
+      x-rbac-section: agent-rag
+    post:
+      tags:
+      - Admin — Agent Backend (Python)
+      summary: POST /api/admin/agent-backend/rag/documents
+      operationId: post__api_admin_agent_backend_rag_documents
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                title:
+                  type: string
+                  description: ''
+                content:
+                  type: string
+                  description: ''
+                collection:
+                  type: string
+                  description: ''
+                access_profile:
+                  type: string
+                  description: ''
+                agent_name:
+                  type: string
+                  description: ''
+                filename:
+                  type: string
+                  description: ''
+              required:
+              - title
+              - content
+      responses:
+        '200':
+          description: Ответ
+          content:
+            text/plain:
+              example: <документ>
+      security:
+      - adminJwt: []
+      x-rbac-section: agent-rag
+  /api/admin/agent-backend/rag/documents/{id}:
+    get:
+      tags:
+      - Admin — Agent Backend (Python)
+      summary: GET /api/admin/agent-backend/rag/documents/{id}
+      operationId: get__api_admin_agent_backend_rag_documents_id
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: Ответ
+          content:
+            text/plain:
+              example: <документ + chunks[]>
+      security:
+      - adminJwt: []
+      x-rbac-section: agent-rag
+    delete:
+      tags:
+      - Admin — Agent Backend (Python)
+      summary: DELETE /api/admin/agent-backend/rag/documents/{id}
+      operationId: delete__api_admin_agent_backend_rag_documents_id
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: Ответ
+          content:
+            text/plain:
+              example: <ok>
+      security:
+      - adminJwt: []
+      x-rbac-section: agent-rag
+  /api/admin/agent-backend/rag/search:
+    post:
+      tags:
+      - Admin — Agent Backend (Python)
+      summary: POST /api/admin/agent-backend/rag/search
+      operationId: post__api_admin_agent_backend_rag_search
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                query:
+                  type: string
+                  description: ''
+                top_k:
+                  type: string
+                  description: ''
+                min_score:
+                  type: string
+                  description: ''
+              required:
+              - query
+      responses:
+        '200':
+          description: Ответ
+          content:
+            text/plain:
+              example: <результаты>
+      security:
+      - adminJwt: []
+      x-rbac-section: agent-rag
+  /api/admin/agent-backend/rag/reingest:
+    post:
+      tags:
+      - Admin — Agent Backend (Python)
+      summary: POST /api/admin/agent-backend/rag/reingest
+      operationId: post__api_admin_agent_backend_rag_reingest
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                collection:
+                  type: string
+                  description: ''
+                replace:
+                  type: string
+                  description: ''
+                profile:
+                  type: string
+                  description: ''
+                agent:
+                  type: string
+                  description: ''
+                limit:
+                  type: string
+                  description: ''
+      responses:
+        '200':
+          description: Успешный ответ
+          content:
+            application/json:
+              example:
+                documents: 0
+                chunks: 0
+                removed: 0
+                skipped: 0
+                errors: 0
+      security:
+      - adminJwt: []
+      x-rbac-section: agent-rag
+  /api/admin/agent-backend/rag/collections/{name}:
+    delete:
+      tags:
+      - Admin — Agent Backend (Python)
+      summary: DELETE /api/admin/agent-backend/rag/collections/{name}
+      operationId: delete__api_admin_agent_backend_rag_collections_name
+      parameters:
+      - name: name
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: Ответ
+          content:
+            text/plain:
+              example: <ok>
+      security:
+      - adminJwt: []
+      x-rbac-section: agent-rag
+  /api/admin/knowledge-rag/status:
+    get:
+      tags:
+      - Admin — Knowledge RAG (:8179)
+      summary: GET /api/admin/knowledge-rag/status
+      operationId: get__api_admin_knowledge_rag_status
+      responses:
+        '200':
+          description: Ответ
+          content:
+            text/plain:
+              example: <статистика индекса>
+      security:
+      - adminJwt: []
+  /api/admin/knowledge-rag/documents:
+    get:
+      tags:
+      - Admin — Knowledge RAG (:8179)
+      summary: GET /api/admin/knowledge-rag/documents
+      operationId: get__api_admin_knowledge_rag_documents
+      parameters:
+      - name: q
+        in: query
+        required: false
+        schema:
+          type: string
+        description: '?'
+      - name: limit
+        in: query
+        required: false
+        schema:
+          type: string
+        description: '?'
+      - name: offset
+        in: query
+        required: false
+        schema:
+          type: string
+        description: '?'
+      responses:
+        '200':
+          description: Ответ
+          content:
+            text/plain:
+              example: <список с пагинацией>
+      security:
+      - adminJwt: []
+    post:
+      tags:
+      - Admin — Knowledge RAG (:8179)
+      summary: POST /api/admin/knowledge-rag/documents
+      operationId: post__api_admin_knowledge_rag_documents
+      description: Документы read-only (монтируются из kb); add может падать с OSError
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                title:
+                  type: string
+                  description: ''
+                content:
+                  type: string
+                  description: ''
+                filename:
+                  type: string
+                  description: ''
+              required:
+              - title
+              - content
+      responses:
+        '200':
+          description: Ответ
+          content:
+            text/plain:
+              example: <документ>
+      security:
+      - adminJwt: []
+  /api/admin/knowledge-rag/documents/{filepath}:
+    get:
+      tags:
+      - Admin — Knowledge RAG (:8179)
+      summary: GET /api/admin/knowledge-rag/documents/{filepath}
+      operationId: get__api_admin_knowledge_rag_documents_filepath
+      description: id = путь относительно /app/documents
+      parameters:
+      - name: filepath
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: Ответ
+          content:
+            text/plain:
+              example: <детали>
+      security:
+      - adminJwt: []
+    delete:
+      tags:
+      - Admin — Knowledge RAG (:8179)
+      summary: DELETE /api/admin/knowledge-rag/documents/{filepath}
+      operationId: delete__api_admin_knowledge_rag_documents_filepath
+      parameters:
+      - name: filepath
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: Ответ
+          content:
+            text/plain:
+              example: <ok>
+      security:
+      - adminJwt: []
+  /api/admin/knowledge-rag/search:
+    post:
+      tags:
+      - Admin — Knowledge RAG (:8179)
+      summary: POST /api/admin/knowledge-rag/search
+      operationId: post__api_admin_knowledge_rag_search
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                query:
+                  type: string
+                  description: ''
+                top_k:
+                  type: string
+                  description: ''
+                min_score:
+                  type: string
+                  description: ''
+              required:
+              - query
+      responses:
+        '200':
+          description: Успешный ответ
+          content:
+            application/json:
+              example:
+                query: '...'
+                min_score: 0.3
+                found: true
+                fragments:
+                - title: file.md
+                  text: '...'
+                  score: 1.0
+                  source: /app/documents/...
+                error: null
+      security:
+      - adminJwt: []
+  /api/admin/knowledge-rag/reingest:
+    post:
+      tags:
+      - Admin — Knowledge RAG (:8179)
+      summary: POST /api/admin/knowledge-rag/reingest
+      operationId: post__api_admin_knowledge_rag_reingest
+      description: Ждёт завершения (опрос до 10 мин)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                force:
+                  type: string
+                  description: ''
+                full_rebuild:
+                  type: string
+                  description: ''
+      responses:
+        '200':
+          description: Успешный ответ
+          content:
+            application/json:
+              example:
+                ok: true
+                status: started
+                documents: 309
+                chunks: 8253
+                files: 309
+                removed: 0
+                updated: 0
+                skipped: 0
+                errors: 0
+                error: null
+      security:
+      - adminJwt: []
+  /api/admin/bsl-ls:
+    get:
+      tags:
+      - Admin — BSL Language Server
+      summary: GET /api/admin/bsl-ls
+      operationId: get__api_admin_bsl_ls
+      responses:
+        '200':
+          description: Успешный ответ
+          content:
+            application/json:
+              example:
+                status: running|stopped|error
+                pid: 123
+                error: null
+                config:
+                  java_path: '...'
+                  jar_path: '...'
+                  port: 0
+                  enabled: true
+                  data_dir: '...'
+      security:
+      - adminJwt: []
+  /api/admin/bsl-ls/config:
+    post:
+      tags:
+      - Admin — BSL Language Server
+      summary: POST /api/admin/bsl-ls/config
+      operationId: post__api_admin_bsl_ls_config
+      description: enabled=true → restart, иначе stop
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                config:
+                  type: object
+      responses:
+        '200':
+          description: Ответ
+          content:
+            text/plain:
+              example: <BslLsState>
+      security:
+      - adminJwt: []
+  /api/admin/bsl-ls/restart:
+    post:
+      tags:
+      - Admin — BSL Language Server
+      summary: POST /api/admin/bsl-ls/restart
+      operationId: post__api_admin_bsl_ls_restart
+      responses:
+        '200':
+          description: Ответ
+          content:
+            text/plain:
+              example: <BslLsState>
+      security:
+      - adminJwt: []
+  /api/admin/bsl-ls/stop:
+    post:
+      tags:
+      - Admin — BSL Language Server
+      summary: POST /api/admin/bsl-ls/stop
+      operationId: post__api_admin_bsl_ls_stop
+      responses:
+        '200':
+          description: Ответ
+          content:
+            text/plain:
+              example: <BslLsState>
+      security:
+      - adminJwt: []
+  /api/admin/bsl-ls/install-java:
+    post:
+      tags:
+      - Admin — BSL Language Server
+      summary: POST /api/admin/bsl-ls/install-java
+      operationId: post__api_admin_bsl_ls_install_java
+      responses:
+        '200':
+          description: Успешный ответ
+          content:
+            application/json:
+              example:
+                ok: true
+                version: '...'
+                java_path: '...'
+      security:
+      - adminJwt: []
+  /api/admin/bsl-ls/logs:
+    get:
+      tags:
+      - Admin — BSL Language Server
+      summary: GET /api/admin/bsl-ls/logs
+      operationId: get__api_admin_bsl_ls_logs
+      responses:
+        '200':
+          description: Успешный ответ
+          content:
+            application/json:
+              example:
+              - строка лога
+      security:
+      - adminJwt: []
+  /api/admin/bsl-ls/logs/clear:
+    post:
+      tags:
+      - Admin — BSL Language Server
+      summary: POST /api/admin/bsl-ls/logs/clear
+      operationId: post__api_admin_bsl_ls_logs_clear
+      responses:
+        '200':
+          description: Пустой ответ
+      security:
+      - adminJwt: []
+  /api/admin/bsl-ls/versions:
+    get:
+      tags:
+      - Admin — BSL Language Server
+      summary: GET /api/admin/bsl-ls/versions
+      operationId: get__api_admin_bsl_ls_versions
+      responses:
+        '200':
+          description: Успешный ответ
+          content:
+            application/json:
+              example:
+                java: '...'
+                bsl_ls_current: '...'
+                bsl_ls_latest:
+                  version: '...'
+                  jar_url: '...'
+      security:
+      - adminJwt: []
+  /api/admin/bsl-ls/download/{version}:
+    post:
+      tags:
+      - Admin — BSL Language Server
+      summary: POST /api/admin/bsl-ls/download/{version}
+      operationId: post__api_admin_bsl_ls_download_version
+      parameters:
+      - name: version
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: Успешный ответ
+          content:
+            application/json:
+              example:
+                ok: true
+                version: '...'
+                path: '...'
+      security:
+      - adminJwt: []
+  /api/admin/status:
+    get:
+      tags:
+      - Admin — Логи, статус, дашборд, настройки, fs
+      summary: GET /api/admin/status
+      operationId: get__api_admin_status
+      responses:
+        '200':
+          description: Успешный ответ
+          content:
+            application/json:
+              example:
+              - id: '...'
+                name: '...'
+                status: running|stopped
+      security:
+      - adminJwt: []
+      x-rbac-section: dashboard
+  /api/admin/dashboard:
+    get:
+      tags:
+      - Admin — Логи, статус, дашборд, настройки, fs
+      summary: GET /api/admin/dashboard
+      operationId: get__api_admin_dashboard
+      responses:
+        '200':
+          description: Успешный ответ
+          content:
+            application/json:
+              example:
+                servers: 0
+                skills: 0
+                configs: 0
+                clients: 0
+                mcp: []
+                bsl: {}
+                agent_backend: {}
+      security:
+      - adminJwt: []
+      x-rbac-section: dashboard
+  /api/admin/settings:
+    get:
+      tags:
+      - Admin — Логи, статус, дашборд, настройки, fs
+      summary: GET /api/admin/settings
+      operationId: get__api_admin_settings
+      description: api_token/api_token_hash → null
+      responses:
+        '200':
+          description: Успешный ответ
+          content:
+            application/json:
+              example:
+              - key: '...'
+                value: строка|null
+      security:
+      - adminJwt: []
+      x-rbac-section: settings
+    put:
+      tags:
+      - Admin — Логи, статус, дашборд, настройки, fs
+      summary: PUT /api/admin/settings
+      operationId: put__api_admin_settings
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                key:
+                  type: string
+                  description: ''
+                value:
+                  type: string
+                  description: ''
+              required:
+              - key
+              - value
+      responses:
+        '200':
+          description: Успешный ответ
+          content:
+            application/json:
+              example:
+                key: '...'
+                value: '...'
+        '400':
+          description: invalid key
+          content:
+            application/json:
+              example:
+                error: invalid key
+      security:
+      - adminJwt: []
+      x-rbac-section: settings
+  /api/admin/logs:
+    get:
+      tags:
+      - Admin — Логи, статус, дашборд, настройки, fs
+      summary: GET /api/admin/logs
+      operationId: get__api_admin_logs
+      parameters:
+      - name: level
+        in: query
+        required: false
+        schema:
+          type: string
+        description: ERROR|WARN|INFO|DEBUG|TRACE?
+      - name: limit
+        in: query
+        required: false
+        schema:
+          type: string
+        description: дефолт 300?
+      - name: search
+        in: query
+        required: false
+        schema:
+          type: string
+        description: '?'
+      - name: target
+        in: query
+        required: false
+        schema:
+          type: string
+        description: префикс?
+      responses:
+        '200':
+          description: Успешный ответ
+          content:
+            application/json:
+              example:
+              - ts: '...'
+                level: INFO
+                target: ai_1c_server::...
+                msg: '...'
+      security:
+      - adminJwt: []
+      x-rbac-section: logs
+  /api/admin/logs/history:
+    get:
+      tags:
+      - Admin — Логи, статус, дашборд, настройки, fs
+      summary: GET /api/admin/logs/history
+      operationId: get__api_admin_logs_history
+      parameters:
+      - name: level
+        in: query
+        required: false
+        schema:
+          type: string
+        description: '?'
+      - name: limit
+        in: query
+        required: false
+        schema:
+          type: string
+        description: дефолт 1000?
+      - name: search
+        in: query
+        required: false
+        schema:
+          type: string
+        description: '?'
+      - name: target
+        in: query
+        required: false
+        schema:
+          type: string
+        description: '?'
+      - name: offset
+        in: query
+        required: false
+        schema:
+          type: string
+        description: '?'
+      responses:
+        '200':
+          description: Ответ
+          content:
+            text/plain:
+              example: '[<LogEntry>]'
+      security:
+      - adminJwt: []
+      x-rbac-section: logs
+  /api/admin/logs/targets:
+    get:
+      tags:
+      - Admin — Логи, статус, дашборд, настройки, fs
+      summary: GET /api/admin/logs/targets
+      operationId: get__api_admin_logs_targets
+      responses:
+        '200':
+          description: Успешный ответ
+          content:
+            application/json:
+              example:
+                targets:
+                - ai_1c_server::...
+      security:
+      - adminJwt: []
+      x-rbac-section: logs
+  /api/admin/logs/clear:
+    post:
+      tags:
+      - Admin — Логи, статус, дашборд, настройки, fs
+      summary: POST /api/admin/logs/clear
+      operationId: post__api_admin_logs_clear
+      responses:
+        '200':
+          description: Успешный ответ
+          content:
+            application/json:
+              example:
+                ok: true
+      security:
+      - adminJwt: []
+      x-rbac-section: logs
+  /api/admin/fs/browse:
+    get:
+      tags:
+      - Admin — Логи, статус, дашборд, настройки, fs
+      summary: GET /api/admin/fs/browse
+      operationId: get__api_admin_fs_browse
+      parameters:
+      - name: path
+        in: query
+        required: false
+        schema:
+          type: string
+        description: дефолт $HOME?
+      - name: show_hidden
+        in: query
+        required: false
+        schema:
+          type: string
+        description: дефолт true?
+      responses:
+        '200':
+          description: Успешный ответ
+          content:
+            application/json:
+              example:
+                path: '...'
+                parent: '...'
+                entries:
+                - name: '...'
+                  path: '...'
+                  is_dir: false
+                  size: 0
+      security:
+      - adminJwt: []
+      x-rbac-section: fs
+  /api/admin/reindex:
+    post:
+      tags:
+      - Admin — Логи, статус, дашборд, настройки, fs
+      summary: POST /api/admin/reindex
+      operationId: post__api_admin_reindex
+      responses:
+        '200':
+          description: Ответ
+          content:
+            text/plain:
+              example: Reindex triggered (stub)
+      security:
+      - adminJwt: []
+      x-rbac-section: mcp-servers
+  /api/admin/opencode/servers:
+    get:
+      tags:
+      - Admin — OpenCode (/api/admin/opencode/*)
+      summary: GET /api/admin/opencode/servers
+      operationId: get__api_admin_opencode_servers
+      responses:
+        '200':
+          description: Ответ
+          content:
+            text/plain:
+              example: <список серверов>
+      security:
+      - adminJwt: []
+    post:
+      tags:
+      - Admin — OpenCode (/api/admin/opencode/*)
+      summary: POST /api/admin/opencode/servers
+      operationId: post__api_admin_opencode_servers
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                name:
+                  type: string
+                  description: ''
+                title:
+                  type: string
+                  description: ''
+                config_dir:
+                  type: string
+                  description: ''
+                url:
+                  type: string
+                  description: ''
+                username:
+                  type: string
+                  description: ''
+                password:
+                  type: string
+                  description: ''
+                bases:
+                  type: string
+                  description: '[]'
+                compose_service:
+                  type: string
+                  description: ''
+                compose_profile:
+                  type: string
+                  description: ''
+                onec_user:
+                  type: string
+                  description: ''
+                onec_password:
+                  type: string
+                  description: ''
+                enabled:
+                  type: string
+                  description: ''
+                is_default:
+                  type: string
+                  description: ''
+              required:
+              - name
+              - config_dir
+              - url
+      responses:
+        '200':
+          description: Ответ
+          content:
+            text/plain:
+              example: <сервер>
+      security:
+      - adminJwt: []
+  /api/admin/opencode/servers/next-port:
+    get:
+      tags:
+      - Admin — OpenCode (/api/admin/opencode/*)
+      summary: GET /api/admin/opencode/servers/next-port
+      operationId: get__api_admin_opencode_servers_next_port
+      responses:
+        '200':
+          description: Ответ
+          content:
+            text/plain:
+              example: <свободный порт>
+      security:
+      - adminJwt: []
+  /api/admin/opencode/servers/{id}:
+    get:
+      tags:
+      - Admin — OpenCode (/api/admin/opencode/*)
+      summary: GET /api/admin/opencode/servers/{id}
+      operationId: get__api_admin_opencode_servers_id
+      description: id или name
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: Ответ
+          content:
+            text/plain:
+              example: <сервер>
+      security:
+      - adminJwt: []
+    put:
+      tags:
+      - Admin — OpenCode (/api/admin/opencode/*)
+      summary: PUT /api/admin/opencode/servers/{id}
+      operationId: put__api_admin_opencode_servers_id
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              description: <частичное; пустой password/onec_password = оставить>
+      responses:
+        '200':
+          description: Ответ
+          content:
+            text/plain:
+              example: <сервер>
+      security:
+      - adminJwt: []
+    delete:
+      tags:
+      - Admin — OpenCode (/api/admin/opencode/*)
+      summary: DELETE /api/admin/opencode/servers/{id}
+      operationId: delete__api_admin_opencode_servers_id
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: Пустой ответ
+      security:
+      - adminJwt: []
+  /api/admin/opencode/servers/{id}/up|stop|restart:
+    post:
+      tags:
+      - Admin — OpenCode (/api/admin/opencode/*)
+      summary: POST /api/admin/opencode/servers/{id}/up|stop|restart
+      operationId: post__api_admin_opencode_servers_id_up|stop|restart
+      description: docker compose <action> <compose_service>
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: Ответ
+          content:
+            text/plain:
+              example: <compose result>
+      security:
+      - adminJwt: []
+  /api/admin/opencode/servers/{id}/logs:
+    get:
+      tags:
+      - Admin — OpenCode (/api/admin/opencode/*)
+      summary: GET /api/admin/opencode/servers/{id}/logs
+      operationId: get__api_admin_opencode_servers_id_logs
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: tail
+        in: query
+        required: false
+        schema:
+          type: string
+        description: '?'
+      responses:
+        '200':
+          description: Ответ
+          content:
+            text/plain:
+              example: <compose logs>
+      security:
+      - adminJwt: []
+  /api/admin/opencode/servers/{id}/config:
+    get:
+      tags:
+      - Admin — OpenCode (/api/admin/opencode/*)
+      summary: GET /api/admin/opencode/servers/{id}/config
+      operationId: get__api_admin_opencode_servers_id_config
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: Ответ
+          content:
+            text/plain:
+              example: <нормализованный opencode.jsonc JSON>
+      security:
+      - adminJwt: []
+    put:
+      tags:
+      - Admin — OpenCode (/api/admin/opencode/*)
+      summary: PUT /api/admin/opencode/servers/{id}/config
+      operationId: put__api_admin_opencode_servers_id_config
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              description: <opencode.jsonc (JSONC, валидация при записи)>
+      responses:
+        '200':
+          description: Ответ
+          content:
+            text/plain:
+              example: <ok>
+      security:
+      - adminJwt: []
+  /api/admin/opencode/servers/{id}/config/models:
+    get:
+      tags:
+      - Admin — OpenCode (/api/admin/opencode/*)
+      summary: GET /api/admin/opencode/servers/{id}/config/models
+      operationId: get__api_admin_opencode_servers_id_config_models
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: Успешный ответ
+          content:
+            application/json:
+              example:
+                models:
+                - provider/model
+                model: provider/model
+                providers_status: {}
+      security:
+      - adminJwt: []
+  /api/admin/opencode/servers/{id}/mcp-options:
+    get:
+      tags:
+      - Admin — OpenCode (/api/admin/opencode/*)
+      summary: GET /api/admin/opencode/servers/{id}/mcp-options
+      operationId: get__api_admin_opencode_servers_id_mcp_options
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: Ответ
+          content:
+            text/plain:
+              example: <опции MCP>
+      security:
+      - adminJwt: []
+  /api/admin/opencode/servers/{id}/agents:
+    get:
+      tags:
+      - Admin — OpenCode (/api/admin/opencode/*)
+      summary: GET /api/admin/opencode/servers/{id}/agents
+      operationId: get__api_admin_opencode_servers_id_agents
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: Ответ
+          content:
+            text/plain:
+              example: <агенты config/<server>/agents/*.md>
+      security:
+      - adminJwt: []
+  /api/admin/opencode/servers/{id}/agents/{name}:
+    put:
+      tags:
+      - Admin — OpenCode (/api/admin/opencode/*)
+      summary: PUT /api/admin/opencode/servers/{id}/agents/{name}
+      operationId: put__api_admin_opencode_servers_id_agents_name
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: name
+        in: path
+        required: true
+        schema:
+          type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              description: <агент frontmatter+body, ключ permissions>
+      responses:
+        '200':
+          description: Ответ
+          content:
+            text/plain:
+              example: <ok>
+      security:
+      - adminJwt: []
+    delete:
+      tags:
+      - Admin — OpenCode (/api/admin/opencode/*)
+      summary: DELETE /api/admin/opencode/servers/{id}/agents/{name}
+      operationId: delete__api_admin_opencode_servers_id_agents_name
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: name
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: Пустой ответ
+      security:
+      - adminJwt: []
+  /api/admin/opencode/servers/{id}/skills:
+    get:
+      tags:
+      - Admin — OpenCode (/api/admin/opencode/*)
+      summary: GET /api/admin/opencode/servers/{id}/skills
+      operationId: get__api_admin_opencode_servers_id_skills
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: Ответ
+          content:
+            text/plain:
+              example: <скиллы>
+      security:
+      - adminJwt: []
+  /api/admin/opencode/servers/{id}/skills/{name}:
+    put:
+      tags:
+      - Admin — OpenCode (/api/admin/opencode/*)
+      summary: PUT /api/admin/opencode/servers/{id}/skills/{name}
+      operationId: put__api_admin_opencode_servers_id_skills_name
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: name
+        in: path
+        required: true
+        schema:
+          type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              description: <скилл>
+      responses:
+        '200':
+          description: Ответ
+          content:
+            text/plain:
+              example: <ok>
+      security:
+      - adminJwt: []
+    delete:
+      tags:
+      - Admin — OpenCode (/api/admin/opencode/*)
+      summary: DELETE /api/admin/opencode/servers/{id}/skills/{name}
+      operationId: delete__api_admin_opencode_servers_id_skills_name
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: name
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: Пустой ответ
+      security:
+      - adminJwt: []
+  /api/admin/opencode/servers/{id}/tools/sync:
+    post:
+      tags:
+      - Admin — OpenCode (/api/admin/opencode/*)
+      summary: POST /api/admin/opencode/servers/{id}/tools/sync
+      operationId: post__api_admin_opencode_servers_id_tools_sync
+      description: 1С → catalog.json
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: Успешный ответ
+          content:
+            application/json:
+              example:
+                ok: true
+                count: 5
+                path: '...'
+                token: '...'
+      security:
+      - adminJwt: []
+  /api/admin/opencode/servers/{id}/tools/catalog:
+    get:
+      tags:
+      - Admin — OpenCode (/api/admin/opencode/*)
+      summary: GET /api/admin/opencode/servers/{id}/tools/catalog
+      operationId: get__api_admin_opencode_servers_id_tools_catalog
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: Ответ
+          content:
+            text/plain:
+              example: <каталог тулзов>
+      security:
+      - adminJwt: []
+  /api/admin/opencode/servers/{id}/tools/generate:
+    post:
+      tags:
+      - Admin — OpenCode (/api/admin/opencode/*)
+      summary: POST /api/admin/opencode/servers/{id}/tools/generate
+      operationId: post__api_admin_opencode_servers_id_tools_generate
+      description: catalog.json → index.ts (плагин v2)
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: Успешный ответ
+          content:
+            application/json:
+              example:
+                ok: true
+                count: 5
+                dir: '...'
+      security:
+      - adminJwt: []
+  /api/admin/opencode/servers/{id}/tools/apply:
+    post:
+      tags:
+      - Admin — OpenCode (/api/admin/opencode/*)
+      summary: POST /api/admin/opencode/servers/{id}/tools/apply
+      operationId: post__api_admin_opencode_servers_id_tools_apply
+      description: sync → generate → restart (если изменился)
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: Успешный ответ
+          content:
+            application/json:
+              example:
+                ok: true
+                synced: true
+                generated: true
+                changed: true
+                restarted: true
+                dir: '...'
+      security:
+      - adminJwt: []
+  /api/admin/opencode/servers/{id}/tools/install-deps:
+    post:
+      tags:
+      - Admin — OpenCode (/api/admin/opencode/*)
+      summary: POST /api/admin/opencode/servers/{id}/tools/install-deps
+      operationId: post__api_admin_opencode_servers_id_tools_install_deps
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: Ответ
+          content:
+            text/plain:
+              example: <npm install result>
+      security:
+      - adminJwt: []
+  /api/admin/opencode/servers/{id}/tools/test:
+    post:
+      tags:
+      - Admin — OpenCode (/api/admin/opencode/*)
+      summary: POST /api/admin/opencode/servers/{id}/tools/test
+      operationId: post__api_admin_opencode_servers_id_tools_test
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                tool:
+                  type: string
+                  description: ''
+                arguments:
+                  type: string
+                  description: ''
+              required:
+              - tool
+              - arguments
+      responses:
+        '200':
+          description: Ответ
+          content:
+            text/plain:
+              example: <результат вызова 1С>
+      security:
+      - adminJwt: []
+  /api/admin/opencode/servers/{id}/plugin/token:
+    get:
+      tags:
+      - Admin — OpenCode (/api/admin/opencode/*)
+      summary: GET /api/admin/opencode/servers/{id}/plugin/token
+      operationId: get__api_admin_opencode_servers_id_plugin_token
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: Ответ
+          content:
+            text/plain:
+              example: <X-OpenCode-Token (HMAC)>
+      security:
+      - adminJwt: []
+  /api/admin/opencode/sessions:
+    get:
+      tags:
+      - Admin — OpenCode (сессии, доступ, прочее)
+      summary: GET /api/admin/opencode/sessions
+      operationId: get__api_admin_opencode_sessions
+      responses:
+        '200':
+          description: Успешный ответ
+          content:
+            application/json:
+              example:
+              - session_id: '...'
+                server: '...'
+                user: '...'
+                base: '...'
+                has_jwt: true
+                expires_at: '...'
+      security:
+      - adminJwt: []
+  /api/admin/opencode/sessions/drop:
+    post:
+      tags:
+      - Admin — OpenCode (сессии, доступ, прочее)
+      summary: POST /api/admin/opencode/sessions/drop
+      operationId: post__api_admin_opencode_sessions_drop
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                session_id:
+                  type: string
+                  description: ''
+              required:
+              - session_id
+      responses:
+        '200':
+          description: Ответ
+          content:
+            text/plain:
+              example: <ok>
+      security:
+      - adminJwt: []
+  /api/admin/opencode/servers/{id}/sessions:
+    get:
+      tags:
+      - Admin — OpenCode (сессии, доступ, прочее)
+      summary: GET /api/admin/opencode/servers/{id}/sessions
+      operationId: get__api_admin_opencode_servers_id_sessions
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: Ответ
+          content:
+            text/plain:
+              example: <сессии сервера>
+      security:
+      - adminJwt: []
+  /api/admin/opencode/servers/{id}/sessions/{sid}/messages:
+    get:
+      tags:
+      - Admin — OpenCode (сессии, доступ, прочее)
+      summary: GET /api/admin/opencode/servers/{id}/sessions/{sid}/messages
+      operationId: get__api_admin_opencode_servers_id_sessions_sid_messages
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: sid
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: Ответ
+          content:
+            text/plain:
+              example: <сообщения>
+      security:
+      - adminJwt: []
+  /api/admin/opencode/ai1c/token:
+    get:
+      tags:
+      - Admin — OpenCode (сессии, доступ, прочее)
+      summary: GET /api/admin/opencode/ai1c/token
+      operationId: get__api_admin_opencode_ai1c_token
+      responses:
+        '200':
+          description: Успешный ответ
+          content:
+            application/json:
+              example:
+                token_set: true
+      security:
+      - adminJwt: []
+    put:
+      tags:
+      - Admin — OpenCode (сессии, доступ, прочее)
+      summary: PUT /api/admin/opencode/ai1c/token
+      operationId: put__api_admin_opencode_ai1c_token
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                token:
+                  type: string
+                  description: '* (пустая строка = выключить)'
+      responses:
+        '200':
+          description: Ответ
+          content:
+            text/plain:
+              example: <ok>
+      security:
+      - adminJwt: []
+  /api/admin/opencode/logs:
+    get:
+      tags:
+      - Admin — OpenCode (сессии, доступ, прочее)
+      summary: GET /api/admin/opencode/logs
+      operationId: get__api_admin_opencode_logs
+      parameters:
+      - name: limit
+        in: query
+        required: false
+        schema:
+          type: string
+        description: дефолт 300?
+      responses:
+        '200':
+          description: Ответ
+          content:
+            text/plain:
+              example: <логи шлюза из LogBuffer>
+      security:
+      - adminJwt: []
+  /api/admin/opencode/stats:
+    get:
+      tags:
+      - Admin — OpenCode (сессии, доступ, прочее)
+      summary: GET /api/admin/opencode/stats
+      operationId: get__api_admin_opencode_stats
+      responses:
+        '200':
+          description: Ответ
+          content:
+            text/plain:
+              example: <статистика>
+      security:
+      - adminJwt: []
+  /api/admin/opencode/status:
+    get:
+      tags:
+      - Admin — OpenCode (сессии, доступ, прочее)
+      summary: GET /api/admin/opencode/status
+      operationId: get__api_admin_opencode_status
+      responses:
+        '200':
+          description: Успешный ответ
+          content:
+            application/json:
+              example:
+                project_root: '...'
+                gateway_url: '...'
+                port: 9020
+                servers: []
+      security:
+      - adminJwt: []
+  /api/admin/opencode/agent-access:
+    get:
+      tags:
+      - Admin — OpenCode (сессии, доступ, прочее)
+      summary: GET /api/admin/opencode/agent-access
+      operationId: get__api_admin_opencode_agent_access
+      responses:
+        '200':
+          description: Успешный ответ
+          content:
+            application/json:
+              example:
+                records:
+                - user_login: '...'
+                  agents: []
+                  updated_at: '...'
+      security:
+      - adminJwt: []
+  /api/admin/opencode/agent-access/{user_login}:
+    get:
+      tags:
+      - Admin — OpenCode (сессии, доступ, прочее)
+      summary: GET /api/admin/opencode/agent-access/{user_login}
+      operationId: get__api_admin_opencode_agent_access_user_login
+      description: 'agents: null = все разрешены'
+      parameters:
+      - name: user_login
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: Успешный ответ
+          content:
+            application/json:
+              example:
+                user_login: '...'
+                agents: null
+                updated_at: '...'
+      security:
+      - adminJwt: []
+    put:
+      tags:
+      - Admin — OpenCode (сессии, доступ, прочее)
+      summary: PUT /api/admin/opencode/agent-access/{user_login}
+      operationId: put__api_admin_opencode_agent_access_user_login
+      description: Пустой массив = запретить всех
+      parameters:
+      - name: user_login
+        in: path
+        required: true
+        schema:
+          type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                agents:
+                  type: array
+                  items:
+                    type: string
+      responses:
+        '200':
+          description: Ответ
+          content:
+            text/plain:
+              example: <ok>
+      security:
+      - adminJwt: []
+    delete:
+      tags:
+      - Admin — OpenCode (сессии, доступ, прочее)
+      summary: DELETE /api/admin/opencode/agent-access/{user_login}
+      operationId: delete__api_admin_opencode_agent_access_user_login
+      parameters:
+      - name: user_login
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: Ответ
+          content:
+            text/plain:
+              example: <ok>
+      security:
+      - adminJwt: []
+  /api/admin/opencode/onec-users:
+    get:
+      tags:
+      - Admin — OpenCode (сессии, доступ, прочее)
+      summary: GET /api/admin/opencode/onec-users
+      operationId: get__api_admin_opencode_onec_users
+      responses:
+        '200':
+          description: Успешный ответ
+          content:
+            application/json:
+              example:
+                users:
+                - id: '...'
+                  username: '...'
+                  source_base: '...'
+      security:
+      - adminJwt: []
+  /api/admin/opencode/onec-users/sync:
+    post:
+      tags:
+      - Admin — OpenCode (сессии, доступ, прочее)
+      summary: POST /api/admin/opencode/onec-users/sync
+      operationId: post__api_admin_opencode_onec_users_sync
+      responses:
+        '200':
+          description: Успешный ответ
+          content:
+            application/json:
+              example:
+                ok: true
+                synced: 5
+                bases: []
+      security:
+      - adminJwt: []
+  /onec/rpc:
+    post:
+      tags:
+      - OpenCode Gateway (:9020/:9025)
+      summary: POST /onec/rpc
+      operationId: post__onec_rpc
+      description: 'RLS-мост: JWT пользователя из реестра сессий'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                session_id:
+                  type: string
+                  description: ''
+                base:
+                  type: string
+                  description: ''
+                params:
+                  type: object
+              required:
+              - session_id
+      responses:
+        '200':
+          description: Ответ
+          content:
+            text/plain:
+              example: <прокси в {base}/hs/mcp/rpc>
+      security:
+      - onecJwt: []
+      - ai1cToken: []
+  /api/session:
+    post:
+      tags:
+      - OpenCode Gateway (:9020/:9025)
+      summary: POST /api/session
+      operationId: post__api_session
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              description: <создание сессии OpenCode; agent* для ограниченного пользователя>
+      responses:
+        '200':
+          description: Ответ
+          content:
+            text/plain:
+              example: <сессия>
+        '401':
+          description: missing_jwt
+          content:
+            application/json:
+              example:
+                error: missing_jwt
+        '403':
+          description: agent_forbidden
+          content:
+            application/json:
+              example:
+                error: agent_forbidden
+      security:
+      - onecJwt: []
+      - ai1cToken: []
+  /api/session/{id}/prompt|wait|message:
+    post:
+      tags:
+      - OpenCode Gateway (:9020/:9025)
+      summary: POST /api/session/{id}/prompt|wait|message
+      operationId: post__api_session_id_prompt|wait|message
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: Ответ
+          content:
+            text/plain:
+              example: <прокси + обновление реестра>
+      security:
+      - onecJwt: []
+      - ai1cToken: []
+  /api/agent:
+    get:
+      tags:
+      - OpenCode Gateway (:9020/:9025)
+      summary: GET /api/agent
+      operationId: get__api_agent
+      responses:
+        '200':
+          description: Успешный ответ
+          content:
+            application/json:
+              example:
+                data:
+                - server: '...'
+                  server_title: '...'
+                  server_id: '...'
+        '502':
+          description: ни один сервер не ответил
+          content:
+            application/json:
+              example:
+                error: ни один сервер не ответил
+        '409':
+          description: ответили но агентов нет
+          content:
+            application/json:
+              example:
+                error: ответили но агентов нет
+      security:
+      - onecJwt: []
+      - ai1cToken: []
+  /api/event:
+    get:
+      tags:
+      - OpenCode Gateway (:9020/:9025)
+      summary: GET /api/event
+      operationId: get__api_event
+      responses:
+        '200':
+          description: Ответ
+          content:
+            text/plain:
+              example: SSE поток событий
+      security:
+      - onecJwt: []
+      - ai1cToken: []
+  /api/fs/{server}/read:
+    get:
+      tags:
+      - OpenCode Gateway (:9020/:9025)
+      summary: GET /api/fs/{server}/read
+      operationId: get__api_fs_server_read
+      description: Прокси /api/experimental/fs/read; path относительно base_dir из /api/location
+      parameters:
+      - name: server
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: path
+        in: query
+        required: false
+        schema:
+          type: string
+        description: '*'
+      responses:
+        '200':
+          description: Ответ
+          content:
+            text/plain:
+              example: <байты файла>
+      security:
+      - onecJwt: []
+      - ai1cToken: []
+  /api/fs/{server}/write:
+    post:
+      tags:
+      - OpenCode Gateway (:9020/:9025)
+      summary: POST /api/fs/{server}/write
+      operationId: post__api_fs_server_write
+      description: Content-Type application/octet-stream к апстриму
+      parameters:
+      - name: server
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: path
+        in: query
+        required: false
+        schema:
+          type: string
+        description: '*'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              description: <содержимое файла ≤10МБ>
+      responses:
+        '200':
+          description: Ответ
+          content:
+            text/plain:
+              example: <ok>
+      security:
+      - onecJwt: []
+      - ai1cToken: []
+  /api/fs/{server}/list:
+    get:
+      tags:
+      - OpenCode Gateway (:9020/:9025)
+      summary: GET /api/fs/{server}/list
+      operationId: get__api_fs_server_list
+      parameters:
+      - name: server
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: path
+        in: query
+        required: false
+        schema:
+          type: string
+        description: '? (дефолт base_dir)'
+      responses:
+        '200':
+          description: Ответ
+          content:
+            text/plain:
+              example: <список файлов>
+      security:
+      - onecJwt: []
+      - ai1cToken: []
+  /api/fs/{server}/mkdir:
+    post:
+      tags:
+      - OpenCode Gateway (:9020/:9025)
+      summary: POST /api/fs/{server}/mkdir
+      operationId: post__api_fs_server_mkdir
+      description: Создаёт .keep; родители автоматически
+      parameters:
+      - name: server
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: path
+        in: query
+        required: false
+        schema:
+          type: string
+        description: '*'
+      responses:
+        '200':
+          description: Ответ
+          content:
+            text/plain:
+              example: <ok>
+      security:
+      - onecJwt: []
+      - ai1cToken: []
+  /api/admin/opencode/servers/{id}/restart:
+    post:
+      tags:
+      - Маршруты из кода (не в api-map.json)
+      summary: POST /api/admin/opencode/servers/{id}/restart
+      operationId: post__api_admin_opencode_servers_id_restart
+      description: 'Найден в коде: src/opencode/admin.rs'
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: Пустой ответ
+      security:
+      - adminJwt: []
+  /api/admin/opencode/servers/{id}/stop:
+    post:
+      tags:
+      - Маршруты из кода (не в api-map.json)
+      summary: POST /api/admin/opencode/servers/{id}/stop
+      operationId: post__api_admin_opencode_servers_id_stop
+      description: 'Найден в коде: src/opencode/admin.rs'
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: Пустой ответ
+      security:
+      - adminJwt: []
+  /api/admin/opencode/servers/{id}/up:
+    post:
+      tags:
+      - Маршруты из кода (не в api-map.json)
+      summary: POST /api/admin/opencode/servers/{id}/up
+      operationId: post__api_admin_opencode_servers_id_up
+      description: 'Найден в коде: src/opencode/admin.rs'
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: Пустой ответ
+      security:
+      - adminJwt: []
+  /api/mcp/{server_id}/mcp:
+    get:
+      tags:
+      - Маршруты из кода (не в api-map.json)
+      summary: GET /api/mcp/{server_id}/mcp
+      operationId: get__api_mcp_server_id_mcp
+      description: 'Найден в коде: src/api/mod.rs'
+      parameters:
+      - name: server_id
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: Пустой ответ
+      security:
+      - adminJwt: []
+    post:
+      tags:
+      - Маршруты из кода (не в api-map.json)
+      summary: POST /api/mcp/{server_id}/mcp
+      operationId: post__api_mcp_server_id_mcp
+      description: 'Найден в коде: src/api/mod.rs'
+      parameters:
+      - name: server_id
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: Пустой ответ
+      security:
+      - adminJwt: []
+components:
+  securitySchemes:
+    adminJwt:
+      type: http
+      scheme: bearer
+      description: JWT админки (логин/пароль, 12ч/7дн)
+    mcpApiToken:
+      type: apiKey
+      in: header
+      name: Authorization
+      description: API-токен для MCP-шлюза (при auth_required=1)
+    onecJwt:
+      type: http
+      scheme: bearer
+      description: JWT пользователя 1С (OpenCode Gateway, aud=mcp)
+    ai1cToken:
+      type: apiKey
+      in: header
+      name: X-AI1C-Token
+      description: Токен AI-1C приложения (OpenCode Gateway)
+  schemas: {}
+  responses: {}
