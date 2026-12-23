@@ -119,24 +119,24 @@ export default function Users() {
 
   return (
     <div>
-      <PageHeader
-        title={t.users.title}
-        right={
-          <>
-            {tab === 'users' && (
-              <Btn variant="primary" onClick={() => setShowNew(true)}><Plus size={15} /> {t.users.new}</Btn>
-            )}
-            <Segmented
-              value={tab}
-              onChange={setTab}
-              options={[
-                { key: 'users', label: 'Пользователи' },
-                { key: 'roles', label: 'Роли' },
-              ]}
-            />
-          </>
-        }
-      />
+      <PageHeader title={t.users.title} />
+
+      {tab === 'users' && (
+        <div className="mb-4">
+          <Btn variant="primary" onClick={() => setShowNew(true)}><Plus size={15} /> {t.users.new}</Btn>
+        </div>
+      )}
+
+      <div className="mb-4">
+        <Segmented
+          value={tab}
+          onChange={setTab}
+          options={[
+            { key: 'users', label: 'Пользователи' },
+            { key: 'roles', label: 'Роли' },
+          ]}
+        />
+      </div>
 
       {error && <div className="mb-4"><Alert tone="red">{error}</Alert></div>}
 
