@@ -92,7 +92,7 @@ pub fn routes(state: Arc<AppState>) -> Router {
 }
 
 // ============================================================================
-// OpenAPI документация (Swagger UI + спецификация)
+// OpenAPI документация (Scalar + спецификация)
 // ============================================================================
 
 /// Спецификация OpenAPI 3.1 (JSON), вшитая в бинарник.
@@ -101,17 +101,14 @@ const OPENAPI_JSON: &str = include_str!("../../openapi.json");
 /// Спецификация OpenAPI 3.1 (YAML), вшитая в бинарник.
 const OPENAPI_YAML: &str = include_str!("../../docs/openapi.yaml");
 
-/// Swagger UI HTML-страница, вшитая в бинарник.
-const SWAGGER_UI_HTML: &str = include_str!("../../assets/docs/swagger-ui.html");
+/// Scalar HTML-страница, вшитая в бинарник.
+const SCALAR_HTML: &str = include_str!("../../assets/docs/scalar.html");
 
-/// Swagger UI CSS, вшитый в бинарник.
-const SWAGGER_UI_CSS: &[u8] = include_bytes!("../../assets/docs/swagger-ui.css");
+/// Scalar CSS, вшитый в бинарник.
+const SCALAR_CSS: &[u8] = include_bytes!("../../assets/docs/scalar.css");
 
-/// Swagger UI JS bundle, вшитый в бинарник.
-const SWAGGER_UI_JS: &[u8] = include_bytes!("../../assets/docs/swagger-ui-bundle.js");
-
-/// Swagger UI standalone preset, вшитый в бинарник.
-const SWAGGER_UI_PRESET_JS: &[u8] = include_bytes!("../../assets/docs/swagger-ui-standalone-preset.js");
+/// Scalar JS bundle, вшитый в бинарник.
+const SCALAR_JS: &[u8] = include_bytes!("../../assets/docs/scalar.js");
 
 /// Полная карта API (markdown), вшитая в бинарник.
 const API_MAP_MD: &str = include_str!("../../API_MAP.md");
@@ -119,12 +116,12 @@ const API_MAP_MD: &str = include_str!("../../API_MAP.md");
 /// Старый JSON-формат карты API (для совместимости с ?format=json).
 const API_MAP_JSON: &str = include_str!("../../openapi.json");
 
-/// GET /api/docs — HTML-страница Swagger UI.
+/// GET /api/docs — HTML-страница Scalar.
 async fn api_docs_html() -> axum::response::Response {
     (
         StatusCode::OK,
         [(axum::http::header::CONTENT_TYPE, "text/html; charset=utf-8")],
-        SWAGGER_UI_HTML,
+        SCALAR_HTML,
     )
         .into_response()
 }
@@ -169,32 +166,22 @@ async fn api_map(Query(q): Query<HashMap<String, String>>) -> axum::response::Re
     }
 }
 
-/// GET /assets/docs/swagger-ui.css — CSS для Swagger UI.
-pub async fn swagger_ui_css() -> axum::response::Response {
+/// GET /assets/docs/scalar.css — CSS для Scalar.
+pub async fn scalar_css() -> axum::response::Response {
     (
         StatusCode::OK,
         [(axum::http::header::CONTENT_TYPE, "text/css; charset=utf-8")],
-        SWAGGER_UI_CSS,
+        SCALAR_CSS,
     )
         .into_response()
 }
 
-/// GET /assets/docs/swagger-ui-bundle.js — JS bundle для Swagger UI.
-pub async fn swagger_ui_js() -> axum::response::Response {
+/// GET /assets/docs/scalar.js — JS bundle для Scalar.
+pub async fn scalar_js() -> axum::response::Response {
     (
         StatusCode::OK,
         [(axum::http::header::CONTENT_TYPE, "application/javascript; charset=utf-8")],
-        SWAGGER_UI_JS,
-    )
-        .into_response()
-}
-
-/// GET /assets/docs/swagger-ui-standalone-preset.js — preset для Swagger UI.
-pub async fn swagger_ui_preset_js() -> axum::response::Response {
-    (
-        StatusCode::OK,
-        [(axum::http::header::CONTENT_TYPE, "application/javascript; charset=utf-8")],
-        SWAGGER_UI_PRESET_JS,
+        SCALAR_JS,
     )
         .into_response()
 }

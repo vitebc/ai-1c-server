@@ -179,20 +179,16 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
                 ))
                 .layer(CorsLayer::permissive());
 
-            // Статические ассеты Swagger UI (вшиты в бинарник, публичные).
+            // Статические ассеты Scalar (вшиты в бинарник, публичные).
             // Добавляем ДО условия admin_dir, чтобы работали всегда.
             app = app
                 .route(
-                    "/assets/docs/swagger-ui.css",
-                    axum::routing::get(crate::api::swagger_ui_css),
+                    "/assets/docs/scalar.css",
+                    axum::routing::get(crate::api::scalar_css),
                 )
                 .route(
-                    "/assets/docs/swagger-ui-bundle.js",
-                    axum::routing::get(crate::api::swagger_ui_js),
-                )
-                .route(
-                    "/assets/docs/swagger-ui-standalone-preset.js",
-                    axum::routing::get(crate::api::swagger_ui_preset_js),
+                    "/assets/docs/scalar.js",
+                    axum::routing::get(crate::api::scalar_js),
                 );
 
             if let Some(admin_dir) = &cli.admin_dir {

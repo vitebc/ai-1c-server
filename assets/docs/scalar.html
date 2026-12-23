@@ -1,0 +1,28 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>AI-1C Server — API Reference</title>
+  <link rel="stylesheet" href="/assets/docs/scalar.css">
+  <style>
+    body { margin: 0; padding: 0; }
+    #app { height: 100vh; }
+  </style>
+</head>
+<body>
+  <div id="app"></div>
+  <script src="/assets/docs/scalar.js"></script>
+  <script>
+    Scalar.createApiReference('#app', {
+      url: '/api/openapi.json',
+      theme: 'deepSpace',
+      layout: 'modern',
+      showSidebar: true,
+      documentDownloadType: 'both',
+      withDefaultFonts: false,
+      telemetry: false
+    });
+  </script>
+</body>
+</html>
