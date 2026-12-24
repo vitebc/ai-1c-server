@@ -1,5 +1,6 @@
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
+use std::collections::HashMap;
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct JsonRpcRequest {
@@ -9,6 +10,10 @@ pub struct JsonRpcRequest {
     pub method: String,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub params: Option<Value>,
+    /// Дополнительные HTTP-заголовки для проброса на целевой сервер.
+    /// Не сериализуется в JSON-RPC — используется только внутри сервера.
+    #[serde(skip)]
+    pub headers: HashMap<String, String>,
 }
 
 impl JsonRpcRequest {
@@ -18,7 +23,14 @@ impl JsonRpcRequest {
             id: Some(Value::Number(1.into())),
             method: method.into(),
             params: Some(params),
+            headers: HashMap::new(),
         }
+    }
+
+    /// Добавить заголовок для проброса на целевой сервер.
+    pub fn with_header(mut self, key: impl Into<String>, value: impl Into<String>) -> Self {
+        self.headers.insert(key.into(), value.into());
+        self
     }
 }
 

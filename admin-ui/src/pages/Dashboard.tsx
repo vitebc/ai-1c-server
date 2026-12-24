@@ -1,16 +1,16 @@
 import { useEffect, useState } from 'react';
-import { Server, Brain, FileJson, Users } from 'lucide-react';
+import { Server, Brain, FileJson, Users, Monitor } from 'lucide-react';
 import { api } from '../api/client';
 import type { DashboardData } from '../types';
 import { t } from '../i18n';
 import { PageHeader, Card, CardBody } from '../components/ui';
 
 export default function Dashboard() {
-  const [counts, setCounts] = useState({ servers: 0, skills: 0, configs: 0, clients: 0 });
+  const [counts, setCounts] = useState({ servers: 0, skills: 0, configs: 0, clients: 0, appClients: 0 });
 
   useEffect(() => {
     api.getDashboard().then((d: DashboardData) => {
-      setCounts({ servers: d.servers, skills: d.skills, configs: d.configs, clients: d.clients });
+      setCounts({ servers: d.servers, skills: d.skills, configs: d.configs, clients: d.clients, appClients: d.app_clients });
     }).catch(() => {});
   }, []);
 
@@ -19,12 +19,13 @@ export default function Dashboard() {
     { label: t.dash.skills, value: counts.skills, icon: Brain, chip: 'bg-sky-50 text-sky-600 dark:bg-sky-950 dark:text-sky-300' },
     { label: t.dash.configs, value: counts.configs, icon: FileJson, chip: 'bg-emerald-50 text-emerald-600 dark:bg-emerald-950 dark:text-emerald-300' },
     { label: t.dash.clients, value: counts.clients, icon: Users, chip: 'bg-amber-50 text-amber-600 dark:bg-amber-950 dark:text-amber-300' },
+    { label: t.dash.appClients, value: counts.appClients, icon: Monitor, chip: 'bg-violet-50 text-violet-600 dark:bg-violet-950 dark:text-violet-300' },
   ];
 
   return (
     <div>
       <PageHeader title={t.dash.title} />
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 mb-5">
+      <div className="grid grid-cols-2 lg:grid-cols-5 gap-3 mb-5">
         {cards.map(c => (
           <Card key={c.label}><CardBody className="flex items-center gap-3">
             <div className={`p-2.5 rounded-lg ${c.chip}`}>

@@ -46,9 +46,10 @@ enum Target {
 pub async fn server_rpc(
     State(state): State<Arc<AppState>>,
     Path(key): Path<String>,
+    headers: HeaderMap,
     Json(body): Json<Value>,
 ) -> Response {
-    handle_rpc(&state, Target::One(key), body).await
+    handle_rpc(&state, Target::One(key), body, &headers).await
 }
 
 pub async fn server_sse(
@@ -62,9 +63,10 @@ pub async fn server_sse(
 
 pub async fn aggregated_rpc(
     State(state): State<Arc<AppState>>,
+    headers: HeaderMap,
     Json(body): Json<Value>,
 ) -> Response {
-    handle_rpc(&state, Target::Aggregated, body).await
+    handle_rpc(&state, Target::Aggregated, body, &headers).await
 }
 
 pub async fn aggregated_sse(
@@ -176,7 +178,12 @@ pub async fn server_tools(State(state): State<Arc<AppState>>, Path(key): Path<St
 
 // ─── JSON-RPC dispatch ──────────────────────────────────────────────
 
-async fn handle_rpc(state: &Arc<AppState>, target: Target, body: Value) -> Response {
+async fn handle_rpc(
+    state: &Arc<AppState>,
+    target: Target,
+    body: Value,
+    request_headers: &HeaderMap,
+) -> Response {
     if body.is_array() {
         return rpc_error(Value::Null, -32600, "Batch requests not supported");
     }
@@ -201,17 +208,17 @@ async fn handle_rpc(state: &Arc<AppState>, target: Target, body: Value) -> Respo
         "ping" => json!({ "jsonrpc": "2.0", "id": id, "result": {} }),
         "tools/list" => match &target {
             Target::One(key) => match resolve_id(state, key).await {
-                Some(sid) => proxy_call(state, &sid, id.clone(), body).await,
+                Some(sid) => proxy_call(state, &sid, id.clone(), body, request_headers).await,
                 None => err_body(id.clone(), -32002, format!("MCP server '{key}' not found")),
             },
             Target::Aggregated => aggregated_list(state, id.clone()).await,
         },
         "tools/call" => match &target {
             Target::One(key) => match resolve_id(state, key).await {
-                Some(sid) => proxy_call(state, &sid, id.clone(), body).await,
+                Some(sid) => proxy_call(state, &sid, id.clone(), body, request_headers).await,
                 None => err_body(id.clone(), -32002, format!("MCP server '{key}' not found")),
             },
-            Target::Aggregated => aggregated_call(state, id.clone(), &body).await,
+            Target::Aggregated => aggregated_call(state, id.clone(), &body, request_headers).await,
         },
         "resources/list" => json!({ "jsonrpc": "2.0", "id": id, "result": { "resources": [] } }),
         "resources/templates/list" => {
@@ -237,11 +244,23 @@ fn rpc_error(id: Value, code: i32, message: &str) -> Response {
     Json(err_body(id, code, message.to_string())).into_response()
 }
 
-async fn proxy_call(state: &Arc<AppState>, sid: &str, id: Value, body: Value) -> Value {
-    let req: JsonRpcRequest = match serde_json::from_value(body) {
+async fn proxy_call(
+    state: &Arc<AppState>,
+    sid: &str,
+    id: Value,
+    body: Value,
+    request_headers: &HeaderMap,
+) -> Value {
+    let mut req: JsonRpcRequest = match serde_json::from_value(body) {
         Ok(r) => r,
         Err(e) => return err_body(id, -32602, format!("Invalid params: {e}")),
     };
+
+    // Проброс Authorization заголовка на целевой сервер.
+    if let Some(auth) = request_headers.get("authorization").and_then(|v| v.to_str().ok()) {
+        req = req.with_header("Authorization", auth);
+    }
+
     match state.mcp.call(sid, req).await {
         Ok(mut resp) => {
             resp.id = id.clone();
@@ -329,7 +348,12 @@ async fn aggregated_list(state: &Arc<AppState>, id: Value) -> Value {
     json!({ "jsonrpc": "2.0", "id": id, "result": { "tools": tools } })
 }
 
-async fn aggregated_call(state: &Arc<AppState>, id: Value, body: &Value) -> Value {
+async fn aggregated_call(
+    state: &Arc<AppState>,
+    id: Value,
+    body: &Value,
+    request_headers: &HeaderMap,
+) -> Value {
     let full_name = body
         .get("params")
         .and_then(|p| p.get("name"))
@@ -361,7 +385,7 @@ async fn aggregated_call(state: &Arc<AppState>, id: Value, body: &Value) -> Valu
             obj.insert("name".into(), Value::String(tool.to_string()));
         }
     }
-    proxy_call(state, &sid, id, body).await
+    proxy_call(state, &sid, id, body, request_headers).await
 }
 
 // ─── Helpers ────────────────────────────────────────────────────────

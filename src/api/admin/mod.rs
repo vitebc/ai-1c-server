@@ -219,13 +219,14 @@ async fn dashboard(State(state): State<Arc<AppState>>) -> Json<Value> {
         conn.query_row(&format!("SELECT COUNT(*) FROM {table}"), [], |r| r.get(0))
             .unwrap_or(0)
     }
-    let (servers, skills, configs, clients) = {
+    let (servers, skills, configs, clients, app_clients) = {
         let db = state.db.lock().await;
         (
             count(&db.conn, "mcp_servers"),
             count(&db.conn, "skills"),
             count(&db.conn, "config_profiles"),
             count(&db.conn, "clients"),
+            count(&db.conn, "app_clients"),
         )
     };
     let mcp = status(State(state.clone())).await.0;
@@ -235,6 +236,7 @@ async fn dashboard(State(state): State<Arc<AppState>>) -> Json<Value> {
         "skills": skills,
         "configs": configs,
         "clients": clients,
+        "app_clients": app_clients,
         "mcp": mcp,
         "bsl": bsl,
     }))

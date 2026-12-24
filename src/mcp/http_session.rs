@@ -136,7 +136,6 @@ impl HttpMcpSession {
         &self,
         mut request: JsonRpcRequest,
     ) -> Result<JsonRpcResponse, Box<dyn std::error::Error + Send + Sync>> {
-        let _ = &mut request;
         let req_id = {
             let mut n = self.next_id.lock().await;
             let id = *n;
@@ -146,14 +145,18 @@ impl HttpMcpSession {
         request.id = Some(serde_json::json!(req_id));
         let body = serde_json::to_value(&request)?;
         let target = serde_json::json!(req_id);
+
+        // Извлекаем заголовки из запроса для проброса.
+        let extra_headers = request.headers.clone();
+
         // The session id must be known before the first non-initialize call,
         // but initialize itself is what provides it — so post() captures it.
-        let value = match self.post(&body).await {
+        let value = match self.post_with_headers(&body, &extra_headers).await {
             Ok(v) => v,
             Err(e) if session_not_found(&e.to_string()) => {
                 *self.session_id.lock().await = None;
                 Box::pin(self.ensure_initialized()).await?;
-                return match self.post(&body).await {
+                return match self.post_with_headers(&body, &extra_headers).await {
                     Ok(v2) => Ok(serde_json::from_value::<JsonRpcResponse>(v2)?),
                     Err(_) => Err(e),
                 };
@@ -185,6 +188,81 @@ impl HttpMcpSession {
         if let Some(sid) = self.session_id.lock().await.clone() {
             req = req.header("mcp-session-id", sid);
         }
+        let resp = req.send().await?;
+        // Streamable HTTP servers may open a session on `initialize`: remember
+        // the id and echo it back on every subsequent request.
+        if let Some(sid) = resp.headers().get("mcp-session-id").and_then(|v| v.to_str().ok()) {
+            if !sid.is_empty() {
+                *self.session_id.lock().await = Some(sid.to_string());
+            }
+        }
+        if !resp.status().is_success() {
+            let code = resp.status();
+            let text = resp.text().await.unwrap_or_default();
+            let head = text.chars().take(300).collect::<String>();
+            return Err(format!("MCP HTTP {} -> {code}: {head}", self.url).into());
+        }
+        let text = resp.text().await.unwrap_or_default();
+        if text.trim().is_empty() {
+            return Ok(serde_json::Value::Null);
+        }
+        // SSE framing: collect `data:` payloads, prefer the one matching our id.
+        if text.contains("data:") {
+            let want_id = body.get("id").cloned();
+            let mut fallback: Option<serde_json::Value> = None;
+            for line in text.lines() {
+                let payload = line.strip_prefix("data:").map(str::trim).unwrap_or("");
+                if payload.is_empty() || payload == "[DONE]" {
+                    continue;
+                }
+                if let Ok(v) = serde_json::from_str::<serde_json::Value>(payload) {
+                    if let Some(w) = &want_id {
+                        if v.get("id").map_or(false, |id| id == w) {
+                            return Ok(v);
+                        }
+                    }
+                    if fallback.is_none() && (v.get("result").is_some() || v.get("error").is_some())
+                    {
+                        fallback = Some(v);
+                    }
+                }
+            }
+            if let Some(v) = fallback {
+                return Ok(v);
+            }
+            return Err(format!("MCP HTTP: unparseable SSE response from {}", self.url).into());
+        }
+        Ok(serde_json::from_str(&text)?)
+    }
+
+    /// POST one JSON-RPC message with additional headers (for auth forwarding).
+    /// Returns `Null` for empty (202 notification ack).
+    async fn post_with_headers(
+        &self,
+        body: &serde_json::Value,
+        extra_headers: &std::collections::HashMap<String, String>,
+    ) -> Result<serde_json::Value, Box<dyn std::error::Error + Send + Sync>> {
+        let mut req = self
+            .client
+            .post(&self.url)
+            .header("Content-Type", "application/json")
+            .header("Accept", "application/json, text/event-stream")
+            .json(body);
+
+        // Статические заголовки из конфигурации.
+        for (k, v) in &self.headers {
+            req = req.header(k.as_str(), v.as_str());
+        }
+
+        // Динамические заголовки из запроса (например, Authorization).
+        for (k, v) in extra_headers {
+            req = req.header(k.as_str(), v.as_str());
+        }
+
+        if let Some(sid) = self.session_id.lock().await.clone() {
+            req = req.header("mcp-session-id", sid);
+        }
+
         let resp = req.send().await?;
         // Streamable HTTP servers may open a session on `initialize`: remember
         // the id and echo it back on every subsequent request.
