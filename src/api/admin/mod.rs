@@ -219,14 +219,22 @@ async fn dashboard(State(state): State<Arc<AppState>>) -> Json<Value> {
         conn.query_row(&format!("SELECT COUNT(*) FROM {table}"), [], |r| r.get(0))
             .unwrap_or(0)
     }
-    let (servers, skills, configs, clients, app_clients) = {
+    let (servers, skills, configs, clients, app_clients, bug_new, bug_in_progress) = {
         let db = state.db.lock().await;
+        let bug_new: i64 = db.conn.query_row(
+            "SELECT COUNT(*) FROM bug_reports WHERE status = 'new'", [], |r| r.get(0)
+        ).unwrap_or(0);
+        let bug_in_progress: i64 = db.conn.query_row(
+            "SELECT COUNT(*) FROM bug_reports WHERE status = 'in_progress'", [], |r| r.get(0)
+        ).unwrap_or(0);
         (
             count(&db.conn, "mcp_servers"),
             count(&db.conn, "skills"),
             count(&db.conn, "config_profiles"),
             count(&db.conn, "clients"),
             count(&db.conn, "app_clients"),
+            bug_new,
+            bug_in_progress,
         )
     };
     let mcp = status(State(state.clone())).await.0;
@@ -237,6 +245,8 @@ async fn dashboard(State(state): State<Arc<AppState>>) -> Json<Value> {
         "configs": configs,
         "clients": clients,
         "app_clients": app_clients,
+        "bug_new": bug_new,
+        "bug_in_progress": bug_in_progress,
         "mcp": mcp,
         "bsl": bsl,
     }))

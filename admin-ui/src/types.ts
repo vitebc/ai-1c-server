@@ -157,6 +157,8 @@ export interface DashboardData {
   configs: number;
   clients: number;
   app_clients: number;
+  bug_new: number;
+  bug_in_progress: number;
   mcp: ServerStatus[];
   bsl: BslLsState;
   agent_backend: AgentBackendStatus;

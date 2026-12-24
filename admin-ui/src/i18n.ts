@@ -35,6 +35,7 @@ export const t = {
   dash: {
     title: 'Дашборд', mcpServers: 'MCP-серверы', skills: 'Скиллы',
     configs: 'Профили конфигураций', clients: 'Клиенты', appClients: 'Клиенты приложения',
+    bugReports: 'Баг-репорты',
     mcpStatus: 'Статус MCP-серверов', bsl: 'BSL Language Server',
     agentBackend: 'AI Agent Studio — Backend API',
     agentBackendHint: 'Состояние контейнеров и health-эндпоинта бэкенда агентов',
