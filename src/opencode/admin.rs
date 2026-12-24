@@ -66,22 +66,41 @@ mod audit {
         action: &str,
         abs_path: &Path,
     ) {
-        let repo = match agent_audit::enclosing_repo_of(abs_path) {
+        record_files(state, user_id, username, entity_type, entity_name, action, &[abs_path]).await;
+    }
+
+    /// Коммит нескольких файлов одной сущности в одном коммите.
+    pub async fn record_files(
+        state: &std::sync::Arc<AppState>,
+        user_id: &str,
+        username: &str,
+        entity_type: &str,
+        entity_name: &str,
+        action: &str,
+        abs_paths: &[&Path],
+    ) {
+        let Some(first) = abs_paths.first() else { return };
+        let repo = match agent_audit::enclosing_repo_of(first) {
             Some(r) => r,
             None => {
-                tracing::warn!("opencode-audit: {} is outside a git repo — skipping", abs_path.display());
+                tracing::warn!("opencode-audit: {} is outside a git repo — skipping", first.display());
                 return;
             }
         };
-        let rel = match abs_path.strip_prefix(&repo) {
-            Ok(p) => p.to_string_lossy().to_string(),
-            Err(_) => {
-                tracing::warn!("opencode-audit: {} is outside the repo — skipping", abs_path.display());
-                return;
+        let mut rels: Vec<String> = Vec::new();
+        for abs_path in abs_paths {
+            match abs_path.strip_prefix(&repo) {
+                Ok(p) => rels.push(p.to_string_lossy().to_string()),
+                Err(_) => {
+                    tracing::warn!("opencode-audit: {} is outside the repo — skipping", abs_path.display());
+                }
             }
-        };
+        }
+        if rels.is_empty() {
+            return;
+        }
         let message = format!("{entity_type}: {entity_name} — {action} by {username}");
-        match agent_audit::git_commit_paths(&repo, &[rel], &message) {
+        match agent_audit::git_commit_paths(&repo, &rels, &message) {
             Ok(hash) => {
                 let summary = agent_audit::git_pub(&repo, &["show", "--stat", "--format=", &hash])
                     .map(|(out, _)| out.trim().to_string())
@@ -2379,6 +2398,662 @@ pub async fn plugin_token_endpoint(
     Ok(Json(json!({ "token": plugin_token(&secret, &row.name) })))
 }
 
+// ─── проекты сервера (projects/<server>/<project>) ──────────────────
+
+/// Путь пакета плагина внутри контейнера OpenCode (config_dir монтируется в
+/// `/root/.config/opencode`; один экземпляр плагина на сервер).
+const ENV_AUTH_PACKAGE: &str = "/root/.config/opencode/plugins/mcp-env-auth";
+/// Ассеты плагина mcp-env-auth вшиваются в бинарник.
+const ENV_AUTH_SERVER_TS: &str = include_str!("../../assets/opencode-plugins/mcp-env-auth/server.ts");
+const ENV_AUTH_PACKAGE_JSON: &str = include_str!("../../assets/opencode-plugins/mcp-env-auth/package.json");
+
+/// Имя проекта — один безопасный сегмент пути (без `/`, `\`, `..` и скрытых).
+fn valid_project_name(name: &str) -> bool {
+    !name.is_empty()
+        && name.len() <= 128
+        && !name.starts_with('.')
+        && !name.contains('/')
+        && !name.contains('\\')
+        && !name.contains('\0')
+        && !name.contains("..")
+}
+
+fn projects_dir(root: &Path, server_name: &str) -> PathBuf {
+    root.join("projects").join(server_name)
+}
+
+fn project_dir(root: &Path, server_name: &str, project: &str) -> PathBuf {
+    projects_dir(root, server_name).join(project)
+}
+
+fn project_config_path(dir: &Path) -> PathBuf {
+    dir.join(".opencode").join("opencode.jsonc")
+}
+
+/// Разбор JSONC-конфига проекта (с комментариями/хвостовыми запятыми).
+/// Требует корневой объект: битые файлы (два корневых объекта и т.п.) — ошибка.
+fn parse_project_config(text: &str) -> Result<Value, String> {
+    let stripped = strip_jsonc(text);
+    let v: Value = serde_json::from_str(&stripped).map_err(|e| e.to_string())?;
+    if !v.is_object() {
+        return Err("ожидается JSON-объект".into());
+    }
+    Ok(v)
+}
+
+fn env_auth_installed(cfg: &Value) -> bool {
+    cfg.get("plugins")
+        .and_then(|p| p.as_array())
+        .map(|arr| {
+            arr.iter()
+                .any(|e| e.get("package").and_then(|v| v.as_str()) == Some(ENV_AUTH_PACKAGE))
+        })
+        .unwrap_or(false)
+}
+
+fn mcp_server_names(cfg: &Value) -> Vec<String> {
+    cfg.get("mcp")
+        .and_then(|m| m.get("servers"))
+        .and_then(|s| s.as_object())
+        .map(|o| o.keys().cloned().collect())
+        .unwrap_or_default()
+}
+
+/// Объект по ключу: отсутствующий создаётся, не-объект — ошибка.
+fn ensure_object_mut<'a>(
+    parent: &'a mut serde_json::Map<String, Value>,
+    key: &str,
+    what: &str,
+) -> Result<&'a mut serde_json::Map<String, Value>, String> {
+    if !parent.contains_key(key) {
+        parent.insert(key.to_string(), json!({}));
+    }
+    parent
+        .get_mut(key)
+        .and_then(|v| v.as_object_mut())
+        .ok_or_else(|| format!("{what}: ожидается JSON-объект"))
+}
+
+fn base64_encode(data: &[u8]) -> String {
+    use base64::Engine;
+    base64::engine::general_purpose::STANDARD.encode(data)
+}
+
+fn sh_single_quote(s: &str) -> String {
+    format!("'{}'", s.replace('\'', "'\\''"))
+}
+
+fn is_eacces(e: &std::io::Error) -> bool {
+    e.kind() == std::io::ErrorKind::PermissionDenied || e.raw_os_error() == Some(13)
+}
+
+/// Контейнер запущенного compose-сервиса (docker compose ps -q). `None` —
+/// сервис не задан или контейнер остановлен.
+async fn compose_service_of(root: &Path, service: &str, profile: &str) -> Result<Option<String>, String> {
+    if service.trim().is_empty() {
+        return Ok(None);
+    }
+    let root_s = root.to_string_lossy().to_string();
+    let mut args: Vec<String> = vec![
+        "compose".into(),
+        "--project-directory".into(),
+        root_s,
+    ];
+    if !profile.trim().is_empty() {
+        args.push("--profile".into());
+        args.push(profile.to_string());
+    }
+    args.push("ps".into());
+    args.push("-q".into());
+    args.push(service.to_string());
+    let out = tokio::time::timeout(
+        CMD_TIMEOUT,
+        tokio::process::Command::new("docker")
+            .args(&args)
+            .stdout(std::process::Stdio::piped())
+            .stderr(std::process::Stdio::piped())
+            .output(),
+    )
+    .await
+    .map_err(|_| "docker compose ps: таймаут 120с".to_string())?
+    .map_err(|e| format!("docker compose ps: {e}"))?;
+    if !out.status.success() {
+        return Err(format!(
+            "docker compose ps {}: {}",
+            service,
+            String::from_utf8_lossy(&out.stderr).trim()
+        ));
+    }
+    Ok(String::from_utf8_lossy(&out.stdout)
+        .lines()
+        .map(|l| l.trim())
+        .find(|l| !l.is_empty())
+        .map(|s| s.to_string()))
+}
+
+/// Запись файла в контейнер через `docker exec` (fallback при EACCES на хосте).
+/// Содержимое передаётся base64-аргументом — без проблем с кавычками/переводами.
+async fn docker_exec_write(container_id: &str, container_path: &str, content: &str) -> Result<(), String> {
+    let parent = Path::new(container_path)
+        .parent()
+        .and_then(|p| p.to_str())
+        .unwrap_or("/");
+    let encoded = base64_encode(content.as_bytes());
+    let script = format!(
+        "mkdir -p {} && printf '%s' '{}' | base64 -d > {}",
+        sh_single_quote(parent),
+        encoded,
+        sh_single_quote(container_path),
+    );
+    let out = tokio::time::timeout(
+        CMD_TIMEOUT,
+        tokio::process::Command::new("docker")
+            .args(["exec", container_id, "sh", "-c", &script])
+            .stdout(std::process::Stdio::piped())
+            .stderr(std::process::Stdio::piped())
+            .output(),
+    )
+    .await
+    .map_err(|_| "docker exec: таймаут 120с".to_string())?
+    .map_err(|e| format!("docker exec: {e}"))?;
+    if !out.status.success() {
+        return Err(format!(
+            "docker exec запись {}: {}",
+            container_path,
+            String::from_utf8_lossy(&out.stderr).trim()
+        ));
+    }
+    Ok(())
+}
+
+/// Сначала пишем на хост; при EACCES (каталоги проекта часто root:root из
+/// контейнера) — через `docker exec` в запущенный контейнер сервиса.
+async fn write_project_file(
+    root: &Path,
+    service: &str,
+    profile: &str,
+    host_path: &Path,
+    container_path: &str,
+    content: &str,
+) -> Result<(), String> {
+    let host_try = (|| -> std::io::Result<()> {
+        if let Some(parent) = host_path.parent() {
+            std::fs::create_dir_all(parent)?;
+        }
+        std::fs::write(host_path, content)
+    })();
+    match host_try {
+        Ok(()) => Ok(()),
+        Err(e) if is_eacces(&e) => {
+            let cid = compose_service_of(root, service, profile).await?.ok_or_else(|| {
+                format!(
+                    "нет прав на запись {} (EACCES), а контейнер сервиса «{}» не запущен — запустите сервер или исправьте права",
+                    host_path.display(),
+                    if service.trim().is_empty() { "не задан" } else { service }
+                )
+            })?;
+            docker_exec_write(&cid, container_path, content).await
+        }
+        Err(e) => Err(format!("запись {}: {e}", host_path.display())),
+    }
+}
+
+/// GET /api/admin/opencode/servers/{id}/projects — список проектов сервера.
+pub async fn projects_list(
+    State(state): State<Arc<AppState>>,
+    AxPath(id): AxPath<String>,
+) -> Result<Json<Value>, axum::response::Response> {
+    use axum::response::IntoResponse;
+    let (row, root) = {
+        let db = state.db.lock().await;
+        let row = match read_row(&db, &id) {
+            Some(r) => r,
+            None => return Err(NotFound.into_response()),
+        };
+        let root = project_root(&db);
+        (row, root)
+    };
+    let dir = projects_dir(&root, &row.name);
+    let plugin_dir = plugins_dir(Path::new(&row.config_dir)).join("mcp-env-auth");
+    let plugin_files = plugin_dir.join("server.ts").is_file() && plugin_dir.join("package.json").is_file();
+    let mut names: Vec<String> = Vec::new();
+    if let Ok(rd) = std::fs::read_dir(&dir) {
+        for entry in rd.flatten() {
+            let p = entry.path();
+            if !p.is_dir() {
+                continue;
+            }
+            let name = entry.file_name().to_string_lossy().to_string();
+            if !valid_project_name(&name) {
+                continue;
+            }
+            names.push(name);
+        }
+    }
+    names.sort();
+    let mut projects = Vec::new();
+    for name in names {
+        let pdir = dir.join(&name);
+        let cfg_path = project_config_path(&pdir);
+        let has_config = cfg_path.is_file();
+        let has_env = pdir.join(".env").is_file();
+        let mut config_error: Option<String> = None;
+        let mut env_auth = false;
+        let mut mcp_servers: Vec<String> = Vec::new();
+        if has_config {
+            match std::fs::read_to_string(&cfg_path) {
+                Ok(text) => match parse_project_config(&text) {
+                    Ok(cfg) => {
+                        env_auth = env_auth_installed(&cfg);
+                        mcp_servers = mcp_server_names(&cfg);
+                    }
+                    Err(e) => config_error = Some(e),
+                },
+                Err(e) => config_error = Some(format!("read: {e}")),
+            }
+        }
+        projects.push(json!({
+            "name": name,
+            "has_config": has_config,
+            "has_env": has_env,
+            "config_error": config_error,
+            "env_auth": env_auth,
+            "mcp_servers": mcp_servers,
+        }));
+    }
+    Ok(Json(json!({
+        "server": row.name,
+        "dir": dir.to_string_lossy().to_string(),
+        "plugin_files": plugin_files,
+        "projects": projects,
+    })))
+}
+
+/// GET /api/admin/opencode/servers/{id}/projects/{project}/config.
+pub async fn project_config_get(
+    State(state): State<Arc<AppState>>,
+    AxPath((id, project)): AxPath<(String, String)>,
+) -> Result<Json<Value>, axum::response::Response> {
+    use axum::response::IntoResponse;
+    if !valid_project_name(&project) {
+        return Err(BadRequest("некорректное имя проекта".into()).into_response());
+    }
+    let (row, root) = {
+        let db = state.db.lock().await;
+        let row = match read_row(&db, &id) {
+            Some(r) => r,
+            None => return Err(NotFound.into_response()),
+        };
+        (row, project_root(&db))
+    };
+    let pdir = project_dir(&root, &row.name, &project);
+    if !pdir.is_dir() {
+        return Err(NotFound.into_response());
+    }
+    let has_env = pdir.join(".env").is_file();
+    let path = project_config_path(&pdir);
+    if !path.is_file() {
+        return Ok(Json(json!({
+            "exists": false, "content": null, "error": null,
+            "has_env": has_env, "env_auth": false, "mcp_servers": [],
+        })));
+    }
+    let content = std::fs::read_to_string(&path)
+        .map_err(|e| AppError::msg(format!("чтение {}: {e}", path.display())).into_response())?;
+    match parse_project_config(&content) {
+        Ok(cfg) => {
+            let normalized = format!("{}\n", serde_json::to_string_pretty(&cfg).unwrap_or_default());
+            Ok(Json(json!({
+                "exists": true,
+                "content": normalized,
+                "error": null,
+                "has_env": has_env,
+                "env_auth": env_auth_installed(&cfg),
+                "mcp_servers": mcp_server_names(&cfg),
+            })))
+        }
+        Err(e) => Ok(Json(json!({
+            "exists": true,
+            "content": content,
+            "error": e,
+            "has_env": has_env,
+            "env_auth": false,
+            "mcp_servers": [],
+        }))),
+    }
+}
+
+/// PUT /api/admin/opencode/servers/{id}/projects/{project}/config.
+pub async fn project_config_put(
+    State(state): State<Arc<AppState>>,
+    Extension(ident): Extension<crate::auth::AuthIdentity>,
+    AxPath((id, project)): AxPath<(String, String)>,
+    Json(body): Json<ConfigBody>,
+) -> Result<Json<Value>, axum::response::Response> {
+    use axum::response::IntoResponse;
+    if !valid_project_name(&project) {
+        return Err(BadRequest("некорректное имя проекта".into()).into_response());
+    }
+    let cfg = match parse_project_config(&body.content) {
+        Ok(c) => c,
+        Err(e) => return Err(BadRequest(format!("некорректный JSON: {e}")).into_response()),
+    };
+    let normalized = format!("{}\n", serde_json::to_string_pretty(&cfg).unwrap_or_default());
+    let (row, root) = {
+        let db = state.db.lock().await;
+        let row = match read_row(&db, &id) {
+            Some(r) => r,
+            None => return Err(NotFound.into_response()),
+        };
+        (row, project_root(&db))
+    };
+    let pdir = project_dir(&root, &row.name, &project);
+    if !pdir.is_dir() {
+        return Err(NotFound.into_response());
+    }
+    let path = project_config_path(&pdir);
+    let container_path = format!("/work/{project}/.opencode/opencode.jsonc");
+    write_project_file(
+        &root,
+        &row.compose_service,
+        &row.compose_profile,
+        &path,
+        &container_path,
+        &normalized,
+    )
+    .await
+    .map_err(|e| AppError::msg(e).into_response())?;
+    tracing::info!("opencode: project config saved for {}/{} ({})", row.name, project, path.display());
+    audit::record(
+        &state,
+        &ident.user_id,
+        &ident.username,
+        "oc-project-config",
+        &format!("{}/{}", row.name, project),
+        "update",
+        &path,
+    )
+    .await;
+    Ok(Json(json!({ "ok": true, "path": path.to_string_lossy().to_string() })))
+}
+
+#[derive(Debug, Default, Deserialize)]
+pub struct EnvAuthInstallBody {
+    /// Имя MCP-сервера (ключ mcp.servers и options.servers). Пусто — все
+    /// существующие mcp.servers проекта.
+    #[serde(default)]
+    pub mcp_name: Option<String>,
+    /// URL для новой записи mcp.servers.<mcp_name> (если её ещё нет).
+    #[serde(default)]
+    pub mcp_url: Option<String>,
+}
+
+/// POST /api/admin/opencode/servers/{id}/projects/{project}/env-auth/install —
+/// ставит плагин mcp-env-auth в config_dir сервера и вливает его запись +
+/// mcp.servers в проектный opencode.jsonc (pretty-print, без дублей).
+pub async fn env_auth_install(
+    State(state): State<Arc<AppState>>,
+    Extension(ident): Extension<crate::auth::AuthIdentity>,
+    AxPath((id, project)): AxPath<(String, String)>,
+    Json(body): Json<EnvAuthInstallBody>,
+) -> Result<Json<Value>, axum::response::Response> {
+    use axum::response::IntoResponse;
+    if !valid_project_name(&project) {
+        return Err(BadRequest("некорректное имя проекта".into()).into_response());
+    }
+    let (row, root) = {
+        let db = state.db.lock().await;
+        let row = match read_row(&db, &id) {
+            Some(r) => r,
+            None => return Err(NotFound.into_response()),
+        };
+        (row, project_root(&db))
+    };
+    let pdir = project_dir(&root, &row.name, &project);
+    if !pdir.is_dir() {
+        return Err(NotFound.into_response());
+    }
+    let cfg_path = project_config_path(&pdir);
+    let created = !cfg_path.is_file();
+    let mut cfg = if created {
+        json!({})
+    } else {
+        let text = std::fs::read_to_string(&cfg_path)
+            .map_err(|e| AppError::msg(format!("чтение {}: {e}", cfg_path.display())).into_response())?;
+        match parse_project_config(&text) {
+            Ok(c) => c,
+            Err(e) => {
+                return Err(BadRequest(format!("opencode.jsonc проекта содержит ошибку: {e}")).into_response())
+            }
+        }
+    };
+    // Какие MCP-серверы получают заголовок Authorization.
+    let requested = body.mcp_name.as_deref().map(str::trim).filter(|s| !s.is_empty());
+    let target_names: Vec<String> = match requested {
+        Some(n) => vec![n.to_string()],
+        None => mcp_server_names(&cfg),
+    };
+    let cfg_obj = cfg.as_object_mut().unwrap();
+    if target_names.is_empty() {
+        return Err(BadRequest(
+            "укажите MCP-сервер (mcp_name) — в конфиге проекта нет mcp.servers".into(),
+        )
+        .into_response());
+    }
+    let mcp_url = body.mcp_url.as_deref().map(str::trim).filter(|s| !s.is_empty());
+    for name in &target_names {
+        let mcp = ensure_object_mut(cfg_obj, "mcp", "mcp")
+            .map_err(|e| BadRequest(e).into_response())?;
+        let servers = ensure_object_mut(mcp, "servers", "mcp.servers")
+            .map_err(|e| BadRequest(e).into_response())?;
+        if !servers.contains_key(name) {
+            let url = match mcp_url {
+                Some(u) => u.to_string(),
+                None => {
+                    return Err(BadRequest(format!(
+                        "не задан URL для mcp.servers.{name} (mcp_url)"
+                    ))
+                    .into_response())
+                }
+            };
+            servers.insert(
+                name.clone(),
+                json!({
+                    "type": "remote",
+                    "url": url,
+                    "oauth": false,
+                    "disabled": false,
+                }),
+            );
+        }
+    }
+
+    // plugins[]: одна запись с нашим package (дубликаты убираем).
+    if !cfg_obj.contains_key("plugins") {
+        cfg_obj.insert("plugins".into(), json!([]));
+    }
+    let plugins_val = cfg_obj.get_mut("plugins").unwrap();
+    let plugins = match plugins_val.as_array_mut() {
+        Some(a) => a,
+        None => return Err(BadRequest("plugins: ожидается JSON-массив".into()).into_response()),
+    };
+    let mut kept: Vec<Value> = Vec::with_capacity(plugins.len() + 1);
+    let mut insert_at: Option<usize> = None;
+    for entry in std::mem::take(plugins) {
+        let is_ours =
+            entry.get("package").and_then(|v| v.as_str()) == Some(ENV_AUTH_PACKAGE);
+        if is_ours {
+            if insert_at.is_none() {
+                insert_at = Some(kept.len());
+                kept.push(entry);
+            }
+            // дубликат — отбрасываем
+        } else {
+            kept.push(entry);
+        }
+    }
+    let pos = match insert_at {
+        Some(i) => i,
+        None => {
+            kept.push(json!({ "package": ENV_AUTH_PACKAGE }));
+            kept.len() - 1
+        }
+    };
+    {
+        let entry = kept[pos]
+            .as_object_mut()
+            .ok_or_else(|| BadRequest("plugins: элемент не объект".into()).into_response())?;
+        entry.insert("package".into(), json!(ENV_AUTH_PACKAGE));
+        let options = ensure_object_mut(entry, "options", "plugins[].options")
+            .map_err(|e| BadRequest(e).into_response())?;
+        options.entry("envFile".to_string()).or_insert(json!(".env"));
+        options.entry("onMissing".to_string()).or_insert(json!("disable"));
+        options.entry("watch".to_string()).or_insert(json!(true));
+        let pservers = ensure_object_mut(options, "servers", "plugins[].options.servers")
+            .map_err(|e| BadRequest(e).into_response())?;
+        for name in &target_names {
+            if !pservers.get(name).map(|v| v.is_object()).unwrap_or(false) {
+                pservers.insert(name.clone(), json!({ "headers": {} }));
+            }
+            let spec = pservers.get_mut(name).unwrap().as_object_mut().unwrap();
+            let headers = ensure_object_mut(spec, "headers", "plugins[].options.servers[].headers")
+                .map_err(|e| BadRequest(e).into_response())?;
+            headers.insert("Authorization".into(), json!("Bearer ${AI1C_TOKEN}"));
+        }
+    }
+    *plugins = kept;
+
+    // Файлы плагина в конфиг-каталог сервера (одна копия на сервер).
+    let plugin_host_dir = plugins_dir(Path::new(&row.config_dir)).join("mcp-env-auth");
+    let server_ts_path = plugin_host_dir.join("server.ts");
+    let package_json_path = plugin_host_dir.join("package.json");
+    write_project_file(
+        &root,
+        &row.compose_service,
+        &row.compose_profile,
+        &server_ts_path,
+        "/root/.config/opencode/plugins/mcp-env-auth/server.ts",
+        ENV_AUTH_SERVER_TS,
+    )
+    .await
+    .map_err(|e| AppError::msg(format!("плагин mcp-env-auth: {e}")).into_response())?;
+    write_project_file(
+        &root,
+        &row.compose_service,
+        &row.compose_profile,
+        &package_json_path,
+        "/root/.config/opencode/plugins/mcp-env-auth/package.json",
+        ENV_AUTH_PACKAGE_JSON,
+    )
+    .await
+    .map_err(|e| AppError::msg(format!("плагин mcp-env-auth: {e}")).into_response())?;
+
+    // Проектный opencode.jsonc — pretty-print (ассеты плагина — тем же коммитом).
+    let config_text = format!("{}\n", serde_json::to_string_pretty(&cfg).unwrap_or_default());
+    let container_cfg = format!("/work/{project}/.opencode/opencode.jsonc");
+    write_project_file(
+        &root,
+        &row.compose_service,
+        &row.compose_profile,
+        &cfg_path,
+        &container_cfg,
+        &config_text,
+    )
+    .await
+    .map_err(|e| AppError::msg(e).into_response())?;
+    tracing::info!("opencode: mcp-env-auth installed for {}/{}", row.name, project);
+    audit::record_files(
+        &state,
+        &ident.user_id,
+        &ident.username,
+        "oc-project-config",
+        &format!("{}/{}", row.name, project),
+        "update",
+        &[&cfg_path, &server_ts_path, &package_json_path],
+    )
+    .await;
+    Ok(Json(json!({
+        "ok": true,
+        "path": cfg_path.to_string_lossy().to_string(),
+        "created": created,
+        "has_env": pdir.join(".env").is_file(),
+        "env_auth": true,
+        "mcp_servers": target_names,
+    })))
+}
+
+/// POST /api/admin/opencode/servers/{id}/projects/{project}/env-auth/uninstall —
+/// убирает запись плагина mcp-env-auth из проектного opencode.jsonc.
+pub async fn env_auth_uninstall(
+    State(state): State<Arc<AppState>>,
+    Extension(ident): Extension<crate::auth::AuthIdentity>,
+    AxPath((id, project)): AxPath<(String, String)>,
+) -> Result<Json<Value>, axum::response::Response> {
+    use axum::response::IntoResponse;
+    if !valid_project_name(&project) {
+        return Err(BadRequest("некорректное имя проекта".into()).into_response());
+    }
+    let (row, root) = {
+        let db = state.db.lock().await;
+        let row = match read_row(&db, &id) {
+            Some(r) => r,
+            None => return Err(NotFound.into_response()),
+        };
+        (row, project_root(&db))
+    };
+    let pdir = project_dir(&root, &row.name, &project);
+    if !pdir.is_dir() {
+        return Err(NotFound.into_response());
+    }
+    let cfg_path = project_config_path(&pdir);
+    if !cfg_path.is_file() {
+        return Ok(Json(json!({ "ok": true, "removed": false })));
+    }
+    let text = std::fs::read_to_string(&cfg_path)
+        .map_err(|e| AppError::msg(format!("чтение {}: {e}", cfg_path.display())).into_response())?;
+    let mut cfg = match parse_project_config(&text) {
+        Ok(c) => c,
+        Err(e) => {
+            return Err(BadRequest(format!("opencode.jsonc проекта содержит ошибку: {e}")).into_response())
+        }
+    };
+    let removed = match cfg.get_mut("plugins").and_then(|v| v.as_array_mut()) {
+        Some(arr) => {
+            let before = arr.len();
+            arr.retain(|e| e.get("package").and_then(|v| v.as_str()) != Some(ENV_AUTH_PACKAGE));
+            before != arr.len()
+        }
+        None => false,
+    };
+    if !removed {
+        return Ok(Json(json!({ "ok": true, "removed": false })));
+    }
+    let config_text = format!("{}\n", serde_json::to_string_pretty(&cfg).unwrap_or_default());
+    let container_cfg = format!("/work/{project}/.opencode/opencode.jsonc");
+    write_project_file(
+        &root,
+        &row.compose_service,
+        &row.compose_profile,
+        &cfg_path,
+        &container_cfg,
+        &config_text,
+    )
+    .await
+    .map_err(|e| AppError::msg(e).into_response())?;
+    tracing::info!("opencode: mcp-env-auth uninstalled for {}/{}", row.name, project);
+    audit::record(
+        &state,
+        &ident.user_id,
+        &ident.username,
+        "oc-project-config",
+        &format!("{}/{}", row.name, project),
+        "update",
+        &cfg_path,
+    )
+    .await;
+    Ok(Json(json!({ "ok": true, "removed": true })))
+}
+
 // ─── сессии (реестр шлюза) ─────────────────────────────────────────
 
 pub async fn sessions_list() -> Json<Value> {
@@ -3310,6 +3985,19 @@ pub fn routes() -> Router<Arc<AppState>> {
         .route(
             "/servers/{id}/config",
             get(config_get).put(config_put),
+        )
+        .route("/servers/{id}/projects", get(projects_list))
+        .route(
+            "/servers/{id}/projects/{project}/config",
+            get(project_config_get).put(project_config_put),
+        )
+        .route(
+            "/servers/{id}/projects/{project}/env-auth/install",
+            post(env_auth_install),
+        )
+        .route(
+            "/servers/{id}/projects/{project}/env-auth/uninstall",
+            post(env_auth_uninstall),
         )
         .route("/servers/{id}/config/models", get(config_models_get))
         .route("/servers/{id}/mcp-options", get(mcp_options))

@@ -424,6 +424,38 @@ export const api = {
     request<{ exists: boolean; content: string | null; error?: string | null }>(`/opencode/servers/${id}/config`),
   putOpencodeConfig: (id: string, content: string) =>
     request<{ ok: boolean; path: string }>(`/opencode/servers/${id}/config`, { method: 'PUT', body: JSON.stringify({ content }) }),
+  // Проектные конфиги OpenCode (projects/<server>/<project>/.opencode/opencode.jsonc)
+  getOpencodeProjects: (id: string) =>
+    request<{
+      server: string; dir: string; plugin_files: boolean;
+      projects: {
+        name: string; has_config: boolean; has_env: boolean;
+        config_error?: string | null; env_auth: boolean; mcp_servers: string[];
+      }[];
+    }>(`/opencode/servers/${id}/projects`),
+  getOpencodeProjectConfig: (id: string, project: string) =>
+    request<{
+      exists: boolean; content: string | null; error?: string | null;
+      has_env: boolean; env_auth: boolean; mcp_servers: string[];
+    }>(`/opencode/servers/${id}/projects/${encodeURIComponent(project)}/config`),
+  putOpencodeProjectConfig: (id: string, project: string, content: string) =>
+    request<{ ok: boolean; path: string }>(
+      `/opencode/servers/${id}/projects/${encodeURIComponent(project)}/config`,
+      { method: 'PUT', body: JSON.stringify({ content }) }
+    ),
+  opencodeProjectEnvAuthInstall: (id: string, project: string, data: { mcp_name?: string; mcp_url?: string }) =>
+    request<{
+      ok: boolean; path: string; created: boolean;
+      has_env: boolean; env_auth: boolean; mcp_servers: string[];
+    }>(
+      `/opencode/servers/${id}/projects/${encodeURIComponent(project)}/env-auth/install`,
+      { method: 'POST', body: JSON.stringify(data) }
+    ),
+  opencodeProjectEnvAuthUninstall: (id: string, project: string) =>
+    request<{ ok: boolean; removed: boolean }>(
+      `/opencode/servers/${id}/projects/${encodeURIComponent(project)}/env-auth/uninstall`,
+      { method: 'POST', body: JSON.stringify({}) }
+    ),
   getOpencodeConfigModels: (id: string) =>
     request<{ models: string[]; model?: string | null; providers_status?: Record<string, { available: boolean; context?: number; error?: string }> }>(`/opencode/servers/${id}/config/models`),
   getOpencodeMcpOptions: (id: string) =>
