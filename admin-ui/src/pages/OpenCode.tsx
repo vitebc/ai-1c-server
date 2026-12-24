@@ -8,7 +8,7 @@ import { t } from '../i18n';
 import { errText } from '../errors';
 import { PageHeader, Btn, IconBtn, Badge, TableShell, Th, Td, Row, TextInput, TextArea, Select, Field, Alert, Modal, Confirm, Segmented, Toggle, inputCls, monoCls } from '../components/ui';
 
-type Section = 'config' | 'agents' | 'skills' | 'tools' | 'sessions';
+type Section = 'config' | 'projects' | 'agents' | 'skills' | 'tools' | 'sessions';
 
 interface Selection {
   kind: 'gateway' | 'section';
@@ -18,6 +18,7 @@ interface Selection {
 
 const SECTIONS: { key: Section; label: () => string }[] = [
   { key: 'config', label: () => t.opencode.tabConfig },
+  { key: 'projects', label: () => t.opencode.tabProjects },
   { key: 'agents', label: () => t.opencode.tabAgents },
   { key: 'skills', label: () => t.opencode.tabSkills },
   { key: 'tools', label: () => t.opencode.tabTools },
@@ -115,6 +116,7 @@ export default function OpenCode() {
             <ServersTab servers={servers} onChanged={load} onPick={(id) => pickSection(id, 'config')} selId="" />
           )}
           {sel.kind === 'section' && selServer && sel.section === 'config' && <ConfigTab server={selServer} />}
+          {sel.kind === 'section' && selServer && sel.section === 'projects' && <ProjectsTab server={selServer} />}
           {sel.kind === 'section' && selServer && sel.section === 'agents' && <AgentsTab server={selServer} />}
           {sel.kind === 'section' && selServer && sel.section === 'skills' && <SkillsTab server={selServer} />}
           {sel.kind === 'section' && selServer && sel.section === 'tools' && <ToolsTab server={selServer} onChanged={load} />}
@@ -1060,6 +1062,340 @@ function ConfigTab({ server }: { server: OpencodeServer }) {
         <Btn variant="outline" onClick={doReload}><RefreshCw size={15} /> {t.opencode.configReload}</Btn>
         <Btn onClick={doSave} disabled={saving}><Check size={15} /> {t.common.save}</Btn>
       </div>
+    </div>
+  );
+}
+
+// ─── Проекты сервера (projects/<server>/<project>/.opencode/opencode.jsonc) ──
+
+interface ProjectEntry {
+  name: string; has_config: boolean; has_env: boolean;
+  config_error?: string | null; env_auth: boolean; mcp_servers: string[];
+}
+
+interface ProjectsData {
+  server: string; dir: string; plugin_files: boolean; projects: ProjectEntry[];
+}
+
+interface ProjectConfigData {
+  exists: boolean; content: string | null; error?: string | null;
+  has_env: boolean; env_auth: boolean; mcp_servers: string[];
+}
+
+function ProjectsTab({ server }: { server: OpencodeServer }) {
+  const [data, setData] = useState<ProjectsData | null>(null);
+  const [selected, setSelected] = useState('');
+  const [listLoading, setListLoading] = useState(false);
+  const [listErr, setListErr] = useState('');
+
+  const [cfg, setCfg] = useState<ProjectConfigData | null>(null);
+  const [content, setContent] = useState('');
+  const [cfgLoading, setCfgLoading] = useState(false);
+  const [msg, setMsg] = useState('');
+  const [err, setErr] = useState('');
+  const [saving, setSaving] = useState(false);
+  const [actionBusy, setActionBusy] = useState(false);
+
+  const [installOpen, setInstallOpen] = useState(false);
+  const [instName, setInstName] = useState('');
+  const [instUrl, setInstUrl] = useState('');
+  const [mcpChoices, setMcpChoices] = useState<string[]>([]);
+  const [installErr, setInstallErr] = useState('');
+  const [uninstallOpen, setUninstallOpen] = useState(false);
+
+  const loadList = useCallback(async (prefer?: string) => {
+    setListLoading(true); setListErr('');
+    try {
+      const r = await api.getOpencodeProjects(server.id);
+      setData(r);
+      setSelected(prev => {
+        const want = prefer ?? prev;
+        if (want && r.projects.some(p => p.name === want)) return want;
+        return r.projects[0]?.name || '';
+      });
+    } catch (e) { setListErr(errText(e, 'Ошибка')); }
+    finally { setListLoading(false); }
+  }, [server.id]);
+
+  const loadConfig = useCallback(async (project: string) => {
+    if (!project) { setCfg(null); setContent(''); return; }
+    setCfgLoading(true); setErr('');
+    try {
+      const r = await api.getOpencodeProjectConfig(server.id, project);
+      setCfg(r);
+      setContent(r.content || '');
+    } catch (e) { setErr(errText(e, 'Ошибка')); }
+    finally { setCfgLoading(false); }
+  }, [server.id]);
+
+  useEffect(() => {
+    setSelected(''); setCfg(null); setContent(''); setMsg(''); setErr('');
+    loadList();
+  }, [loadList]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  useEffect(() => {
+    if (!selected) { setCfg(null); setContent(''); return; }
+    setMsg('');
+    loadConfig(selected);
+  }, [selected, loadConfig]);
+
+  // URL для mcp.servers.<name>: из текущего конфига, иначе — MCP-шлюз текущего origin.
+  function defaultMcpUrl(name: string, cfgText: string): string {
+    if (!name) return '';
+    try {
+      const parsed = JSON.parse(stripJsonc(cfgText || '{}'));
+      const u = parsed?.mcp?.servers?.[name]?.url;
+      if (typeof u === 'string' && u) return u;
+      // Origin из любого уже настроенного MCP-сервера проекта.
+      for (const val of Object.values<any>(parsed?.mcp?.servers || {})) {
+        if (typeof val?.url === 'string' && val.url) {
+          try { return `${new URL(val.url).origin}/api/mcp/${encodeURIComponent(name)}`; } catch { /* ignore */ }
+        }
+      }
+    } catch { /* ignore */ }
+    return `${window.location.origin}/api/mcp/${encodeURIComponent(name)}`;
+  }
+
+  async function doReload() {
+    if (!selected) return;
+    setMsg(''); setErr('');
+    await loadList(selected);
+    await loadConfig(selected);
+    setMsg(t.opencode.projectReloaded);
+  }
+
+  async function doSave() {
+    if (!selected) return;
+    setSaving(true); setMsg(''); setErr('');
+    try {
+      const r = await api.putOpencodeProjectConfig(server.id, selected, content);
+      await loadList(selected);
+      await loadConfig(selected);
+      setMsg(t.opencode.projectSaved(r.path));
+    } catch (e) { setErr(errText(e, 'Ошибка')); }
+    finally { setSaving(false); }
+  }
+
+  function pickInstallName(name: string) {
+    setInstName(name);
+    setInstUrl(defaultMcpUrl(name, content));
+  }
+
+  async function openInstall() {
+    if (!selected) return;
+    setInstallOpen(true); setInstallErr(''); setInstName(''); setInstUrl('');
+    let extra: string[] = [];
+    try {
+      const r = await api.getOpencodeMcpOptions(server.id);
+      extra = r.servers.map(s => s.name);
+    } catch { /* список из админки не критичен — останутся mcp.servers проекта */ }
+    const union = Array.from(new Set([...(cfg?.mcp_servers || []), ...extra]));
+    setMcpChoices(union);
+    const first = (cfg?.mcp_servers && cfg.mcp_servers[0]) || union[0] || '';
+    setInstName(first);
+    setInstUrl(defaultMcpUrl(first, content));
+  }
+
+  async function doInstall() {
+    if (!selected) return;
+    setActionBusy(true); setInstallErr('');
+    try {
+      const body: { mcp_name?: string; mcp_url?: string } = {};
+      const n = instName.trim();
+      if (n) body.mcp_name = n;
+      const u = instUrl.trim();
+      if (u && n) body.mcp_url = u;
+      const r = await api.opencodeProjectEnvAuthInstall(server.id, selected, body);
+      setInstallOpen(false);
+      await loadList(selected);
+      await loadConfig(selected);
+      setMsg(t.opencode.projectsInstallOk(r.mcp_servers));
+    } catch (e) { setInstallErr(errText(e, 'Ошибка')); }
+    finally { setActionBusy(false); }
+  }
+
+  async function doUninstall() {
+    if (!selected) return;
+    setActionBusy(true); setMsg(''); setErr('');
+    try {
+      const r = await api.opencodeProjectEnvAuthUninstall(server.id, selected);
+      await loadList(selected);
+      await loadConfig(selected);
+      setMsg(r.removed ? t.opencode.envAuthUninstalled : t.opencode.projectsUninstallAbsent);
+    } catch (e) { setErr(errText(e, 'Ошибка')); }
+    finally { setActionBusy(false); }
+  }
+
+  return (
+    <div>
+      <div className="flex items-start justify-between gap-3 mb-3">
+        <div className="min-w-0">
+          <h3 className="text-sm font-semibold text-slate-800 dark:text-slate-200">{t.opencode.tabProjects}</h3>
+          <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">{t.opencode.projectsHint}</p>
+          {data && (
+            <p className="text-[11px] text-slate-400 dark:text-slate-500 mt-1">
+              {t.opencode.projectsDir}: <span className="font-mono break-all">{data.dir}</span>
+            </p>
+          )}
+        </div>
+        <Btn variant="outline" onClick={() => loadList(selected)} disabled={listLoading}>
+          <RefreshCw size={15} /> {t.common.refresh}
+        </Btn>
+      </div>
+
+      {listErr && <div className="mb-3"><Alert tone="red">{listErr}</Alert></div>}
+      {data && !data.plugin_files && (
+        <div className="mb-3"><Alert tone="amber">{t.opencode.projectsPluginFilesMissing}</Alert></div>
+      )}
+
+      {listLoading && !data ? (
+        <div className="text-sm text-slate-400 py-8 text-center">{t.common.loading}</div>
+      ) : (
+        <TableShell
+          colSpan={6}
+          empty={data && data.projects.length === 0 ? { text: t.opencode.projectsEmpty } : null}
+          head={<>
+            <Th>{t.opencode.projectsProject}</Th>
+            <Th>{t.opencode.projectsConfigCol}</Th>
+            <Th>{t.opencode.projectsEnvCol}</Th>
+            <Th>{t.opencode.projectsAuthCol}</Th>
+            <Th>{t.opencode.projectsMcpCol}</Th>
+            <Th right>{t.common.actions}</Th>
+          </>}
+        >
+          {(data?.projects || []).map(p => (
+            <Row key={p.name} className={p.name === selected ? 'bg-blue-50/60 dark:bg-blue-950/30' : ''}>
+              <Td>
+                <button
+                  type="button"
+                  onClick={() => setSelected(p.name)}
+                  className="text-left font-medium text-slate-800 dark:text-slate-100 hover:text-blue-600 dark:hover:text-blue-400 cursor-pointer"
+                >{p.name}</button>
+              </Td>
+              <Td>
+                {!p.has_config ? <Badge>{t.opencode.projectsConfigNone}</Badge>
+                  : p.config_error ? <Badge tone="red" title={p.config_error}>{t.opencode.projectsConfigErr}</Badge>
+                  : <Badge tone="green">{t.opencode.projectsConfigOk}</Badge>}
+              </Td>
+              <Td><Badge tone={p.has_env ? 'green' : 'neutral'}>{p.has_env ? t.opencode.projectsYes : t.opencode.projectsNo}</Badge></Td>
+              <Td>{p.env_auth ? <Badge tone="green">{t.opencode.projectsAuthInstalled}</Badge> : <Badge>{t.opencode.projectsAuthAbsent}</Badge>}</Td>
+              <Td>
+                {(p.mcp_servers || []).length > 0 ? (
+                  <div className="flex flex-wrap gap-1">
+                    {p.mcp_servers.map(m => <Badge key={m} tone="sky">{m}</Badge>)}
+                  </div>
+                ) : <span className="text-xs text-slate-400">—</span>}
+              </Td>
+              <Td className="text-right">
+                <Btn variant="outline" onClick={() => setSelected(p.name)}>
+                  <FolderOpen size={14} /> {t.opencode.projectOpen}
+                </Btn>
+              </Td>
+            </Row>
+          ))}
+        </TableShell>
+      )}
+
+      {!selected ? (
+        <p className="text-sm text-slate-400 dark:text-slate-500 mt-4">{t.opencode.projectsSelect}</p>
+      ) : cfgLoading ? (
+        <div className="text-sm text-slate-400 mt-4">{t.common.loading}</div>
+      ) : cfg && (
+        <div className="mt-4">
+          <div className="flex items-center gap-2 flex-wrap mb-2">
+            <h3 className="text-sm font-semibold text-slate-800 dark:text-slate-200">{selected}</h3>
+            <Badge tone={cfg.has_env ? 'green' : 'amber'}>
+              {t.opencode.projectsEnvCol}: {cfg.has_env ? t.opencode.projectsYes : t.opencode.projectsNo}
+            </Badge>
+            {cfg.env_auth
+              ? <Badge tone="green">{t.opencode.projectEnvAuthOn}</Badge>
+              : <Badge>{t.opencode.projectEnvAuthOff}</Badge>}
+            <div className="ml-auto flex gap-2">
+              {cfg.env_auth ? (
+                <Btn variant="danger-outline" onClick={() => setUninstallOpen(true)} disabled={actionBusy || saving}>
+                  <Package size={15} /> {t.opencode.envAuthUninstall}
+                </Btn>
+              ) : (
+                <Btn variant="success-outline" onClick={openInstall} disabled={actionBusy || saving}>
+                  <Package size={15} /> {t.opencode.envAuthInstall}
+                </Btn>
+              )}
+            </div>
+          </div>
+
+          {msg && <div className="mb-3"><Alert tone="blue">{msg}</Alert></div>}
+          {err && <div className="mb-3"><Alert tone="red">{err}</Alert></div>}
+          {!cfg.exists && <div className="mb-3"><Alert tone="amber">{t.opencode.projectConfigMissing}</Alert></div>}
+          {cfg.error && <div className="mb-3"><Alert tone="red">{t.opencode.projectConfigBrokenAlert(cfg.error)}</Alert></div>}
+          {cfg.has_env && <div className="mb-3"><Alert tone="blue">{t.opencode.projectEnvPresent}</Alert></div>}
+          {!cfg.has_env && <div className="mb-3"><Alert tone="amber">{t.opencode.projectNoEnvWarning}</Alert></div>}
+
+          <p className="text-xs text-slate-500 dark:text-slate-400 mb-2">{t.opencode.projectConfigHint}</p>
+          <TextArea
+            mono
+            value={content}
+            onChange={e => setContent(e.target.value)}
+            rows={24}
+            spellCheck={false}
+            placeholder={'{\n  "mcp": { "servers": {} }\n}\n'}
+          />
+          <div className="flex justify-end gap-2 mt-2">
+            <Btn variant="outline" onClick={doReload} disabled={saving || actionBusy}>
+              <RefreshCw size={15} /> {t.opencode.projectsReload}
+            </Btn>
+            <Btn onClick={doSave} disabled={saving || actionBusy}>
+              <Check size={15} /> {t.common.save}
+            </Btn>
+          </div>
+        </div>
+      )}
+
+      {installOpen && (
+        <Modal title={t.opencode.envAuthInstallTitle} onClose={() => setInstallOpen(false)} wide>
+          <p className="text-xs text-slate-500 dark:text-slate-400 mb-3">{t.opencode.projectConfigHint}</p>
+          <p className="text-xs text-slate-500 dark:text-slate-400 mb-3">{t.opencode.envAuthInstallHint}</p>
+          {installErr && <div className="mb-3"><Alert tone="red">{installErr}</Alert></div>}
+          {!cfg?.has_env && <div className="mb-3"><Alert tone="amber">{t.opencode.projectNoEnvWarning}</Alert></div>}
+          <div className="space-y-3">
+            <Field label={t.opencode.envAuthMcpName} hint={t.opencode.envAuthMcpNameAll}>
+              <TextInput
+                mono
+                list="oc-project-mcp-choices"
+                value={instName}
+                onChange={e => pickInstallName(e.target.value)}
+                placeholder="taskpad"
+              />
+              <datalist id="oc-project-mcp-choices">
+                {mcpChoices.map(n => <option key={n} value={n} />)}
+              </datalist>
+            </Field>
+            <Field label={t.opencode.envAuthMcpUrl} hint={t.opencode.envAuthMcpUrlHint}>
+              <TextInput
+                mono
+                value={instUrl}
+                onChange={e => setInstUrl(e.target.value)}
+                placeholder={`${window.location.origin}/api/mcp/taskpad`}
+              />
+            </Field>
+          </div>
+          <div className="flex justify-end gap-2 mt-4">
+            <Btn variant="ghost" onClick={() => setInstallOpen(false)}>{t.common.cancel}</Btn>
+            <Btn onClick={doInstall} disabled={actionBusy}>
+              <Package size={15} /> {t.opencode.envAuthInstallAction}
+            </Btn>
+          </div>
+        </Modal>
+      )}
+
+      {uninstallOpen && selected && (
+        <Confirm
+          title={t.opencode.envAuthUninstall}
+          message={t.opencode.envAuthUninstallConfirm(selected)}
+          danger
+          onConfirm={() => { setUninstallOpen(false); doUninstall(); }}
+          onClose={() => setUninstallOpen(false)}
+        />
+      )}
     </div>
   );
 }

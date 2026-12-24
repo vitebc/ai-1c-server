@@ -90,7 +90,11 @@
 - **OpenCode Gateway** — `src/opencode/`: шлюз :9020 к серверам OpenCode
   (по одному на базу 1С). `admin.rs` — CRUD серверов + управление
   конфигами/агентами/скилами/тулзами (`/api/admin/opencode/*`, секция RBAC
-  `opencode`); `gateway.rs` — listener :9020 (прокси REST/SSE, реестр сессий,
+  `opencode`). Вкладка «Проекты» (`admin.rs`: `/servers/{id}/projects*`)
+  редактирует `projects/<server>/<project>/.opencode/opencode.jsonc` и ставит
+  плагин `mcp-env-auth` (ассеты в `assets/opencode-plugins/mcp-env-auth/`,
+  копия в `config_dir/plugins/mcp-env-auth/`); `.env` проекта не читается —
+  только флаг `has_env`; `gateway.rs` — listener :9020 (прокси REST/SSE, реестр сессий,
   RLS-мост `/onec/rpc`). `GET /api/agent` агрегирует агентов всех включённых
    серверов: у каждого агента поля `server`/`server_title`/`server_id`,
    дубликаты имён сохраняются. Маршрутизация к серверу: реестр сессий →

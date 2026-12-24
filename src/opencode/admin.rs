@@ -3017,16 +3017,19 @@ pub async fn env_auth_uninstall(
             return Err(BadRequest(format!("opencode.jsonc проекта содержит ошибку: {e}")).into_response())
         }
     };
-    let removed = match cfg.get_mut("plugins").and_then(|v| v.as_array_mut()) {
+    let (removed, empty_plugins) = match cfg.get_mut("plugins").and_then(|v| v.as_array_mut()) {
         Some(arr) => {
             let before = arr.len();
             arr.retain(|e| e.get("package").and_then(|v| v.as_str()) != Some(ENV_AUTH_PACKAGE));
-            before != arr.len()
+            (before != arr.len(), arr.is_empty())
         }
-        None => false,
+        None => (false, false),
     };
     if !removed {
         return Ok(Json(json!({ "ok": true, "removed": false })));
+    }
+    if empty_plugins {
+        cfg.as_object_mut().unwrap().remove("plugins");
     }
     let config_text = format!("{}\n", serde_json::to_string_pretty(&cfg).unwrap_or_default());
     let container_cfg = format!("/work/{project}/.opencode/opencode.jsonc");

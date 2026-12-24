@@ -5912,6 +5912,115 @@ paths:
       security:
       - onecJwt: []
       - ai1cToken: []
+  /api/admin/opencode/servers/{id}/projects:
+    get:
+      tags:
+      - Маршруты из кода (не в api-map.json)
+      summary: GET /api/admin/opencode/servers/{id}/projects
+      operationId: get__api_admin_opencode_servers_id_projects
+      description: 'Найден в коде: src/opencode/admin.rs'
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: Пустой ответ
+      security:
+      - adminJwt: []
+  /api/admin/opencode/servers/{id}/projects/{project}/config:
+    get:
+      tags:
+      - Маршруты из кода (не в api-map.json)
+      summary: GET /api/admin/opencode/servers/{id}/projects/{project}/config
+      operationId: get__api_admin_opencode_servers_id_projects_project_config
+      description: 'Найден в коде: src/opencode/admin.rs'
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: project
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: Пустой ответ
+      security:
+      - adminJwt: []
+    put:
+      tags:
+      - Маршруты из кода (не в api-map.json)
+      summary: PUT /api/admin/opencode/servers/{id}/projects/{project}/config
+      operationId: put__api_admin_opencode_servers_id_projects_project_config
+      description: 'Найден в коде: src/opencode/admin.rs'
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: project
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: Пустой ответ
+      security:
+      - adminJwt: []
+  /api/admin/opencode/servers/{id}/projects/{project}/env-auth/install:
+    post:
+      tags:
+      - Маршруты из кода (не в api-map.json)
+      summary: POST /api/admin/opencode/servers/{id}/projects/{project}/env-auth/install
+      operationId: post__api_admin_opencode_servers_id_projects_project_env_auth_install
+      description: 'Найден в коде: src/opencode/admin.rs'
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: project
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: Пустой ответ
+      security:
+      - adminJwt: []
+  /api/admin/opencode/servers/{id}/projects/{project}/env-auth/uninstall:
+    post:
+      tags:
+      - Маршруты из кода (не в api-map.json)
+      summary: POST /api/admin/opencode/servers/{id}/projects/{project}/env-auth/uninstall
+      operationId: post__api_admin_opencode_servers_id_projects_project_env_auth_uninstall
+      description: 'Найден в коде: src/opencode/admin.rs'
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: project
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: Пустой ответ
+      security:
+      - adminJwt: []
   /api/admin/opencode/servers/{id}/restart:
     post:
       tags:
@@ -5966,6 +6075,18 @@ paths:
           description: Пустой ответ
       security:
       - adminJwt: []
+  /api/docs:
+    get:
+      tags:
+      - Маршруты из кода (не в api-map.json)
+      summary: GET /api/docs
+      operationId: get__api_docs
+      description: 'Найден в коде: src/api/mod.rs'
+      responses:
+        '200':
+          description: Пустой ответ
+      security:
+      - adminJwt: []
   /api/mcp/{server_id}/mcp:
     get:
       tags:
@@ -5996,6 +6117,30 @@ paths:
         required: true
         schema:
           type: string
+      responses:
+        '200':
+          description: Пустой ответ
+      security:
+      - adminJwt: []
+  /api/openapi.json:
+    get:
+      tags:
+      - Маршруты из кода (не в api-map.json)
+      summary: GET /api/openapi.json
+      operationId: get__api_openapi.json
+      description: 'Найден в коде: src/api/mod.rs'
+      responses:
+        '200':
+          description: Пустой ответ
+      security:
+      - adminJwt: []
+  /api/openapi.yaml:
+    get:
+      tags:
+      - Маршруты из кода (не в api-map.json)
+      summary: GET /api/openapi.yaml
+      operationId: get__api_openapi.yaml
+      description: 'Найден в коде: src/api/mod.rs'
       responses:
         '200':
           description: Пустой ответ

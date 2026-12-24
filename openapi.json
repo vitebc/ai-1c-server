@@ -6,20 +6,16 @@
     "description": "Полная версия с примерами — в API_MAP.md. Здесь структурированный список маршрутов.",
     "contact": {
       "name": "AI 1C Server"
-    },
-    "license": {
-      "name": "Proprietary",
-      "url": "https://github.com/vitebc/ai-1c-server"
     }
   },
   "servers": [
     {
       "url": "http://localhost:9224",
-      "description": "Основной сервер (prod)"
+      "description": "Prod (основной сервер + админка)"
     },
     {
       "url": "http://localhost:9020",
-      "description": "OpenCode Gateway"
+      "description": "OpenCode Gateway (prod)"
     }
   ],
   "tags": [
@@ -129,17 +125,7 @@
             }
           }
         },
-        "security": [],
-        "servers": [
-          {
-            "url": "http://localhost:9224",
-            "description": "Основной сервер"
-          },
-          {
-            "url": "http://localhost:9020",
-            "description": "OpenCode Gateway"
-          }
-        ]
+        "security": []
       }
     },
     "/api/bases": {
@@ -159,17 +145,7 @@
             }
           }
         },
-        "security": [],
-        "servers": [
-          {
-            "url": "http://localhost:9224",
-            "description": "Основной сервер"
-          },
-          {
-            "url": "http://localhost:9020",
-            "description": "OpenCode Gateway"
-          }
-        ]
+        "security": []
       }
     },
     "/api/download": {
@@ -205,17 +181,7 @@
             }
           }
         },
-        "security": [],
-        "servers": [
-          {
-            "url": "http://localhost:9224",
-            "description": "Основной сервер"
-          },
-          {
-            "url": "http://localhost:9020",
-            "description": "OpenCode Gateway"
-          }
-        ]
+        "security": []
       }
     },
     "/api/bug-reports": {
@@ -285,22 +251,9 @@
                 }
               }
             }
-          },
-          "400": {
-            "$ref": "#/components/responses/BadRequest"
           }
         },
-        "security": [],
-        "servers": [
-          {
-            "url": "http://localhost:9224",
-            "description": "Основной сервер"
-          },
-          {
-            "url": "http://localhost:9020",
-            "description": "OpenCode Gateway"
-          }
-        ]
+        "security": []
       }
     },
     "/download.html": {
@@ -309,18 +262,14 @@
           "Публичные роуты (без JWT)"
         ],
         "summary": "GET /download.html",
-        "operationId": "get_download_html",
+        "operationId": "get__download.html",
         "description": "Страница скачивания из admin_dir",
         "responses": {
           "200": {
             "description": "Ответ",
             "content": {
               "text/plain": {
-                "example": "<html>…</html>",
-                "schema": {
-                  "type": "string",
-                  "format": "binary"
-                }
+                "example": "<html>…</html>"
               }
             }
           }
@@ -334,17 +283,13 @@
           "Публичные роуты (без JWT)"
         ],
         "summary": "GET /icon.png",
-        "operationId": "get_icon_png",
+        "operationId": "get__icon.png",
         "responses": {
           "200": {
             "description": "Ответ",
             "content": {
               "text/plain": {
-                "example": "<image/png>",
-                "schema": {
-                  "type": "string",
-                  "format": "binary"
-                }
+                "example": "<image/png>"
               }
             }
           }
@@ -515,13 +460,7 @@
             }
           }
         },
-        "security": [],
-        "servers": [
-          {
-            "url": "http://localhost:9020",
-            "description": "OpenCode Gateway"
-          }
-        ]
+        "security": []
       }
     },
     "/api/auth/me": {
@@ -555,13 +494,7 @@
             }
           }
         },
-        "security": [],
-        "servers": [
-          {
-            "url": "http://localhost:9020",
-            "description": "OpenCode Gateway"
-          }
-        ]
+        "security": []
       }
     },
     "/api/update/check": {
@@ -627,13 +560,7 @@
             }
           }
         },
-        "security": [],
-        "servers": [
-          {
-            "url": "http://localhost:9020",
-            "description": "OpenCode Gateway"
-          }
-        ]
+        "security": []
       }
     },
     "/api/update/download/{file}": {
@@ -659,22 +586,12 @@
             "description": "Ответ",
             "content": {
               "text/plain": {
-                "example": "<байты файла>",
-                "schema": {
-                  "type": "string",
-                  "format": "binary"
-                }
+                "example": "<байты файла>"
               }
             }
           }
         },
-        "security": [],
-        "servers": [
-          {
-            "url": "http://localhost:9020",
-            "description": "OpenCode Gateway"
-          }
-        ]
+        "security": []
       },
       "head": {
         "tags": [
@@ -767,13 +684,7 @@
             }
           }
         },
-        "security": [],
-        "servers": [
-          {
-            "url": "http://localhost:9020",
-            "description": "OpenCode Gateway"
-          }
-        ]
+        "security": []
       }
     },
     "/api/mcp/{server_name}/tools": {
@@ -833,17 +744,11 @@
                 }
               }
             }
-          },
-          "500": {
-            "$ref": "#/components/responses/InternalError"
-          },
-          "401": {
-            "$ref": "#/components/responses/Unauthorized"
           }
         },
         "security": [
           {
-            "mcpBearer": []
+            "mcpApiToken": []
           },
           {
             "adminJwt": []
@@ -907,17 +812,11 @@
                 }
               }
             }
-          },
-          "404": {
-            "$ref": "#/components/responses/NotFound"
-          },
-          "400": {
-            "$ref": "#/components/responses/BadRequest"
           }
         },
         "security": [
           {
-            "mcpBearer": []
+            "mcpApiToken": []
           },
           {
             "adminJwt": []
@@ -949,14 +848,78 @@
                 "example": "SSE: endpoint + message события"
               }
             }
-          },
-          "404": {
-            "$ref": "#/components/responses/NotFound"
           }
         },
         "security": [
           {
-            "mcpBearer": []
+            "mcpApiToken": []
+          },
+          {
+            "adminJwt": []
+          }
+        ]
+      }
+    },
+    "/api/mcp/{server_id}/tools": {
+      "get": {
+        "tags": [
+          "MCP-шлюз (основной сервер)"
+        ],
+        "summary": "GET /api/mcp/{server_id}/tools",
+        "operationId": "get__api_mcp_server_id_tools",
+        "parameters": [
+          {
+            "name": "server_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Успешный ответ",
+            "content": {
+              "application/json": {
+                "example": {
+                  "id": "...",
+                  "name": "...",
+                  "tools": [
+                    {
+                      "name": "...",
+                      "description": "...",
+                      "inputSchema": {}
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "not found",
+            "content": {
+              "application/json": {
+                "example": {
+                  "error": "not found"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "not running",
+            "content": {
+              "application/json": {
+                "example": {
+                  "error": "not running"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "mcpApiToken": []
           },
           {
             "adminJwt": []
@@ -990,14 +953,11 @@
                 }
               }
             }
-          },
-          "400": {
-            "$ref": "#/components/responses/BadRequest"
           }
         },
         "security": [
           {
-            "mcpBearer": []
+            "mcpApiToken": []
           },
           {
             "adminJwt": []
@@ -1018,17 +978,11 @@
                 "example": "SSE"
               }
             }
-          },
-          "500": {
-            "$ref": "#/components/responses/InternalError"
-          },
-          "401": {
-            "$ref": "#/components/responses/Unauthorized"
           }
         },
         "security": [
           {
-            "mcpBearer": []
+            "mcpApiToken": []
           },
           {
             "adminJwt": []
@@ -1063,17 +1017,11 @@
                 }
               }
             }
-          },
-          "500": {
-            "$ref": "#/components/responses/InternalError"
-          },
-          "401": {
-            "$ref": "#/components/responses/Unauthorized"
           }
         },
         "security": [
           {
-            "mcpBearer": []
+            "mcpApiToken": []
           },
           {
             "adminJwt": []
@@ -1097,14 +1045,11 @@
                 "example": "MCP сервер скиллов"
               }
             }
-          },
-          "400": {
-            "$ref": "#/components/responses/BadRequest"
           }
         },
         "security": [
           {
-            "mcpBearer": []
+            "mcpApiToken": []
           },
           {
             "adminJwt": []
@@ -1126,17 +1071,11 @@
                 "example": "MCP сервер скиллов"
               }
             }
-          },
-          "500": {
-            "$ref": "#/components/responses/InternalError"
-          },
-          "401": {
-            "$ref": "#/components/responses/Unauthorized"
           }
         },
         "security": [
           {
-            "mcpBearer": []
+            "mcpApiToken": []
           },
           {
             "adminJwt": []
@@ -1238,12 +1177,6 @@
                 }
               }
             }
-          },
-          "401": {
-            "$ref": "#/components/responses/Unauthorized"
-          },
-          "403": {
-            "$ref": "#/components/responses/Forbidden"
           }
         },
         "security": [
@@ -1342,12 +1275,6 @@
                 }
               }
             }
-          },
-          "401": {
-            "$ref": "#/components/responses/Unauthorized"
-          },
-          "403": {
-            "$ref": "#/components/responses/Forbidden"
           }
         },
         "security": [
@@ -1376,15 +1303,6 @@
                 }
               }
             }
-          },
-          "401": {
-            "$ref": "#/components/responses/Unauthorized"
-          },
-          "403": {
-            "$ref": "#/components/responses/Forbidden"
-          },
-          "400": {
-            "$ref": "#/components/responses/BadRequest"
           }
         },
         "security": [
@@ -1420,12 +1338,6 @@
                 ]
               }
             }
-          },
-          "401": {
-            "$ref": "#/components/responses/Unauthorized"
-          },
-          "403": {
-            "$ref": "#/components/responses/Forbidden"
           }
         },
         "security": [
@@ -1534,12 +1446,6 @@
                 }
               }
             }
-          },
-          "401": {
-            "$ref": "#/components/responses/Unauthorized"
-          },
-          "403": {
-            "$ref": "#/components/responses/Forbidden"
           }
         },
         "security": [
@@ -1774,18 +1680,6 @@
                 }
               }
             }
-          },
-          "401": {
-            "$ref": "#/components/responses/Unauthorized"
-          },
-          "403": {
-            "$ref": "#/components/responses/Forbidden"
-          },
-          "404": {
-            "$ref": "#/components/responses/NotFound"
-          },
-          "400": {
-            "$ref": "#/components/responses/BadRequest"
           }
         },
         "security": [
@@ -1840,18 +1734,6 @@
                 }
               }
             }
-          },
-          "401": {
-            "$ref": "#/components/responses/Unauthorized"
-          },
-          "403": {
-            "$ref": "#/components/responses/Forbidden"
-          },
-          "404": {
-            "$ref": "#/components/responses/NotFound"
-          },
-          "400": {
-            "$ref": "#/components/responses/BadRequest"
           }
         },
         "security": [
@@ -1893,12 +1775,6 @@
                 ]
               }
             }
-          },
-          "401": {
-            "$ref": "#/components/responses/Unauthorized"
-          },
-          "403": {
-            "$ref": "#/components/responses/Forbidden"
           }
         },
         "security": [
@@ -1978,16 +1854,7 @@
             "description": "Ответ",
             "content": {
               "text/plain": {
-                "example": {
-                  "id": 1,
-                  "name": "example-server",
-                  "url": "http://localhost:8080/mcp",
-                  "transport": "http",
-                  "enabled": true
-                },
-                "schema": {
-                  "$ref": "#/components/schemas/McpServer"
-                }
+                "example": "<McpServerRow>"
               }
             }
           },
@@ -2059,19 +1926,9 @@
             "description": "Ответ",
             "content": {
               "text/plain": {
-                "example": "<конфиг для клиента>",
-                "schema": {
-                  "type": "string",
-                  "format": "binary"
-                }
+                "example": "<конфиг для клиента>"
               }
             }
-          },
-          "401": {
-            "$ref": "#/components/responses/Unauthorized"
-          },
-          "403": {
-            "$ref": "#/components/responses/Forbidden"
           }
         },
         "security": [
@@ -2104,27 +1961,9 @@
             "description": "Ответ",
             "content": {
               "text/plain": {
-                "example": {
-                  "id": 1,
-                  "name": "example-server",
-                  "url": "http://localhost:8080/mcp",
-                  "transport": "http",
-                  "enabled": true
-                },
-                "schema": {
-                  "$ref": "#/components/schemas/McpServer"
-                }
+                "example": "<McpServerRow>"
               }
             }
-          },
-          "401": {
-            "$ref": "#/components/responses/Unauthorized"
-          },
-          "403": {
-            "$ref": "#/components/responses/Forbidden"
-          },
-          "404": {
-            "$ref": "#/components/responses/NotFound"
           }
         },
         "security": [
@@ -2206,30 +2045,9 @@
             "description": "Ответ",
             "content": {
               "text/plain": {
-                "example": {
-                  "id": 1,
-                  "name": "example-server",
-                  "url": "http://localhost:8080/mcp",
-                  "transport": "http",
-                  "enabled": true
-                },
-                "schema": {
-                  "$ref": "#/components/schemas/McpServer"
-                }
+                "example": "<McpServerRow>"
               }
             }
-          },
-          "401": {
-            "$ref": "#/components/responses/Unauthorized"
-          },
-          "403": {
-            "$ref": "#/components/responses/Forbidden"
-          },
-          "404": {
-            "$ref": "#/components/responses/NotFound"
-          },
-          "400": {
-            "$ref": "#/components/responses/BadRequest"
           }
         },
         "security": [
@@ -2257,18 +2075,6 @@
         "responses": {
           "200": {
             "description": "Пустой ответ"
-          },
-          "401": {
-            "$ref": "#/components/responses/Unauthorized"
-          },
-          "403": {
-            "$ref": "#/components/responses/Forbidden"
-          },
-          "404": {
-            "$ref": "#/components/responses/NotFound"
-          },
-          "400": {
-            "$ref": "#/components/responses/BadRequest"
           }
         },
         "security": [
@@ -2306,18 +2112,6 @@
                 }
               }
             }
-          },
-          "401": {
-            "$ref": "#/components/responses/Unauthorized"
-          },
-          "403": {
-            "$ref": "#/components/responses/Forbidden"
-          },
-          "404": {
-            "$ref": "#/components/responses/NotFound"
-          },
-          "400": {
-            "$ref": "#/components/responses/BadRequest"
           }
         },
         "security": [
@@ -2365,15 +2159,6 @@
                 }
               }
             }
-          },
-          "401": {
-            "$ref": "#/components/responses/Unauthorized"
-          },
-          "403": {
-            "$ref": "#/components/responses/Forbidden"
-          },
-          "404": {
-            "$ref": "#/components/responses/NotFound"
           }
         },
         "security": [
@@ -2408,15 +2193,6 @@
                 "example": "<вывод тулзы stats>"
               }
             }
-          },
-          "401": {
-            "$ref": "#/components/responses/Unauthorized"
-          },
-          "403": {
-            "$ref": "#/components/responses/Forbidden"
-          },
-          "404": {
-            "$ref": "#/components/responses/NotFound"
           }
         },
         "security": [
@@ -2453,18 +2229,6 @@
                 }
               }
             }
-          },
-          "401": {
-            "$ref": "#/components/responses/Unauthorized"
-          },
-          "403": {
-            "$ref": "#/components/responses/Forbidden"
-          },
-          "404": {
-            "$ref": "#/components/responses/NotFound"
-          },
-          "400": {
-            "$ref": "#/components/responses/BadRequest"
           }
         },
         "security": [
@@ -2512,12 +2276,6 @@
                 }
               }
             }
-          },
-          "401": {
-            "$ref": "#/components/responses/Unauthorized"
-          },
-          "403": {
-            "$ref": "#/components/responses/Forbidden"
           }
         },
         "security": [
@@ -2558,12 +2316,6 @@
                 ]
               }
             }
-          },
-          "401": {
-            "$ref": "#/components/responses/Unauthorized"
-          },
-          "403": {
-            "$ref": "#/components/responses/Forbidden"
           }
         },
         "security": [
@@ -2642,26 +2394,9 @@
             "description": "Ответ",
             "content": {
               "text/plain": {
-                "example": {
-                  "id": 1,
-                  "name": "example-skill",
-                  "description": "Пример навыка",
-                  "enabled": true
-                },
-                "schema": {
-                  "$ref": "#/components/schemas/Skill"
-                }
+                "example": "<SkillRow>"
               }
             }
-          },
-          "401": {
-            "$ref": "#/components/responses/Unauthorized"
-          },
-          "403": {
-            "$ref": "#/components/responses/Forbidden"
-          },
-          "400": {
-            "$ref": "#/components/responses/BadRequest"
           }
         },
         "security": [
@@ -2693,26 +2428,9 @@
             "description": "Ответ",
             "content": {
               "text/plain": {
-                "example": {
-                  "id": 1,
-                  "name": "example-skill",
-                  "description": "Пример навыка",
-                  "enabled": true
-                },
-                "schema": {
-                  "$ref": "#/components/schemas/Skill"
-                }
+                "example": "<SkillRow>"
               }
             }
-          },
-          "401": {
-            "$ref": "#/components/responses/Unauthorized"
-          },
-          "403": {
-            "$ref": "#/components/responses/Forbidden"
-          },
-          "404": {
-            "$ref": "#/components/responses/NotFound"
           }
         },
         "security": [
@@ -2794,29 +2512,9 @@
             "description": "Ответ",
             "content": {
               "text/plain": {
-                "example": {
-                  "id": 1,
-                  "name": "example-skill",
-                  "description": "Пример навыка",
-                  "enabled": true
-                },
-                "schema": {
-                  "$ref": "#/components/schemas/Skill"
-                }
+                "example": "<SkillRow>"
               }
             }
-          },
-          "401": {
-            "$ref": "#/components/responses/Unauthorized"
-          },
-          "403": {
-            "$ref": "#/components/responses/Forbidden"
-          },
-          "404": {
-            "$ref": "#/components/responses/NotFound"
-          },
-          "400": {
-            "$ref": "#/components/responses/BadRequest"
           }
         },
         "security": [
@@ -2845,18 +2543,6 @@
         "responses": {
           "200": {
             "description": "Пустой ответ"
-          },
-          "401": {
-            "$ref": "#/components/responses/Unauthorized"
-          },
-          "403": {
-            "$ref": "#/components/responses/Forbidden"
-          },
-          "404": {
-            "$ref": "#/components/responses/NotFound"
-          },
-          "400": {
-            "$ref": "#/components/responses/BadRequest"
           }
         },
         "security": [
@@ -2904,15 +2590,6 @@
                 }
               }
             }
-          },
-          "401": {
-            "$ref": "#/components/responses/Unauthorized"
-          },
-          "403": {
-            "$ref": "#/components/responses/Forbidden"
-          },
-          "400": {
-            "$ref": "#/components/responses/BadRequest"
           }
         },
         "security": [
@@ -2959,15 +2636,6 @@
                 }
               }
             }
-          },
-          "401": {
-            "$ref": "#/components/responses/Unauthorized"
-          },
-          "403": {
-            "$ref": "#/components/responses/Forbidden"
-          },
-          "400": {
-            "$ref": "#/components/responses/BadRequest"
           }
         },
         "security": [
@@ -2993,12 +2661,6 @@
                 "example": "<ZIP application/zip>"
               }
             }
-          },
-          "401": {
-            "$ref": "#/components/responses/Unauthorized"
-          },
-          "403": {
-            "$ref": "#/components/responses/Forbidden"
           }
         },
         "security": [
@@ -3034,12 +2696,6 @@
                 ]
               }
             }
-          },
-          "401": {
-            "$ref": "#/components/responses/Unauthorized"
-          },
-          "403": {
-            "$ref": "#/components/responses/Forbidden"
           }
         },
         "security": [
@@ -3140,15 +2796,6 @@
                 "example": "<ConfigProfileRow>"
               }
             }
-          },
-          "401": {
-            "$ref": "#/components/responses/Unauthorized"
-          },
-          "403": {
-            "$ref": "#/components/responses/Forbidden"
-          },
-          "404": {
-            "$ref": "#/components/responses/NotFound"
           }
         },
         "security": [
@@ -3209,18 +2856,6 @@
                 "example": "<ConfigProfileRow>"
               }
             }
-          },
-          "401": {
-            "$ref": "#/components/responses/Unauthorized"
-          },
-          "403": {
-            "$ref": "#/components/responses/Forbidden"
-          },
-          "404": {
-            "$ref": "#/components/responses/NotFound"
-          },
-          "400": {
-            "$ref": "#/components/responses/BadRequest"
           }
         },
         "security": [
@@ -3248,18 +2883,6 @@
         "responses": {
           "200": {
             "description": "Пустой ответ"
-          },
-          "401": {
-            "$ref": "#/components/responses/Unauthorized"
-          },
-          "403": {
-            "$ref": "#/components/responses/Forbidden"
-          },
-          "404": {
-            "$ref": "#/components/responses/NotFound"
-          },
-          "400": {
-            "$ref": "#/components/responses/BadRequest"
           }
         },
         "security": [
@@ -3295,12 +2918,6 @@
                 ]
               }
             }
-          },
-          "401": {
-            "$ref": "#/components/responses/Unauthorized"
-          },
-          "403": {
-            "$ref": "#/components/responses/Forbidden"
           }
         },
         "security": [
@@ -3366,15 +2983,6 @@
                 "example": "<ClientVersionRow>"
               }
             }
-          },
-          "401": {
-            "$ref": "#/components/responses/Unauthorized"
-          },
-          "403": {
-            "$ref": "#/components/responses/Forbidden"
-          },
-          "400": {
-            "$ref": "#/components/responses/BadRequest"
           }
         },
         "security": [
@@ -3409,15 +3017,6 @@
                 "example": "<ClientVersionRow>"
               }
             }
-          },
-          "401": {
-            "$ref": "#/components/responses/Unauthorized"
-          },
-          "403": {
-            "$ref": "#/components/responses/Forbidden"
-          },
-          "404": {
-            "$ref": "#/components/responses/NotFound"
           }
         },
         "security": [
@@ -3486,18 +3085,6 @@
                 "example": "<ClientVersionRow>"
               }
             }
-          },
-          "401": {
-            "$ref": "#/components/responses/Unauthorized"
-          },
-          "403": {
-            "$ref": "#/components/responses/Forbidden"
-          },
-          "404": {
-            "$ref": "#/components/responses/NotFound"
-          },
-          "400": {
-            "$ref": "#/components/responses/BadRequest"
           }
         },
         "security": [
@@ -3525,18 +3112,6 @@
         "responses": {
           "200": {
             "description": "Пустой ответ"
-          },
-          "401": {
-            "$ref": "#/components/responses/Unauthorized"
-          },
-          "403": {
-            "$ref": "#/components/responses/Forbidden"
-          },
-          "404": {
-            "$ref": "#/components/responses/NotFound"
-          },
-          "400": {
-            "$ref": "#/components/responses/BadRequest"
           }
         },
         "security": [
@@ -3570,12 +3145,6 @@
                 ]
               }
             }
-          },
-          "401": {
-            "$ref": "#/components/responses/Unauthorized"
-          },
-          "403": {
-            "$ref": "#/components/responses/Forbidden"
           }
         },
         "security": [
@@ -3610,12 +3179,6 @@
                 ]
               }
             }
-          },
-          "401": {
-            "$ref": "#/components/responses/Unauthorized"
-          },
-          "403": {
-            "$ref": "#/components/responses/Forbidden"
           }
         },
         "security": [
@@ -3713,15 +3276,6 @@
                 "example": "<BaseRow>"
               }
             }
-          },
-          "401": {
-            "$ref": "#/components/responses/Unauthorized"
-          },
-          "403": {
-            "$ref": "#/components/responses/Forbidden"
-          },
-          "404": {
-            "$ref": "#/components/responses/NotFound"
           }
         },
         "security": [
@@ -3782,18 +3336,6 @@
                 "example": "<BaseRow>"
               }
             }
-          },
-          "401": {
-            "$ref": "#/components/responses/Unauthorized"
-          },
-          "403": {
-            "$ref": "#/components/responses/Forbidden"
-          },
-          "404": {
-            "$ref": "#/components/responses/NotFound"
-          },
-          "400": {
-            "$ref": "#/components/responses/BadRequest"
           }
         },
         "security": [
@@ -3821,18 +3363,6 @@
         "responses": {
           "200": {
             "description": "Пустой ответ"
-          },
-          "401": {
-            "$ref": "#/components/responses/Unauthorized"
-          },
-          "403": {
-            "$ref": "#/components/responses/Forbidden"
-          },
-          "404": {
-            "$ref": "#/components/responses/NotFound"
-          },
-          "400": {
-            "$ref": "#/components/responses/BadRequest"
           }
         },
         "security": [
@@ -3865,12 +3395,6 @@
                 ]
               }
             }
-          },
-          "401": {
-            "$ref": "#/components/responses/Unauthorized"
-          },
-          "403": {
-            "$ref": "#/components/responses/Forbidden"
           }
         },
         "security": [
@@ -3896,15 +3420,6 @@
                 }
               }
             }
-          },
-          "401": {
-            "$ref": "#/components/responses/Unauthorized"
-          },
-          "403": {
-            "$ref": "#/components/responses/Forbidden"
-          },
-          "400": {
-            "$ref": "#/components/responses/BadRequest"
           }
         },
         "security": [
@@ -3982,18 +3497,6 @@
                 }
               }
             }
-          },
-          "401": {
-            "$ref": "#/components/responses/Unauthorized"
-          },
-          "403": {
-            "$ref": "#/components/responses/Forbidden"
-          },
-          "404": {
-            "$ref": "#/components/responses/NotFound"
-          },
-          "400": {
-            "$ref": "#/components/responses/BadRequest"
           }
         },
         "security": [
@@ -4022,12 +3525,6 @@
                 }
               }
             }
-          },
-          "401": {
-            "$ref": "#/components/responses/Unauthorized"
-          },
-          "403": {
-            "$ref": "#/components/responses/Forbidden"
           }
         },
         "security": [
@@ -4071,12 +3568,6 @@
                 ]
               }
             }
-          },
-          "401": {
-            "$ref": "#/components/responses/Unauthorized"
-          },
-          "403": {
-            "$ref": "#/components/responses/Forbidden"
           }
         },
         "security": [
@@ -4123,15 +3614,6 @@
                 "example": "<ReleaseRow>"
               }
             }
-          },
-          "401": {
-            "$ref": "#/components/responses/Unauthorized"
-          },
-          "403": {
-            "$ref": "#/components/responses/Forbidden"
-          },
-          "400": {
-            "$ref": "#/components/responses/BadRequest"
           }
         },
         "security": [
@@ -4166,15 +3648,6 @@
                 "example": "<ReleaseRow>"
               }
             }
-          },
-          "401": {
-            "$ref": "#/components/responses/Unauthorized"
-          },
-          "403": {
-            "$ref": "#/components/responses/Forbidden"
-          },
-          "404": {
-            "$ref": "#/components/responses/NotFound"
           }
         },
         "security": [
@@ -4235,18 +3708,6 @@
                 "example": "<ReleaseRow>"
               }
             }
-          },
-          "401": {
-            "$ref": "#/components/responses/Unauthorized"
-          },
-          "403": {
-            "$ref": "#/components/responses/Forbidden"
-          },
-          "404": {
-            "$ref": "#/components/responses/NotFound"
-          },
-          "400": {
-            "$ref": "#/components/responses/BadRequest"
           }
         },
         "security": [
@@ -4275,18 +3736,6 @@
         "responses": {
           "200": {
             "description": "Пустой ответ"
-          },
-          "401": {
-            "$ref": "#/components/responses/Unauthorized"
-          },
-          "403": {
-            "$ref": "#/components/responses/Forbidden"
-          },
-          "404": {
-            "$ref": "#/components/responses/NotFound"
-          },
-          "400": {
-            "$ref": "#/components/responses/BadRequest"
           }
         },
         "security": [
@@ -4336,18 +3785,6 @@
                 }
               }
             }
-          },
-          "401": {
-            "$ref": "#/components/responses/Unauthorized"
-          },
-          "403": {
-            "$ref": "#/components/responses/Forbidden"
-          },
-          "404": {
-            "$ref": "#/components/responses/NotFound"
-          },
-          "400": {
-            "$ref": "#/components/responses/BadRequest"
           }
         },
         "security": [
@@ -4381,12 +3818,6 @@
                 ]
               }
             }
-          },
-          "401": {
-            "$ref": "#/components/responses/Unauthorized"
-          },
-          "403": {
-            "$ref": "#/components/responses/Forbidden"
           }
         },
         "security": [
@@ -4412,15 +3843,6 @@
                 }
               }
             }
-          },
-          "401": {
-            "$ref": "#/components/responses/Unauthorized"
-          },
-          "403": {
-            "$ref": "#/components/responses/Forbidden"
-          },
-          "400": {
-            "$ref": "#/components/responses/BadRequest"
           }
         },
         "security": [
@@ -4451,12 +3873,6 @@
                 }
               }
             }
-          },
-          "401": {
-            "$ref": "#/components/responses/Unauthorized"
-          },
-          "403": {
-            "$ref": "#/components/responses/Forbidden"
           }
         },
         "security": [
@@ -4511,15 +3927,6 @@
                 "example": "<settings>"
               }
             }
-          },
-          "401": {
-            "$ref": "#/components/responses/Unauthorized"
-          },
-          "403": {
-            "$ref": "#/components/responses/Forbidden"
-          },
-          "400": {
-            "$ref": "#/components/responses/BadRequest"
           }
         },
         "security": [
@@ -4585,12 +3992,6 @@
                 }
               }
             }
-          },
-          "401": {
-            "$ref": "#/components/responses/Unauthorized"
-          },
-          "403": {
-            "$ref": "#/components/responses/Forbidden"
           }
         },
         "security": [
@@ -4649,12 +4050,6 @@
                 }
               }
             }
-          },
-          "401": {
-            "$ref": "#/components/responses/Unauthorized"
-          },
-          "403": {
-            "$ref": "#/components/responses/Forbidden"
           }
         },
         "security": [
@@ -4692,15 +4087,6 @@
                 }
               }
             }
-          },
-          "401": {
-            "$ref": "#/components/responses/Unauthorized"
-          },
-          "403": {
-            "$ref": "#/components/responses/Forbidden"
-          },
-          "404": {
-            "$ref": "#/components/responses/NotFound"
           }
         },
         "security": [
@@ -4796,18 +4182,6 @@
                 }
               }
             }
-          },
-          "401": {
-            "$ref": "#/components/responses/Unauthorized"
-          },
-          "403": {
-            "$ref": "#/components/responses/Forbidden"
-          },
-          "404": {
-            "$ref": "#/components/responses/NotFound"
-          },
-          "400": {
-            "$ref": "#/components/responses/BadRequest"
           }
         },
         "security": [
@@ -4835,15 +4209,6 @@
                 }
               }
             }
-          },
-          "401": {
-            "$ref": "#/components/responses/Unauthorized"
-          },
-          "403": {
-            "$ref": "#/components/responses/Forbidden"
-          },
-          "400": {
-            "$ref": "#/components/responses/BadRequest"
           }
         },
         "security": [
@@ -4886,15 +4251,6 @@
                 "example": "<байты вложения>"
               }
             }
-          },
-          "401": {
-            "$ref": "#/components/responses/Unauthorized"
-          },
-          "403": {
-            "$ref": "#/components/responses/Forbidden"
-          },
-          "404": {
-            "$ref": "#/components/responses/NotFound"
           }
         },
         "security": [
@@ -4934,12 +4290,6 @@
                 ]
               }
             }
-          },
-          "401": {
-            "$ref": "#/components/responses/Unauthorized"
-          },
-          "403": {
-            "$ref": "#/components/responses/Forbidden"
           }
         },
         "security": [
@@ -5001,15 +4351,6 @@
                 "example": "<ProviderRow>"
               }
             }
-          },
-          "401": {
-            "$ref": "#/components/responses/Unauthorized"
-          },
-          "403": {
-            "$ref": "#/components/responses/Forbidden"
-          },
-          "400": {
-            "$ref": "#/components/responses/BadRequest"
           }
         },
         "security": [
@@ -5043,12 +4384,6 @@
                 }
               }
             }
-          },
-          "401": {
-            "$ref": "#/components/responses/Unauthorized"
-          },
-          "403": {
-            "$ref": "#/components/responses/Forbidden"
           }
         },
         "security": [
@@ -5100,15 +4435,6 @@
                 }
               }
             }
-          },
-          "401": {
-            "$ref": "#/components/responses/Unauthorized"
-          },
-          "403": {
-            "$ref": "#/components/responses/Forbidden"
-          },
-          "400": {
-            "$ref": "#/components/responses/BadRequest"
           }
         },
         "security": [
@@ -5143,15 +4469,6 @@
                 "example": "<ProviderRow>"
               }
             }
-          },
-          "401": {
-            "$ref": "#/components/responses/Unauthorized"
-          },
-          "403": {
-            "$ref": "#/components/responses/Forbidden"
-          },
-          "404": {
-            "$ref": "#/components/responses/NotFound"
           }
         },
         "security": [
@@ -5220,18 +4537,6 @@
                 "example": "<ProviderRow>"
               }
             }
-          },
-          "401": {
-            "$ref": "#/components/responses/Unauthorized"
-          },
-          "403": {
-            "$ref": "#/components/responses/Forbidden"
-          },
-          "404": {
-            "$ref": "#/components/responses/NotFound"
-          },
-          "400": {
-            "$ref": "#/components/responses/BadRequest"
           }
         },
         "security": [
@@ -5259,18 +4564,6 @@
         "responses": {
           "200": {
             "description": "Пустой ответ"
-          },
-          "401": {
-            "$ref": "#/components/responses/Unauthorized"
-          },
-          "403": {
-            "$ref": "#/components/responses/Forbidden"
-          },
-          "404": {
-            "$ref": "#/components/responses/NotFound"
-          },
-          "400": {
-            "$ref": "#/components/responses/BadRequest"
           }
         },
         "security": [
@@ -5308,18 +4601,6 @@
                 }
               }
             }
-          },
-          "401": {
-            "$ref": "#/components/responses/Unauthorized"
-          },
-          "403": {
-            "$ref": "#/components/responses/Forbidden"
-          },
-          "404": {
-            "$ref": "#/components/responses/NotFound"
-          },
-          "400": {
-            "$ref": "#/components/responses/BadRequest"
           }
         },
         "security": [
@@ -5350,12 +4631,6 @@
                 }
               }
             }
-          },
-          "401": {
-            "$ref": "#/components/responses/Unauthorized"
-          },
-          "403": {
-            "$ref": "#/components/responses/Forbidden"
           }
         },
         "security": [
@@ -5384,12 +4659,6 @@
                 ]
               }
             }
-          },
-          "401": {
-            "$ref": "#/components/responses/Unauthorized"
-          },
-          "403": {
-            "$ref": "#/components/responses/Forbidden"
           }
         },
         "security": [
@@ -5422,12 +4691,6 @@
                 }
               }
             }
-          },
-          "401": {
-            "$ref": "#/components/responses/Unauthorized"
-          },
-          "403": {
-            "$ref": "#/components/responses/Forbidden"
           }
         },
         "security": [
@@ -5468,12 +4731,6 @@
                 }
               }
             }
-          },
-          "401": {
-            "$ref": "#/components/responses/Unauthorized"
-          },
-          "403": {
-            "$ref": "#/components/responses/Forbidden"
           }
         },
         "security": [
@@ -5562,15 +4819,6 @@
                 "example": "<agent>"
               }
             }
-          },
-          "401": {
-            "$ref": "#/components/responses/Unauthorized"
-          },
-          "403": {
-            "$ref": "#/components/responses/Forbidden"
-          },
-          "400": {
-            "$ref": "#/components/responses/BadRequest"
           }
         },
         "security": [
@@ -5617,15 +4865,6 @@
                 "example": "<agent>"
               }
             }
-          },
-          "401": {
-            "$ref": "#/components/responses/Unauthorized"
-          },
-          "403": {
-            "$ref": "#/components/responses/Forbidden"
-          },
-          "400": {
-            "$ref": "#/components/responses/BadRequest"
           }
         },
         "security": [
@@ -5654,15 +4893,6 @@
         "responses": {
           "200": {
             "description": "Пустой ответ"
-          },
-          "401": {
-            "$ref": "#/components/responses/Unauthorized"
-          },
-          "403": {
-            "$ref": "#/components/responses/Forbidden"
-          },
-          "400": {
-            "$ref": "#/components/responses/BadRequest"
           }
         },
         "security": [
@@ -5720,15 +4950,6 @@
                 "example": "<skill>"
               }
             }
-          },
-          "401": {
-            "$ref": "#/components/responses/Unauthorized"
-          },
-          "403": {
-            "$ref": "#/components/responses/Forbidden"
-          },
-          "400": {
-            "$ref": "#/components/responses/BadRequest"
           }
         },
         "security": [
@@ -5775,15 +4996,6 @@
                 "example": "<skill>"
               }
             }
-          },
-          "401": {
-            "$ref": "#/components/responses/Unauthorized"
-          },
-          "403": {
-            "$ref": "#/components/responses/Forbidden"
-          },
-          "400": {
-            "$ref": "#/components/responses/BadRequest"
           }
         },
         "security": [
@@ -5812,15 +5024,6 @@
         "responses": {
           "200": {
             "description": "Пустой ответ"
-          },
-          "401": {
-            "$ref": "#/components/responses/Unauthorized"
-          },
-          "403": {
-            "$ref": "#/components/responses/Forbidden"
-          },
-          "400": {
-            "$ref": "#/components/responses/BadRequest"
           }
         },
         "security": [
@@ -5874,15 +5077,6 @@
                 "example": "<pattern>"
               }
             }
-          },
-          "401": {
-            "$ref": "#/components/responses/Unauthorized"
-          },
-          "403": {
-            "$ref": "#/components/responses/Forbidden"
-          },
-          "400": {
-            "$ref": "#/components/responses/BadRequest"
           }
         },
         "security": [
@@ -5929,15 +5123,6 @@
                 "example": "<pattern>"
               }
             }
-          },
-          "401": {
-            "$ref": "#/components/responses/Unauthorized"
-          },
-          "403": {
-            "$ref": "#/components/responses/Forbidden"
-          },
-          "400": {
-            "$ref": "#/components/responses/BadRequest"
           }
         },
         "security": [
@@ -5966,15 +5151,6 @@
         "responses": {
           "200": {
             "description": "Пустой ответ"
-          },
-          "401": {
-            "$ref": "#/components/responses/Unauthorized"
-          },
-          "403": {
-            "$ref": "#/components/responses/Forbidden"
-          },
-          "400": {
-            "$ref": "#/components/responses/BadRequest"
           }
         },
         "security": [
@@ -6010,15 +5186,6 @@
                 "example": "<PatternItem>"
               }
             }
-          },
-          "401": {
-            "$ref": "#/components/responses/Unauthorized"
-          },
-          "403": {
-            "$ref": "#/components/responses/Forbidden"
-          },
-          "400": {
-            "$ref": "#/components/responses/BadRequest"
           }
         },
         "security": [
@@ -6133,12 +5300,6 @@
                 }
               }
             }
-          },
-          "401": {
-            "$ref": "#/components/responses/Unauthorized"
-          },
-          "403": {
-            "$ref": "#/components/responses/Forbidden"
           }
         },
         "security": [
@@ -6173,12 +5334,6 @@
                 }
               }
             }
-          },
-          "401": {
-            "$ref": "#/components/responses/Unauthorized"
-          },
-          "403": {
-            "$ref": "#/components/responses/Forbidden"
           }
         },
         "security": [
@@ -6216,15 +5371,6 @@
                 }
               }
             }
-          },
-          "401": {
-            "$ref": "#/components/responses/Unauthorized"
-          },
-          "403": {
-            "$ref": "#/components/responses/Forbidden"
-          },
-          "404": {
-            "$ref": "#/components/responses/NotFound"
           }
         },
         "security": [
@@ -6262,18 +5408,6 @@
                 }
               }
             }
-          },
-          "401": {
-            "$ref": "#/components/responses/Unauthorized"
-          },
-          "403": {
-            "$ref": "#/components/responses/Forbidden"
-          },
-          "404": {
-            "$ref": "#/components/responses/NotFound"
-          },
-          "400": {
-            "$ref": "#/components/responses/BadRequest"
           }
         },
         "security": [
@@ -6312,15 +5446,6 @@
                 }
               }
             }
-          },
-          "401": {
-            "$ref": "#/components/responses/Unauthorized"
-          },
-          "403": {
-            "$ref": "#/components/responses/Forbidden"
-          },
-          "400": {
-            "$ref": "#/components/responses/BadRequest"
           }
         },
         "security": [
@@ -6328,6 +5453,1147 @@
             "adminJwt": []
           }
         ]
+      }
+    },
+    "/api/admin/agent-backend/status": {
+      "get": {
+        "tags": [
+          "Admin — Agent Backend (Python)"
+        ],
+        "summary": "GET /api/admin/agent-backend/status",
+        "operationId": "get__api_admin_agent_backend_status",
+        "responses": {
+          "200": {
+            "description": "Успешный ответ",
+            "content": {
+              "application/json": {
+                "example": {
+                  "services": [],
+                  "profiles": [],
+                  "backend_url": "...",
+                  "project_root": "..."
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "adminJwt": []
+          }
+        ],
+        "x-rbac-section": "agent-backend"
+      }
+    },
+    "/api/admin/agent-backend/up|stop|restart": {
+      "post": {
+        "tags": [
+          "Admin — Agent Backend (Python)"
+        ],
+        "summary": "POST /api/admin/agent-backend/up|stop|restart",
+        "operationId": "post__api_admin_agent_backend_up|stop|restart",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "services": {
+                    "type": "string",
+                    "description": "allowlist postgres,backend,tei,mcp-proxy"
+                  },
+                  "profiles": {
+                    "type": "string",
+                    "description": "rag,onec"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Ответ",
+            "content": {
+              "text/plain": {
+                "example": "<compose result>"
+              }
+            }
+          },
+          "400": {
+            "description": "чужое имя",
+            "content": {
+              "application/json": {
+                "example": {
+                  "error": "чужое имя"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "adminJwt": []
+          }
+        ],
+        "x-rbac-section": "agent-backend"
+      }
+    },
+    "/api/admin/agent-backend/logs": {
+      "get": {
+        "tags": [
+          "Admin — Agent Backend (Python)"
+        ],
+        "summary": "GET /api/admin/agent-backend/logs",
+        "operationId": "get__api_admin_agent_backend_logs",
+        "parameters": [
+          {
+            "name": "service",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "description": "?"
+          },
+          {
+            "name": "tail",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "description": "1..2000, дефолт 200?"
+          },
+          {
+            "name": "timestamps",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "description": "?"
+          },
+          {
+            "name": "grep",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "description": "?"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Ответ",
+            "content": {
+              "text/plain": {
+                "example": "<compose logs>"
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "adminJwt": []
+          }
+        ],
+        "x-rbac-section": "agent-backend"
+      }
+    },
+    "/api/admin/agent-backend/env": {
+      "get": {
+        "tags": [
+          "Admin — Agent Backend (Python)"
+        ],
+        "summary": "GET /api/admin/agent-backend/env",
+        "operationId": "get__api_admin_agent_backend_env",
+        "responses": {
+          "200": {
+            "description": "Успешный ответ",
+            "content": {
+              "application/json": {
+                "example": [
+                  {
+                    "key": "...",
+                    "value": "*** или строка|null",
+                    "masked": true,
+                    "present": true
+                  }
+                ]
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "adminJwt": []
+          }
+        ],
+        "x-rbac-section": "env"
+      },
+      "put": {
+        "tags": [
+          "Admin — Agent Backend (Python)"
+        ],
+        "summary": "PUT /api/admin/agent-backend/env",
+        "operationId": "put__api_admin_agent_backend_env",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "description": "<запись .env по allowlist 32 ключей>"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Ответ",
+            "content": {
+              "text/plain": {
+                "example": "<entries>"
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "adminJwt": []
+          }
+        ],
+        "x-rbac-section": "env"
+      }
+    },
+    "/api/admin/agent-backend/live/agents|skills|tools": {
+      "get": {
+        "tags": [
+          "Admin — Agent Backend (Python)"
+        ],
+        "summary": "GET /api/admin/agent-backend/live/agents|skills|tools",
+        "operationId": "get__api_admin_agent_backend_live_agents|skills|tools",
+        "parameters": [
+          {
+            "name": "agent",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "description": "? (skills)"
+          },
+          {
+            "name": "base_url",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "description": "? (tools)"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Успешный ответ",
+            "content": {
+              "application/json": {
+                "example": {
+                  "reachable": true,
+                  "data": {}
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "adminJwt": []
+          }
+        ],
+        "x-rbac-section": "__agent_files_any"
+      }
+    },
+    "/api/admin/agent-backend/live/onec-tools": {
+      "get": {
+        "tags": [
+          "Admin — Agent Backend (Python)"
+        ],
+        "summary": "GET /api/admin/agent-backend/live/onec-tools",
+        "operationId": "get__api_admin_agent_backend_live_onec_tools",
+        "responses": {
+          "200": {
+            "description": "Успешный ответ",
+            "content": {
+              "application/json": {
+                "example": {
+                  "ok": true,
+                  "url": "...",
+                  "tools_count": 5
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "adminJwt": []
+          }
+        ],
+        "x-rbac-section": "__agent_files_any"
+      }
+    },
+    "/api/admin/agent-backend/bases": {
+      "get": {
+        "tags": [
+          "Admin — Agent Backend (Python)"
+        ],
+        "summary": "GET /api/admin/agent-backend/bases",
+        "operationId": "get__api_admin_agent_backend_bases",
+        "responses": {
+          "200": {
+            "description": "Успешный ответ",
+            "content": {
+              "application/json": {
+                "example": {
+                  "source": "bases.conf|env",
+                  "bases": [
+                    {
+                      "name": "...",
+                      "url": "..."
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "adminJwt": []
+          }
+        ],
+        "x-rbac-section": "bases1c"
+      },
+      "put": {
+        "tags": [
+          "Admin — Agent Backend (Python)"
+        ],
+        "summary": "PUT /api/admin/agent-backend/bases",
+        "operationId": "put__api_admin_agent_backend_bases",
+        "description": "Hot-reload ≤2с",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "name": {
+                    "type": "string",
+                    "description": "* (латиница/цифры/_)"
+                  },
+                  "url": {
+                    "type": "string",
+                    "description": "* (http(s)://)"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Ответ",
+            "content": {
+              "text/plain": {
+                "example": "<ok>"
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "adminJwt": []
+          }
+        ],
+        "x-rbac-section": "bases1c"
+      }
+    },
+    "/api/admin/agent-backend/bases/{old_name}": {
+      "put": {
+        "tags": [
+          "Admin — Agent Backend (Python)"
+        ],
+        "summary": "PUT /api/admin/agent-backend/bases/{old_name}",
+        "operationId": "put__api_admin_agent_backend_bases_old_name",
+        "parameters": [
+          {
+            "name": "old_name",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "name": {
+                    "type": "string",
+                    "description": ""
+                  },
+                  "url": {
+                    "type": "string",
+                    "description": ""
+                  }
+                },
+                "required": [
+                  "name",
+                  "url"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Ответ",
+            "content": {
+              "text/plain": {
+                "example": "<ok>"
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "adminJwt": []
+          }
+        ],
+        "x-rbac-section": "bases1c"
+      }
+    },
+    "/api/admin/agent-backend/bases/{name}": {
+      "delete": {
+        "tags": [
+          "Admin — Agent Backend (Python)"
+        ],
+        "summary": "DELETE /api/admin/agent-backend/bases/{name}",
+        "operationId": "delete__api_admin_agent_backend_bases_name",
+        "parameters": [
+          {
+            "name": "name",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Ответ",
+            "content": {
+              "text/plain": {
+                "example": "<ok>"
+              }
+            }
+          },
+          "400": {
+            "description": "нет такой",
+            "content": {
+              "application/json": {
+                "example": {
+                  "error": "нет такой"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "adminJwt": []
+          }
+        ],
+        "x-rbac-section": "bases1c"
+      }
+    },
+    "/api/admin/agent-backend/search-maps": {
+      "get": {
+        "tags": [
+          "Admin — Agent Backend (Python)"
+        ],
+        "summary": "GET /api/admin/agent-backend/search-maps",
+        "operationId": "get__api_admin_agent_backend_search_maps",
+        "responses": {
+          "200": {
+            "description": "Ответ",
+            "content": {
+              "text/plain": {
+                "example": "<search-мапа>"
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "adminJwt": []
+          }
+        ],
+        "x-rbac-section": "bases1c"
+      }
+    },
+    "/api/admin/agent-backend/search-maps/{key}": {
+      "put": {
+        "tags": [
+          "Admin — Agent Backend (Python)"
+        ],
+        "summary": "PUT /api/admin/agent-backend/search-maps/{key}",
+        "operationId": "put__api_admin_agent_backend_search_maps_key",
+        "parameters": [
+          {
+            "name": "key",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "description": "<запись>"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Ответ",
+            "content": {
+              "text/plain": {
+                "example": "<ok>"
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "adminJwt": []
+          }
+        ],
+        "x-rbac-section": "bases1c"
+      },
+      "delete": {
+        "tags": [
+          "Admin — Agent Backend (Python)"
+        ],
+        "summary": "DELETE /api/admin/agent-backend/search-maps/{key}",
+        "operationId": "delete__api_admin_agent_backend_search_maps_key",
+        "parameters": [
+          {
+            "name": "key",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Ответ",
+            "content": {
+              "text/plain": {
+                "example": "<ok>"
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "adminJwt": []
+          }
+        ],
+        "x-rbac-section": "bases1c"
+      }
+    },
+    "/api/admin/agent-backend/search-maps/convert": {
+      "post": {
+        "tags": [
+          "Admin — Agent Backend (Python)"
+        ],
+        "summary": "POST /api/admin/agent-backend/search-maps/convert",
+        "operationId": "post__api_admin_agent_backend_search_maps_convert",
+        "responses": {
+          "200": {
+            "description": "Ответ",
+            "content": {
+              "text/plain": {
+                "example": "<ok>"
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "adminJwt": []
+          }
+        ],
+        "x-rbac-section": "bases1c"
+      }
+    },
+    "/api/admin/agent-backend/stats/requests|summary|distinct": {
+      "get": {
+        "tags": [
+          "Admin — Agent Backend (Python)"
+        ],
+        "summary": "GET /api/admin/agent-backend/stats/requests|summary|distinct",
+        "operationId": "get__api_admin_agent_backend_stats_requests|summary|distinct",
+        "parameters": [
+          {
+            "name": "user_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "description": "?"
+          },
+          {
+            "name": "base_name",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "description": "?"
+          },
+          {
+            "name": "agent",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "description": "?"
+          },
+          {
+            "name": "skill",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "description": "?"
+          },
+          {
+            "name": "status",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "description": "?"
+          },
+          {
+            "name": "from",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "description": "?"
+          },
+          {
+            "name": "to",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "description": "?"
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "description": "?"
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "description": "?"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Успешный ответ",
+            "content": {
+              "application/json": {
+                "example": {
+                  "ok": true,
+                  "data": {}
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "adminJwt": []
+          }
+        ],
+        "x-rbac-section": "dashboard"
+      }
+    },
+    "/api/admin/agent-backend/sessions": {
+      "get": {
+        "tags": [
+          "Admin — Agent Backend (Python)"
+        ],
+        "summary": "GET /api/admin/agent-backend/sessions",
+        "operationId": "get__api_admin_agent_backend_sessions",
+        "responses": {
+          "200": {
+            "description": "Ответ",
+            "content": {
+              "text/plain": {
+                "example": "<прокси сессий>"
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "adminJwt": []
+          }
+        ],
+        "x-rbac-section": "agent-backend"
+      }
+    },
+    "/api/admin/agent-backend/sessions/{session_id}/messages|rounds|stats": {
+      "get": {
+        "tags": [
+          "Admin — Agent Backend (Python)"
+        ],
+        "summary": "GET /api/admin/agent-backend/sessions/{session_id}/messages|rounds|stats",
+        "operationId": "get__api_admin_agent_backend_sessions_session_id_messages|rounds|stats",
+        "parameters": [
+          {
+            "name": "session_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Ответ",
+            "content": {
+              "text/plain": {
+                "example": "<прокси>"
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "adminJwt": []
+          }
+        ],
+        "x-rbac-section": "agent-backend"
+      }
+    },
+    "/api/admin/agent-backend/rag/status": {
+      "get": {
+        "tags": [
+          "Admin — Agent Backend (Python)"
+        ],
+        "summary": "GET /api/admin/agent-backend/rag/status",
+        "operationId": "get__api_admin_agent_backend_rag_status",
+        "responses": {
+          "200": {
+            "description": "Ответ",
+            "content": {
+              "text/plain": {
+                "example": "<состояние корпуса>"
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "adminJwt": []
+          }
+        ],
+        "x-rbac-section": "agent-rag"
+      }
+    },
+    "/api/admin/agent-backend/rag/documents": {
+      "get": {
+        "tags": [
+          "Admin — Agent Backend (Python)"
+        ],
+        "summary": "GET /api/admin/agent-backend/rag/documents",
+        "operationId": "get__api_admin_agent_backend_rag_documents",
+        "parameters": [
+          {
+            "name": "q",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "description": "?"
+          },
+          {
+            "name": "collection",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "description": "?"
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "description": "?"
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "description": "?"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Ответ",
+            "content": {
+              "text/plain": {
+                "example": "<документы с чанками>"
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "adminJwt": []
+          }
+        ],
+        "x-rbac-section": "agent-rag"
+      },
+      "post": {
+        "tags": [
+          "Admin — Agent Backend (Python)"
+        ],
+        "summary": "POST /api/admin/agent-backend/rag/documents",
+        "operationId": "post__api_admin_agent_backend_rag_documents",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "title": {
+                    "type": "string",
+                    "description": ""
+                  },
+                  "content": {
+                    "type": "string",
+                    "description": ""
+                  },
+                  "collection": {
+                    "type": "string",
+                    "description": ""
+                  },
+                  "access_profile": {
+                    "type": "string",
+                    "description": ""
+                  },
+                  "agent_name": {
+                    "type": "string",
+                    "description": ""
+                  },
+                  "filename": {
+                    "type": "string",
+                    "description": ""
+                  }
+                },
+                "required": [
+                  "title",
+                  "content"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Ответ",
+            "content": {
+              "text/plain": {
+                "example": "<документ>"
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "adminJwt": []
+          }
+        ],
+        "x-rbac-section": "agent-rag"
+      }
+    },
+    "/api/admin/agent-backend/rag/documents/{id}": {
+      "get": {
+        "tags": [
+          "Admin — Agent Backend (Python)"
+        ],
+        "summary": "GET /api/admin/agent-backend/rag/documents/{id}",
+        "operationId": "get__api_admin_agent_backend_rag_documents_id",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Ответ",
+            "content": {
+              "text/plain": {
+                "example": "<документ + chunks[]>"
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "adminJwt": []
+          }
+        ],
+        "x-rbac-section": "agent-rag"
+      },
+      "delete": {
+        "tags": [
+          "Admin — Agent Backend (Python)"
+        ],
+        "summary": "DELETE /api/admin/agent-backend/rag/documents/{id}",
+        "operationId": "delete__api_admin_agent_backend_rag_documents_id",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Ответ",
+            "content": {
+              "text/plain": {
+                "example": "<ok>"
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "adminJwt": []
+          }
+        ],
+        "x-rbac-section": "agent-rag"
+      }
+    },
+    "/api/admin/agent-backend/rag/search": {
+      "post": {
+        "tags": [
+          "Admin — Agent Backend (Python)"
+        ],
+        "summary": "POST /api/admin/agent-backend/rag/search",
+        "operationId": "post__api_admin_agent_backend_rag_search",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "query": {
+                    "type": "string",
+                    "description": ""
+                  },
+                  "top_k": {
+                    "type": "string",
+                    "description": ""
+                  },
+                  "min_score": {
+                    "type": "string",
+                    "description": ""
+                  }
+                },
+                "required": [
+                  "query"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Ответ",
+            "content": {
+              "text/plain": {
+                "example": "<результаты>"
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "adminJwt": []
+          }
+        ],
+        "x-rbac-section": "agent-rag"
+      }
+    },
+    "/api/admin/agent-backend/rag/reingest": {
+      "post": {
+        "tags": [
+          "Admin — Agent Backend (Python)"
+        ],
+        "summary": "POST /api/admin/agent-backend/rag/reingest",
+        "operationId": "post__api_admin_agent_backend_rag_reingest",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "collection": {
+                    "type": "string",
+                    "description": ""
+                  },
+                  "replace": {
+                    "type": "string",
+                    "description": ""
+                  },
+                  "profile": {
+                    "type": "string",
+                    "description": ""
+                  },
+                  "agent": {
+                    "type": "string",
+                    "description": ""
+                  },
+                  "limit": {
+                    "type": "string",
+                    "description": ""
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Успешный ответ",
+            "content": {
+              "application/json": {
+                "example": {
+                  "documents": 0,
+                  "chunks": 0,
+                  "removed": 0,
+                  "skipped": 0,
+                  "errors": 0
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "adminJwt": []
+          }
+        ],
+        "x-rbac-section": "agent-rag"
+      }
+    },
+    "/api/admin/agent-backend/rag/collections/{name}": {
+      "delete": {
+        "tags": [
+          "Admin — Agent Backend (Python)"
+        ],
+        "summary": "DELETE /api/admin/agent-backend/rag/collections/{name}",
+        "operationId": "delete__api_admin_agent_backend_rag_collections_name",
+        "parameters": [
+          {
+            "name": "name",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Ответ",
+            "content": {
+              "text/plain": {
+                "example": "<ok>"
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "adminJwt": []
+          }
+        ],
+        "x-rbac-section": "agent-rag"
       }
     },
     "/api/admin/knowledge-rag/status": {
@@ -6345,12 +6611,6 @@
                 "example": "<статистика индекса>"
               }
             }
-          },
-          "401": {
-            "$ref": "#/components/responses/Unauthorized"
-          },
-          "403": {
-            "$ref": "#/components/responses/Forbidden"
           }
         },
         "security": [
@@ -6404,12 +6664,6 @@
                 "example": "<список с пагинацией>"
               }
             }
-          },
-          "401": {
-            "$ref": "#/components/responses/Unauthorized"
-          },
-          "403": {
-            "$ref": "#/components/responses/Forbidden"
           }
         },
         "security": [
@@ -6461,15 +6715,6 @@
                 "example": "<документ>"
               }
             }
-          },
-          "401": {
-            "$ref": "#/components/responses/Unauthorized"
-          },
-          "403": {
-            "$ref": "#/components/responses/Forbidden"
-          },
-          "400": {
-            "$ref": "#/components/responses/BadRequest"
           }
         },
         "security": [
@@ -6505,12 +6750,6 @@
                 "example": "<детали>"
               }
             }
-          },
-          "401": {
-            "$ref": "#/components/responses/Unauthorized"
-          },
-          "403": {
-            "$ref": "#/components/responses/Forbidden"
           }
         },
         "security": [
@@ -6543,15 +6782,6 @@
                 "example": "<ok>"
               }
             }
-          },
-          "401": {
-            "$ref": "#/components/responses/Unauthorized"
-          },
-          "403": {
-            "$ref": "#/components/responses/Forbidden"
-          },
-          "400": {
-            "$ref": "#/components/responses/BadRequest"
           }
         },
         "security": [
@@ -6616,15 +6846,6 @@
                 }
               }
             }
-          },
-          "401": {
-            "$ref": "#/components/responses/Unauthorized"
-          },
-          "403": {
-            "$ref": "#/components/responses/Forbidden"
-          },
-          "400": {
-            "$ref": "#/components/responses/BadRequest"
           }
         },
         "security": [
@@ -6681,15 +6902,6 @@
                 }
               }
             }
-          },
-          "401": {
-            "$ref": "#/components/responses/Unauthorized"
-          },
-          "403": {
-            "$ref": "#/components/responses/Forbidden"
-          },
-          "400": {
-            "$ref": "#/components/responses/BadRequest"
           }
         },
         "security": [
@@ -6725,12 +6937,6 @@
                 }
               }
             }
-          },
-          "401": {
-            "$ref": "#/components/responses/Unauthorized"
-          },
-          "403": {
-            "$ref": "#/components/responses/Forbidden"
           }
         },
         "security": [
@@ -6771,15 +6977,6 @@
                 "example": "<BslLsState>"
               }
             }
-          },
-          "401": {
-            "$ref": "#/components/responses/Unauthorized"
-          },
-          "403": {
-            "$ref": "#/components/responses/Forbidden"
-          },
-          "400": {
-            "$ref": "#/components/responses/BadRequest"
           }
         },
         "security": [
@@ -6804,15 +7001,6 @@
                 "example": "<BslLsState>"
               }
             }
-          },
-          "401": {
-            "$ref": "#/components/responses/Unauthorized"
-          },
-          "403": {
-            "$ref": "#/components/responses/Forbidden"
-          },
-          "400": {
-            "$ref": "#/components/responses/BadRequest"
           }
         },
         "security": [
@@ -6837,15 +7025,6 @@
                 "example": "<BslLsState>"
               }
             }
-          },
-          "401": {
-            "$ref": "#/components/responses/Unauthorized"
-          },
-          "403": {
-            "$ref": "#/components/responses/Forbidden"
-          },
-          "400": {
-            "$ref": "#/components/responses/BadRequest"
           }
         },
         "security": [
@@ -6874,15 +7053,6 @@
                 }
               }
             }
-          },
-          "401": {
-            "$ref": "#/components/responses/Unauthorized"
-          },
-          "403": {
-            "$ref": "#/components/responses/Forbidden"
-          },
-          "400": {
-            "$ref": "#/components/responses/BadRequest"
           }
         },
         "security": [
@@ -6909,12 +7079,6 @@
                 ]
               }
             }
-          },
-          "401": {
-            "$ref": "#/components/responses/Unauthorized"
-          },
-          "403": {
-            "$ref": "#/components/responses/Forbidden"
           }
         },
         "security": [
@@ -6934,15 +7098,6 @@
         "responses": {
           "200": {
             "description": "Пустой ответ"
-          },
-          "401": {
-            "$ref": "#/components/responses/Unauthorized"
-          },
-          "403": {
-            "$ref": "#/components/responses/Forbidden"
-          },
-          "400": {
-            "$ref": "#/components/responses/BadRequest"
           }
         },
         "security": [
@@ -6974,12 +7129,6 @@
                 }
               }
             }
-          },
-          "401": {
-            "$ref": "#/components/responses/Unauthorized"
-          },
-          "403": {
-            "$ref": "#/components/responses/Forbidden"
           }
         },
         "security": [
@@ -7018,15 +7167,6 @@
                 }
               }
             }
-          },
-          "401": {
-            "$ref": "#/components/responses/Unauthorized"
-          },
-          "403": {
-            "$ref": "#/components/responses/Forbidden"
-          },
-          "400": {
-            "$ref": "#/components/responses/BadRequest"
           }
         },
         "security": [
@@ -7057,12 +7197,6 @@
                 ]
               }
             }
-          },
-          "401": {
-            "$ref": "#/components/responses/Unauthorized"
-          },
-          "403": {
-            "$ref": "#/components/responses/Forbidden"
           }
         },
         "security": [
@@ -7096,12 +7230,6 @@
                 }
               }
             }
-          },
-          "401": {
-            "$ref": "#/components/responses/Unauthorized"
-          },
-          "403": {
-            "$ref": "#/components/responses/Forbidden"
           }
         },
         "security": [
@@ -7133,12 +7261,6 @@
                 ]
               }
             }
-          },
-          "401": {
-            "$ref": "#/components/responses/Unauthorized"
-          },
-          "403": {
-            "$ref": "#/components/responses/Forbidden"
           }
         },
         "security": [
@@ -7269,12 +7391,6 @@
                 ]
               }
             }
-          },
-          "401": {
-            "$ref": "#/components/responses/Unauthorized"
-          },
-          "403": {
-            "$ref": "#/components/responses/Forbidden"
           }
         },
         "security": [
@@ -7347,12 +7463,6 @@
                 "example": "[<LogEntry>]"
               }
             }
-          },
-          "401": {
-            "$ref": "#/components/responses/Unauthorized"
-          },
-          "403": {
-            "$ref": "#/components/responses/Forbidden"
           }
         },
         "security": [
@@ -7382,12 +7492,6 @@
                 }
               }
             }
-          },
-          "401": {
-            "$ref": "#/components/responses/Unauthorized"
-          },
-          "403": {
-            "$ref": "#/components/responses/Forbidden"
           }
         },
         "security": [
@@ -7415,15 +7519,6 @@
                 }
               }
             }
-          },
-          "401": {
-            "$ref": "#/components/responses/Unauthorized"
-          },
-          "403": {
-            "$ref": "#/components/responses/Forbidden"
-          },
-          "400": {
-            "$ref": "#/components/responses/BadRequest"
           }
         },
         "security": [
@@ -7480,12 +7575,6 @@
                 }
               }
             }
-          },
-          "401": {
-            "$ref": "#/components/responses/Unauthorized"
-          },
-          "403": {
-            "$ref": "#/components/responses/Forbidden"
           }
         },
         "security": [
@@ -7511,15 +7600,6 @@
                 "example": "Reindex triggered (stub)"
               }
             }
-          },
-          "401": {
-            "$ref": "#/components/responses/Unauthorized"
-          },
-          "403": {
-            "$ref": "#/components/responses/Forbidden"
-          },
-          "400": {
-            "$ref": "#/components/responses/BadRequest"
           }
         },
         "security": [
@@ -7545,12 +7625,6 @@
                 "example": "<список серверов>"
               }
             }
-          },
-          "401": {
-            "$ref": "#/components/responses/Unauthorized"
-          },
-          "403": {
-            "$ref": "#/components/responses/Forbidden"
           }
         },
         "security": [
@@ -7642,15 +7716,6 @@
                 "example": "<сервер>"
               }
             }
-          },
-          "401": {
-            "$ref": "#/components/responses/Unauthorized"
-          },
-          "403": {
-            "$ref": "#/components/responses/Forbidden"
-          },
-          "400": {
-            "$ref": "#/components/responses/BadRequest"
           }
         },
         "security": [
@@ -7675,12 +7740,6 @@
                 "example": "<свободный порт>"
               }
             }
-          },
-          "401": {
-            "$ref": "#/components/responses/Unauthorized"
-          },
-          "403": {
-            "$ref": "#/components/responses/Forbidden"
           }
         },
         "security": [
@@ -7716,15 +7775,6 @@
                 "example": "<сервер>"
               }
             }
-          },
-          "401": {
-            "$ref": "#/components/responses/Unauthorized"
-          },
-          "403": {
-            "$ref": "#/components/responses/Forbidden"
-          },
-          "404": {
-            "$ref": "#/components/responses/NotFound"
           }
         },
         "security": [
@@ -7768,18 +7818,6 @@
                 "example": "<сервер>"
               }
             }
-          },
-          "401": {
-            "$ref": "#/components/responses/Unauthorized"
-          },
-          "403": {
-            "$ref": "#/components/responses/Forbidden"
-          },
-          "404": {
-            "$ref": "#/components/responses/NotFound"
-          },
-          "400": {
-            "$ref": "#/components/responses/BadRequest"
           }
         },
         "security": [
@@ -7807,18 +7845,41 @@
         "responses": {
           "200": {
             "description": "Пустой ответ"
-          },
-          "401": {
-            "$ref": "#/components/responses/Unauthorized"
-          },
-          "403": {
-            "$ref": "#/components/responses/Forbidden"
-          },
-          "404": {
-            "$ref": "#/components/responses/NotFound"
-          },
-          "400": {
-            "$ref": "#/components/responses/BadRequest"
+          }
+        },
+        "security": [
+          {
+            "adminJwt": []
+          }
+        ]
+      }
+    },
+    "/api/admin/opencode/servers/{id}/up|stop|restart": {
+      "post": {
+        "tags": [
+          "Admin — OpenCode (/api/admin/opencode/*)"
+        ],
+        "summary": "POST /api/admin/opencode/servers/{id}/up|stop|restart",
+        "operationId": "post__api_admin_opencode_servers_id_up|stop|restart",
+        "description": "docker compose <action> <compose_service>",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Ответ",
+            "content": {
+              "text/plain": {
+                "example": "<compose result>"
+              }
+            }
           }
         },
         "security": [
@@ -7862,15 +7923,6 @@
                 "example": "<compose logs>"
               }
             }
-          },
-          "401": {
-            "$ref": "#/components/responses/Unauthorized"
-          },
-          "403": {
-            "$ref": "#/components/responses/Forbidden"
-          },
-          "404": {
-            "$ref": "#/components/responses/NotFound"
           }
         },
         "security": [
@@ -7905,15 +7957,6 @@
                 "example": "<нормализованный opencode.jsonc JSON>"
               }
             }
-          },
-          "401": {
-            "$ref": "#/components/responses/Unauthorized"
-          },
-          "403": {
-            "$ref": "#/components/responses/Forbidden"
-          },
-          "404": {
-            "$ref": "#/components/responses/NotFound"
           }
         },
         "security": [
@@ -7957,18 +8000,6 @@
                 "example": "<ok>"
               }
             }
-          },
-          "401": {
-            "$ref": "#/components/responses/Unauthorized"
-          },
-          "403": {
-            "$ref": "#/components/responses/Forbidden"
-          },
-          "404": {
-            "$ref": "#/components/responses/NotFound"
-          },
-          "400": {
-            "$ref": "#/components/responses/BadRequest"
           }
         },
         "security": [
@@ -8009,15 +8040,6 @@
                 }
               }
             }
-          },
-          "401": {
-            "$ref": "#/components/responses/Unauthorized"
-          },
-          "403": {
-            "$ref": "#/components/responses/Forbidden"
-          },
-          "404": {
-            "$ref": "#/components/responses/NotFound"
           }
         },
         "security": [
@@ -8052,15 +8074,6 @@
                 "example": "<опции MCP>"
               }
             }
-          },
-          "401": {
-            "$ref": "#/components/responses/Unauthorized"
-          },
-          "403": {
-            "$ref": "#/components/responses/Forbidden"
-          },
-          "404": {
-            "$ref": "#/components/responses/NotFound"
           }
         },
         "security": [
@@ -8095,15 +8108,6 @@
                 "example": "<агенты config/<server>/agents/*.md>"
               }
             }
-          },
-          "401": {
-            "$ref": "#/components/responses/Unauthorized"
-          },
-          "403": {
-            "$ref": "#/components/responses/Forbidden"
-          },
-          "404": {
-            "$ref": "#/components/responses/NotFound"
           }
         },
         "security": [
@@ -8157,18 +8161,6 @@
                 "example": "<ok>"
               }
             }
-          },
-          "401": {
-            "$ref": "#/components/responses/Unauthorized"
-          },
-          "403": {
-            "$ref": "#/components/responses/Forbidden"
-          },
-          "404": {
-            "$ref": "#/components/responses/NotFound"
-          },
-          "400": {
-            "$ref": "#/components/responses/BadRequest"
           }
         },
         "security": [
@@ -8204,18 +8196,6 @@
         "responses": {
           "200": {
             "description": "Пустой ответ"
-          },
-          "401": {
-            "$ref": "#/components/responses/Unauthorized"
-          },
-          "403": {
-            "$ref": "#/components/responses/Forbidden"
-          },
-          "404": {
-            "$ref": "#/components/responses/NotFound"
-          },
-          "400": {
-            "$ref": "#/components/responses/BadRequest"
           }
         },
         "security": [
@@ -8250,15 +8230,6 @@
                 "example": "<скиллы>"
               }
             }
-          },
-          "401": {
-            "$ref": "#/components/responses/Unauthorized"
-          },
-          "403": {
-            "$ref": "#/components/responses/Forbidden"
-          },
-          "404": {
-            "$ref": "#/components/responses/NotFound"
           }
         },
         "security": [
@@ -8312,18 +8283,6 @@
                 "example": "<ok>"
               }
             }
-          },
-          "401": {
-            "$ref": "#/components/responses/Unauthorized"
-          },
-          "403": {
-            "$ref": "#/components/responses/Forbidden"
-          },
-          "404": {
-            "$ref": "#/components/responses/NotFound"
-          },
-          "400": {
-            "$ref": "#/components/responses/BadRequest"
           }
         },
         "security": [
@@ -8359,18 +8318,6 @@
         "responses": {
           "200": {
             "description": "Пустой ответ"
-          },
-          "401": {
-            "$ref": "#/components/responses/Unauthorized"
-          },
-          "403": {
-            "$ref": "#/components/responses/Forbidden"
-          },
-          "404": {
-            "$ref": "#/components/responses/NotFound"
-          },
-          "400": {
-            "$ref": "#/components/responses/BadRequest"
           }
         },
         "security": [
@@ -8411,18 +8358,6 @@
                 }
               }
             }
-          },
-          "401": {
-            "$ref": "#/components/responses/Unauthorized"
-          },
-          "403": {
-            "$ref": "#/components/responses/Forbidden"
-          },
-          "404": {
-            "$ref": "#/components/responses/NotFound"
-          },
-          "400": {
-            "$ref": "#/components/responses/BadRequest"
           }
         },
         "security": [
@@ -8457,15 +8392,6 @@
                 "example": "<каталог тулзов>"
               }
             }
-          },
-          "401": {
-            "$ref": "#/components/responses/Unauthorized"
-          },
-          "403": {
-            "$ref": "#/components/responses/Forbidden"
-          },
-          "404": {
-            "$ref": "#/components/responses/NotFound"
           }
         },
         "security": [
@@ -8505,18 +8431,6 @@
                 }
               }
             }
-          },
-          "401": {
-            "$ref": "#/components/responses/Unauthorized"
-          },
-          "403": {
-            "$ref": "#/components/responses/Forbidden"
-          },
-          "404": {
-            "$ref": "#/components/responses/NotFound"
-          },
-          "400": {
-            "$ref": "#/components/responses/BadRequest"
           }
         },
         "security": [
@@ -8559,18 +8473,6 @@
                 }
               }
             }
-          },
-          "401": {
-            "$ref": "#/components/responses/Unauthorized"
-          },
-          "403": {
-            "$ref": "#/components/responses/Forbidden"
-          },
-          "404": {
-            "$ref": "#/components/responses/NotFound"
-          },
-          "400": {
-            "$ref": "#/components/responses/BadRequest"
           }
         },
         "security": [
@@ -8605,18 +8507,6 @@
                 "example": "<npm install result>"
               }
             }
-          },
-          "401": {
-            "$ref": "#/components/responses/Unauthorized"
-          },
-          "403": {
-            "$ref": "#/components/responses/Forbidden"
-          },
-          "404": {
-            "$ref": "#/components/responses/NotFound"
-          },
-          "400": {
-            "$ref": "#/components/responses/BadRequest"
           }
         },
         "security": [
@@ -8675,18 +8565,6 @@
                 "example": "<результат вызова 1С>"
               }
             }
-          },
-          "401": {
-            "$ref": "#/components/responses/Unauthorized"
-          },
-          "403": {
-            "$ref": "#/components/responses/Forbidden"
-          },
-          "404": {
-            "$ref": "#/components/responses/NotFound"
-          },
-          "400": {
-            "$ref": "#/components/responses/BadRequest"
           }
         },
         "security": [
@@ -8721,15 +8599,6 @@
                 "example": "<X-OpenCode-Token (HMAC)>"
               }
             }
-          },
-          "401": {
-            "$ref": "#/components/responses/Unauthorized"
-          },
-          "403": {
-            "$ref": "#/components/responses/Forbidden"
-          },
-          "404": {
-            "$ref": "#/components/responses/NotFound"
           }
         },
         "security": [
@@ -8763,12 +8632,6 @@
                 ]
               }
             }
-          },
-          "401": {
-            "$ref": "#/components/responses/Unauthorized"
-          },
-          "403": {
-            "$ref": "#/components/responses/Forbidden"
           }
         },
         "security": [
@@ -8812,15 +8675,6 @@
                 "example": "<ok>"
               }
             }
-          },
-          "401": {
-            "$ref": "#/components/responses/Unauthorized"
-          },
-          "403": {
-            "$ref": "#/components/responses/Forbidden"
-          },
-          "400": {
-            "$ref": "#/components/responses/BadRequest"
           }
         },
         "security": [
@@ -8855,15 +8709,6 @@
                 "example": "<сессии сервера>"
               }
             }
-          },
-          "401": {
-            "$ref": "#/components/responses/Unauthorized"
-          },
-          "403": {
-            "$ref": "#/components/responses/Forbidden"
-          },
-          "404": {
-            "$ref": "#/components/responses/NotFound"
           }
         },
         "security": [
@@ -8906,15 +8751,6 @@
                 "example": "<сообщения>"
               }
             }
-          },
-          "401": {
-            "$ref": "#/components/responses/Unauthorized"
-          },
-          "403": {
-            "$ref": "#/components/responses/Forbidden"
-          },
-          "404": {
-            "$ref": "#/components/responses/NotFound"
           }
         },
         "security": [
@@ -8941,12 +8777,6 @@
                 }
               }
             }
-          },
-          "401": {
-            "$ref": "#/components/responses/Unauthorized"
-          },
-          "403": {
-            "$ref": "#/components/responses/Forbidden"
           }
         },
         "security": [
@@ -8985,15 +8815,6 @@
                 "example": "<ok>"
               }
             }
-          },
-          "401": {
-            "$ref": "#/components/responses/Unauthorized"
-          },
-          "403": {
-            "$ref": "#/components/responses/Forbidden"
-          },
-          "400": {
-            "$ref": "#/components/responses/BadRequest"
           }
         },
         "security": [
@@ -9029,12 +8850,6 @@
                 "example": "<логи шлюза из LogBuffer>"
               }
             }
-          },
-          "401": {
-            "$ref": "#/components/responses/Unauthorized"
-          },
-          "403": {
-            "$ref": "#/components/responses/Forbidden"
           }
         },
         "security": [
@@ -9059,12 +8874,6 @@
                 "example": "<статистика>"
               }
             }
-          },
-          "401": {
-            "$ref": "#/components/responses/Unauthorized"
-          },
-          "403": {
-            "$ref": "#/components/responses/Forbidden"
           }
         },
         "security": [
@@ -9094,12 +8903,6 @@
                 }
               }
             }
-          },
-          "401": {
-            "$ref": "#/components/responses/Unauthorized"
-          },
-          "403": {
-            "$ref": "#/components/responses/Forbidden"
           }
         },
         "security": [
@@ -9132,12 +8935,6 @@
                 }
               }
             }
-          },
-          "401": {
-            "$ref": "#/components/responses/Unauthorized"
-          },
-          "403": {
-            "$ref": "#/components/responses/Forbidden"
           }
         },
         "security": [
@@ -9177,12 +8974,6 @@
                 }
               }
             }
-          },
-          "401": {
-            "$ref": "#/components/responses/Unauthorized"
-          },
-          "403": {
-            "$ref": "#/components/responses/Forbidden"
           }
         },
         "security": [
@@ -9234,15 +9025,6 @@
                 "example": "<ok>"
               }
             }
-          },
-          "401": {
-            "$ref": "#/components/responses/Unauthorized"
-          },
-          "403": {
-            "$ref": "#/components/responses/Forbidden"
-          },
-          "400": {
-            "$ref": "#/components/responses/BadRequest"
           }
         },
         "security": [
@@ -9275,15 +9057,6 @@
                 "example": "<ok>"
               }
             }
-          },
-          "401": {
-            "$ref": "#/components/responses/Unauthorized"
-          },
-          "403": {
-            "$ref": "#/components/responses/Forbidden"
-          },
-          "400": {
-            "$ref": "#/components/responses/BadRequest"
           }
         },
         "security": [
@@ -9316,12 +9089,6 @@
                 }
               }
             }
-          },
-          "401": {
-            "$ref": "#/components/responses/Unauthorized"
-          },
-          "403": {
-            "$ref": "#/components/responses/Forbidden"
           }
         },
         "security": [
@@ -9350,15 +9117,6 @@
                 }
               }
             }
-          },
-          "401": {
-            "$ref": "#/components/responses/Unauthorized"
-          },
-          "403": {
-            "$ref": "#/components/responses/Forbidden"
-          },
-          "400": {
-            "$ref": "#/components/responses/BadRequest"
           }
         },
         "security": [
@@ -9410,9 +9168,6 @@
                 "example": "<прокси в {base}/hs/mcp/rpc>"
               }
             }
-          },
-          "400": {
-            "$ref": "#/components/responses/BadRequest"
           }
         },
         "security": [
@@ -9421,12 +9176,6 @@
           },
           {
             "ai1cToken": []
-          }
-        ],
-        "servers": [
-          {
-            "url": "http://localhost:9020",
-            "description": "OpenCode Gateway"
           }
         ]
       }
@@ -9486,11 +9235,42 @@
           {
             "ai1cToken": []
           }
+        ]
+      }
+    },
+    "/api/session/{id}/prompt|wait|message": {
+      "post": {
+        "tags": [
+          "OpenCode Gateway (:9020/:9025)"
         ],
-        "servers": [
+        "summary": "POST /api/session/{id}/prompt|wait|message",
+        "operationId": "post__api_session_id_prompt|wait|message",
+        "parameters": [
           {
-            "url": "http://localhost:9020",
-            "description": "OpenCode Gateway"
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Ответ",
+            "content": {
+              "text/plain": {
+                "example": "<прокси + обновление реестра>"
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "onecJwt": []
+          },
+          {
+            "ai1cToken": []
           }
         ]
       }
@@ -9547,11 +9327,32 @@
           {
             "ai1cToken": []
           }
+        ]
+      }
+    },
+    "/api/event": {
+      "get": {
+        "tags": [
+          "OpenCode Gateway (:9020/:9025)"
         ],
-        "servers": [
+        "summary": "GET /api/event",
+        "operationId": "get__api_event",
+        "responses": {
+          "200": {
+            "description": "Ответ",
+            "content": {
+              "text/plain": {
+                "example": "SSE поток событий"
+              }
+            }
+          }
+        },
+        "security": [
           {
-            "url": "http://localhost:9020",
-            "description": "OpenCode Gateway"
+            "onecJwt": []
+          },
+          {
+            "ai1cToken": []
           }
         ]
       }
@@ -9588,19 +9389,9 @@
             "description": "Ответ",
             "content": {
               "text/plain": {
-                "example": "<байты файла>",
-                "schema": {
-                  "type": "string",
-                  "format": "binary"
-                }
+                "example": "<байты файла>"
               }
             }
-          },
-          "500": {
-            "$ref": "#/components/responses/InternalError"
-          },
-          "401": {
-            "$ref": "#/components/responses/Unauthorized"
           }
         },
         "security": [
@@ -9609,12 +9400,6 @@
           },
           {
             "ai1cToken": []
-          }
-        ],
-        "servers": [
-          {
-            "url": "http://localhost:9020",
-            "description": "OpenCode Gateway"
           }
         ]
       }
@@ -9665,9 +9450,6 @@
                 "example": "<ok>"
               }
             }
-          },
-          "400": {
-            "$ref": "#/components/responses/BadRequest"
           }
         },
         "security": [
@@ -9676,12 +9458,6 @@
           },
           {
             "ai1cToken": []
-          }
-        ],
-        "servers": [
-          {
-            "url": "http://localhost:9020",
-            "description": "OpenCode Gateway"
           }
         ]
       }
@@ -9720,12 +9496,6 @@
                 "example": "<список файлов>"
               }
             }
-          },
-          "500": {
-            "$ref": "#/components/responses/InternalError"
-          },
-          "401": {
-            "$ref": "#/components/responses/Unauthorized"
           }
         },
         "security": [
@@ -9734,12 +9504,6 @@
           },
           {
             "ai1cToken": []
-          }
-        ],
-        "servers": [
-          {
-            "url": "http://localhost:9020",
-            "description": "OpenCode Gateway"
           }
         ]
       }
@@ -9779,9 +9543,6 @@
                 "example": "<ok>"
               }
             }
-          },
-          "400": {
-            "$ref": "#/components/responses/BadRequest"
           }
         },
         "security": [
@@ -9791,11 +9552,185 @@
           {
             "ai1cToken": []
           }
+        ]
+      }
+    },
+    "/api/admin/opencode/servers/{id}/projects": {
+      "get": {
+        "tags": [
+          "Маршруты из кода (не в api-map.json)"
         ],
-        "servers": [
+        "summary": "GET /api/admin/opencode/servers/{id}/projects",
+        "operationId": "get__api_admin_opencode_servers_id_projects",
+        "description": "Найден в коде: src/opencode/admin.rs",
+        "parameters": [
           {
-            "url": "http://localhost:9020",
-            "description": "OpenCode Gateway"
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Пустой ответ"
+          }
+        },
+        "security": [
+          {
+            "adminJwt": []
+          }
+        ]
+      }
+    },
+    "/api/admin/opencode/servers/{id}/projects/{project}/config": {
+      "get": {
+        "tags": [
+          "Маршруты из кода (не в api-map.json)"
+        ],
+        "summary": "GET /api/admin/opencode/servers/{id}/projects/{project}/config",
+        "operationId": "get__api_admin_opencode_servers_id_projects_project_config",
+        "description": "Найден в коде: src/opencode/admin.rs",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "project",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Пустой ответ"
+          }
+        },
+        "security": [
+          {
+            "adminJwt": []
+          }
+        ]
+      },
+      "put": {
+        "tags": [
+          "Маршруты из кода (не в api-map.json)"
+        ],
+        "summary": "PUT /api/admin/opencode/servers/{id}/projects/{project}/config",
+        "operationId": "put__api_admin_opencode_servers_id_projects_project_config",
+        "description": "Найден в коде: src/opencode/admin.rs",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "project",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Пустой ответ"
+          }
+        },
+        "security": [
+          {
+            "adminJwt": []
+          }
+        ]
+      }
+    },
+    "/api/admin/opencode/servers/{id}/projects/{project}/env-auth/install": {
+      "post": {
+        "tags": [
+          "Маршруты из кода (не в api-map.json)"
+        ],
+        "summary": "POST /api/admin/opencode/servers/{id}/projects/{project}/env-auth/install",
+        "operationId": "post__api_admin_opencode_servers_id_projects_project_env_auth_install",
+        "description": "Найден в коде: src/opencode/admin.rs",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "project",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Пустой ответ"
+          }
+        },
+        "security": [
+          {
+            "adminJwt": []
+          }
+        ]
+      }
+    },
+    "/api/admin/opencode/servers/{id}/projects/{project}/env-auth/uninstall": {
+      "post": {
+        "tags": [
+          "Маршруты из кода (не в api-map.json)"
+        ],
+        "summary": "POST /api/admin/opencode/servers/{id}/projects/{project}/env-auth/uninstall",
+        "operationId": "post__api_admin_opencode_servers_id_projects_project_env_auth_uninstall",
+        "description": "Найден в коде: src/opencode/admin.rs",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "project",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Пустой ответ"
+          }
+        },
+        "security": [
+          {
+            "adminJwt": []
           }
         ]
       }
@@ -9821,18 +9756,6 @@
         "responses": {
           "200": {
             "description": "Пустой ответ"
-          },
-          "401": {
-            "$ref": "#/components/responses/Unauthorized"
-          },
-          "403": {
-            "$ref": "#/components/responses/Forbidden"
-          },
-          "404": {
-            "$ref": "#/components/responses/NotFound"
-          },
-          "400": {
-            "$ref": "#/components/responses/BadRequest"
           }
         },
         "security": [
@@ -9863,18 +9786,6 @@
         "responses": {
           "200": {
             "description": "Пустой ответ"
-          },
-          "401": {
-            "$ref": "#/components/responses/Unauthorized"
-          },
-          "403": {
-            "$ref": "#/components/responses/Forbidden"
-          },
-          "404": {
-            "$ref": "#/components/responses/NotFound"
-          },
-          "400": {
-            "$ref": "#/components/responses/BadRequest"
           }
         },
         "security": [
@@ -9905,18 +9816,26 @@
         "responses": {
           "200": {
             "description": "Пустой ответ"
-          },
-          "401": {
-            "$ref": "#/components/responses/Unauthorized"
-          },
-          "403": {
-            "$ref": "#/components/responses/Forbidden"
-          },
-          "404": {
-            "$ref": "#/components/responses/NotFound"
-          },
-          "400": {
-            "$ref": "#/components/responses/BadRequest"
+          }
+        },
+        "security": [
+          {
+            "adminJwt": []
+          }
+        ]
+      }
+    },
+    "/api/docs": {
+      "get": {
+        "tags": [
+          "Маршруты из кода (не в api-map.json)"
+        ],
+        "summary": "GET /api/docs",
+        "operationId": "get__api_docs",
+        "description": "Найден в коде: src/api/mod.rs",
+        "responses": {
+          "200": {
+            "description": "Пустой ответ"
           }
         },
         "security": [
@@ -9947,9 +9866,6 @@
         "responses": {
           "200": {
             "description": "Пустой ответ"
-          },
-          "404": {
-            "$ref": "#/components/responses/NotFound"
           }
         },
         "security": [
@@ -9978,12 +9894,6 @@
         "responses": {
           "200": {
             "description": "Пустой ответ"
-          },
-          "404": {
-            "$ref": "#/components/responses/NotFound"
-          },
-          "400": {
-            "$ref": "#/components/responses/BadRequest"
           }
         },
         "security": [
@@ -9993,220 +9903,44 @@
         ]
       }
     },
-    "/api/session/{id}/prompt": {
-      "post": {
-        "tags": [
-          "OpenCode Gateway (:9020/:9025)"
-        ],
-        "summary": "POST /api/session/{id}/prompt",
-        "operationId": "post_api_session_id_prompt",
-        "parameters": [
-          {
-            "name": "id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Ответ",
-            "content": {
-              "text/plain": {
-                "example": "<прокси + обновление реестра>"
-              }
-            }
-          },
-          "404": {
-            "$ref": "#/components/responses/NotFound"
-          },
-          "400": {
-            "$ref": "#/components/responses/BadRequest"
-          }
-        },
-        "security": [
-          {
-            "onecJwt": []
-          },
-          {
-            "ai1cToken": []
-          }
-        ],
-        "servers": [
-          {
-            "url": "http://localhost:9020",
-            "description": "OpenCode Gateway"
-          }
-        ]
-      }
-    },
-    "/api/session/{id}/wait": {
-      "post": {
-        "tags": [
-          "OpenCode Gateway (:9020/:9025)"
-        ],
-        "summary": "POST /api/session/{id}/wait",
-        "operationId": "post_api_session_id_wait",
-        "parameters": [
-          {
-            "name": "id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Ответ",
-            "content": {
-              "text/plain": {
-                "example": "<прокси + обновление реестра>"
-              }
-            }
-          },
-          "404": {
-            "$ref": "#/components/responses/NotFound"
-          },
-          "400": {
-            "$ref": "#/components/responses/BadRequest"
-          }
-        },
-        "security": [
-          {
-            "onecJwt": []
-          },
-          {
-            "ai1cToken": []
-          }
-        ],
-        "servers": [
-          {
-            "url": "http://localhost:9020",
-            "description": "OpenCode Gateway"
-          }
-        ]
-      }
-    },
-    "/api/session/{id}/message": {
-      "post": {
-        "tags": [
-          "OpenCode Gateway (:9020/:9025)"
-        ],
-        "summary": "POST /api/session/{id}/message",
-        "operationId": "post_api_session_id_message",
-        "parameters": [
-          {
-            "name": "id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Ответ",
-            "content": {
-              "text/plain": {
-                "example": "<прокси + обновление реестра>"
-              }
-            }
-          },
-          "404": {
-            "$ref": "#/components/responses/NotFound"
-          },
-          "400": {
-            "$ref": "#/components/responses/BadRequest"
-          }
-        },
-        "security": [
-          {
-            "onecJwt": []
-          },
-          {
-            "ai1cToken": []
-          }
-        ],
-        "servers": [
-          {
-            "url": "http://localhost:9020",
-            "description": "OpenCode Gateway"
-          }
-        ]
-      }
-    },
-    "/api/docs": {
-      "get": {
-        "tags": [
-          "Documentation"
-        ],
-        "summary": "GET /api/docs",
-        "description": "HTML-страница Scalar API Reference",
-        "operationId": "get_api_docs",
-        "responses": {
-          "200": {
-            "description": "HTML-страница с рендерером OpenAPI",
-            "content": {
-              "text/html": {
-                "schema": {
-                  "type": "string"
-                }
-              }
-            }
-          }
-        },
-        "security": []
-      }
-    },
     "/api/openapi.json": {
       "get": {
         "tags": [
-          "Documentation"
+          "Маршруты из кода (не в api-map.json)"
         ],
         "summary": "GET /api/openapi.json",
-        "description": "Спецификация OpenAPI 3.1 (JSON)",
-        "operationId": "get_api_openapi_json",
+        "operationId": "get__api_openapi.json",
+        "description": "Найден в коде: src/api/mod.rs",
         "responses": {
           "200": {
-            "description": "OpenAPI спецификация в JSON",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object"
-                }
-              }
-            }
+            "description": "Пустой ответ"
           }
         },
-        "security": []
+        "security": [
+          {
+            "adminJwt": []
+          }
+        ]
       }
     },
     "/api/openapi.yaml": {
       "get": {
         "tags": [
-          "Documentation"
+          "Маршруты из кода (не в api-map.json)"
         ],
         "summary": "GET /api/openapi.yaml",
-        "description": "Спецификация OpenAPI 3.1 (YAML)",
-        "operationId": "get_api_openapi_yaml",
+        "operationId": "get__api_openapi.yaml",
+        "description": "Найден в коде: src/api/mod.rs",
         "responses": {
           "200": {
-            "description": "OpenAPI спецификация в YAML",
-            "content": {
-              "application/yaml": {
-                "schema": {
-                  "type": "string"
-                }
-              }
-            }
+            "description": "Пустой ответ"
           }
         },
-        "security": []
+        "security": [
+          {
+            "adminJwt": []
+          }
+        ]
       }
     }
   },
@@ -10216,6 +9950,12 @@
         "type": "http",
         "scheme": "bearer",
         "description": "JWT админки (логин/пароль, 12ч/7дн)"
+      },
+      "mcpApiToken": {
+        "type": "apiKey",
+        "in": "header",
+        "name": "Authorization",
+        "description": "API-токен для MCP-шлюза (при auth_required=1)"
       },
       "onecJwt": {
         "type": "http",
@@ -10227,280 +9967,9 @@
         "in": "header",
         "name": "X-AI1C-Token",
         "description": "Токен AI-1C приложения (OpenCode Gateway)"
-      },
-      "mcpBearer": {
-        "type": "http",
-        "scheme": "bearer",
-        "description": "API-токен для MCP-шлюза (при auth_required=1)"
       }
     },
-    "schemas": {
-      "ErrorResponse": {
-        "type": "object",
-        "properties": {
-          "error": {
-            "type": "string",
-            "description": "Сообщение об ошибке"
-          },
-          "code": {
-            "type": "string",
-            "description": "Код ошибки (опционально)"
-          }
-        },
-        "required": [
-          "error"
-        ]
-      },
-      "McpServer": {
-        "type": "object",
-        "properties": {
-          "id": {
-            "type": "integer",
-            "description": "ID сервера"
-          },
-          "name": {
-            "type": "string",
-            "description": "Имя сервера"
-          },
-          "url": {
-            "type": "string",
-            "format": "uri",
-            "description": "URL MCP-сервера"
-          },
-          "transport": {
-            "type": "string",
-            "enum": [
-              "stdio",
-              "http"
-            ],
-            "description": "Транспорт"
-          },
-          "enabled": {
-            "type": "boolean",
-            "description": "Включён ли сервер"
-          }
-        }
-      },
-      "Skill": {
-        "type": "object",
-        "properties": {
-          "id": {
-            "type": "integer"
-          },
-          "name": {
-            "type": "string"
-          },
-          "description": {
-            "type": "string"
-          },
-          "enabled": {
-            "type": "boolean"
-          }
-        }
-      },
-      "User": {
-        "type": "object",
-        "properties": {
-          "id": {
-            "type": "integer"
-          },
-          "login": {
-            "type": "string"
-          },
-          "role": {
-            "type": "string",
-            "enum": [
-              "admin",
-              "operator",
-              "viewer",
-              "prompter"
-            ]
-          },
-          "enabled": {
-            "type": "boolean"
-          }
-        }
-      },
-      "ConfigProfile": {
-        "type": "object",
-        "properties": {
-          "id": {
-            "type": "integer"
-          },
-          "name": {
-            "type": "string"
-          },
-          "description": {
-            "type": "string"
-          }
-        }
-      },
-      "AppRelease": {
-        "type": "object",
-        "properties": {
-          "id": {
-            "type": "integer"
-          },
-          "version": {
-            "type": "string"
-          },
-          "platform": {
-            "type": "string"
-          },
-          "filename": {
-            "type": "string"
-          }
-        }
-      },
-      "BugReport": {
-        "type": "object",
-        "properties": {
-          "id": {
-            "type": "integer"
-          },
-          "title": {
-            "type": "string"
-          },
-          "description": {
-            "type": "string"
-          },
-          "status": {
-            "type": "string"
-          }
-        }
-      },
-      "OpenCodeServer": {
-        "type": "object",
-        "properties": {
-          "id": {
-            "type": "string"
-          },
-          "name": {
-            "type": "string"
-          },
-          "title": {
-            "type": "string"
-          },
-          "url": {
-            "type": "string",
-            "format": "uri"
-          },
-          "enabled": {
-            "type": "boolean"
-          }
-        }
-      },
-      "BasePublished": {
-        "type": "object",
-        "properties": {
-          "name": {
-            "type": "string"
-          },
-          "title": {
-            "type": "string"
-          },
-          "url": {
-            "type": "string",
-            "format": "uri"
-          },
-          "enabled": {
-            "type": "boolean"
-          }
-        }
-      }
-    },
-    "responses": {
-      "BadRequest": {
-        "description": "Некорректный запрос",
-        "content": {
-          "application/json": {
-            "schema": {
-              "$ref": "#/components/schemas/ErrorResponse"
-            },
-            "example": {
-              "error": "Invalid request parameters"
-            }
-          }
-        }
-      },
-      "Unauthorized": {
-        "description": "Не авторизован",
-        "content": {
-          "application/json": {
-            "schema": {
-              "$ref": "#/components/schemas/ErrorResponse"
-            },
-            "example": {
-              "error": "Authentication required"
-            }
-          }
-        }
-      },
-      "Forbidden": {
-        "description": "Доступ запрещён",
-        "content": {
-          "application/json": {
-            "schema": {
-              "$ref": "#/components/schemas/ErrorResponse"
-            },
-            "example": {
-              "error": "Access denied"
-            }
-          }
-        }
-      },
-      "NotFound": {
-        "description": "Не найдено",
-        "content": {
-          "application/json": {
-            "schema": {
-              "$ref": "#/components/schemas/ErrorResponse"
-            },
-            "example": {
-              "error": "Resource not found"
-            }
-          }
-        }
-      },
-      "Conflict": {
-        "description": "Конфликт",
-        "content": {
-          "application/json": {
-            "schema": {
-              "$ref": "#/components/schemas/ErrorResponse"
-            },
-            "example": {
-              "error": "Resource already exists"
-            }
-          }
-        }
-      },
-      "TooManyRequests": {
-        "description": "Слишком много запросов",
-        "content": {
-          "application/json": {
-            "schema": {
-              "$ref": "#/components/schemas/ErrorResponse"
-            },
-            "example": {
-              "error": "Rate limit exceeded"
-            }
-          }
-        }
-      },
-      "InternalError": {
-        "description": "Внутренняя ошибка сервера",
-        "content": {
-          "application/json": {
-            "schema": {
-              "$ref": "#/components/schemas/ErrorResponse"
-            },
-            "example": {
-              "error": "Internal server error"
-            }
-          }
-        }
-      }
-    }
+    "schemas": {},
+    "responses": {}
   }
 }
