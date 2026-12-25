@@ -1036,7 +1036,7 @@ pub async fn config_get(
     let content = std::fs::read_to_string(&path)
         .map_err(|e| AppError::msg(e.to_string()).into_response())?;
     // Валидация JSONC: убрать комментарии и хвостовые запятые → serde_json.
-    let stripped = strip_jsonc(&content);
+    let stripped = strip_jsonc(&content).map_err(|e| AppError::msg(e).into_response())?;
     match serde_json::from_str::<Value>(&stripped) {
         Ok(mut cfg) => {
             // Нормализуем: если providers есть, но models[] — не массив, удаляем.
@@ -1059,7 +1059,7 @@ pub async fn config_get(
 
 /// Минимальная очистка JSONC: строки сохраняются, `//` и `/* */` вне строк
 /// вырезаются, хвостовые запятые перед `}`/`]` — тоже.
-fn strip_jsonc(text: &str) -> String {
+fn strip_jsonc(text: &str) -> Result<String, String> {
     let mut out = String::with_capacity(text.len());
     let chars: Vec<char> = text.chars().collect();
     let mut i = 0;
@@ -1088,10 +1088,18 @@ fn strip_jsonc(text: &str) -> String {
             }
         } else if c == '/' && i + 1 < chars.len() && chars[i + 1] == '*' {
             i += 2;
-            while i + 1 < chars.len() && !(chars[i] == '*' && chars[i + 1] == '/') {
+            let mut closed = false;
+            while i + 1 < chars.len() {
+                if chars[i] == '*' && chars[i + 1] == '/' {
+                    i += 2;
+                    closed = true;
+                    break;
+                }
                 i += 1;
             }
-            i += 2;
+            if !closed {
+                return Err("незакрытый комментарий /* */".to_string());
+            }
         } else if c == ',' {
             // Хвостовая запятая: дальше только пробелы до } или ].
             let rest = &chars[i + 1..];
@@ -1107,7 +1115,7 @@ fn strip_jsonc(text: &str) -> String {
             i += 1;
         }
     }
-    out
+    Ok(out)
 }
 
 #[derive(Debug, Deserialize)]
@@ -1122,7 +1130,7 @@ pub async fn config_put(
     Json(body): Json<ConfigBody>,
 ) -> Result<Json<Value>, axum::response::Response> {
     use axum::response::IntoResponse;
-    let stripped = strip_jsonc(&body.content);
+    let stripped = strip_jsonc(&body.content).map_err(|e| BadRequest(format!("некорректный JSON: {e}")).into_response())?;
     if let Err(e) = serde_json::from_str::<Value>(&stripped) {
         return Err(BadRequest(format!("некорректный JSON: {e}")).into_response());
     }
@@ -1303,7 +1311,7 @@ pub async fn config_models_get(
     };
     let path = config_file(Path::new(&row.config_dir));
     let content = std::fs::read_to_string(&path).unwrap_or_default();
-    let cfg: Value = serde_json::from_str(&strip_jsonc(&content)).unwrap_or_else(|_| json!({}));
+    let cfg: Value = strip_jsonc(&content).ok().and_then(|s| serde_json::from_str(&s).ok()).unwrap_or_else(|| json!({}));
 
     // Список моделей — только из providers (models[] не храним и не читаем).
     let mut names: Vec<String> = Vec::new();
@@ -2433,7 +2441,7 @@ fn project_config_path(dir: &Path) -> PathBuf {
 /// Разбор JSONC-конфига проекта (с комментариями/хвостовыми запятыми).
 /// Требует корневой объект: битые файлы (два корневых объекта и т.п.) — ошибка.
 fn parse_project_config(text: &str) -> Result<Value, String> {
-    let stripped = strip_jsonc(text);
+    let stripped = strip_jsonc(text)?;
     let v: Value = serde_json::from_str(&stripped).map_err(|e| e.to_string())?;
     if !v.is_object() {
         return Err("ожидается JSON-объект".into());
@@ -2906,9 +2914,9 @@ pub async fn env_auth_install(
         entry.insert("package".into(), json!(ENV_AUTH_PACKAGE));
         let options = ensure_object_mut(entry, "options", "plugins[].options")
             .map_err(|e| BadRequest(e).into_response())?;
-        options.entry("envFile".to_string()).or_insert(json!(".env"));
-        options.entry("onMissing".to_string()).or_insert(json!("disable"));
-        options.entry("watch".to_string()).or_insert(json!(true));
+        options.insert("envFile".to_string(), json!(".env"));
+        options.insert("onMissing".to_string(), json!("disable"));
+        options.insert("watch".to_string(), json!(true));
         let pservers = ensure_object_mut(options, "servers", "plugins[].options.servers")
             .map_err(|e| BadRequest(e).into_response())?;
         for name in &target_names {
@@ -3017,12 +3025,15 @@ pub async fn env_auth_uninstall(
             return Err(BadRequest(format!("opencode.jsonc проекта содержит ошибку: {e}")).into_response())
         }
     };
-    let (removed, empty_plugins) = match cfg.get_mut("plugins").and_then(|v| v.as_array_mut()) {
-        Some(arr) => {
-            let before = arr.len();
-            arr.retain(|e| e.get("package").and_then(|v| v.as_str()) != Some(ENV_AUTH_PACKAGE));
-            (before != arr.len(), arr.is_empty())
-        }
+    let (removed, empty_plugins) = match cfg.get_mut("plugins") {
+        Some(v) => match v.as_array_mut() {
+            Some(arr) => {
+                let before = arr.len();
+                arr.retain(|e| e.get("package").and_then(|v| v.as_str()) != Some(ENV_AUTH_PACKAGE));
+                (before != arr.len(), arr.is_empty())
+            }
+            None => return Err(BadRequest("plugins: ожидается JSON-массив".into()).into_response()),
+        },
         None => (false, false),
     };
     if !removed {

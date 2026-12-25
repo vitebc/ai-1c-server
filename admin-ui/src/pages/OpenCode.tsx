@@ -1247,6 +1247,9 @@ function ProjectsTab({ server }: { server: OpencodeServer }) {
       {data && !data.plugin_files && (
         <div className="mb-3"><Alert tone="amber">{t.opencode.projectsPluginFilesMissing}</Alert></div>
       )}
+      {data && data.plugin_files && (
+        <div className="mb-3"><Alert tone="green">Файлы mcp-env-auth в config_dir на месте</Alert></div>
+      )}
 
       {listLoading && !data ? (
         <div className="text-sm text-slate-400 py-8 text-center">{t.common.loading}</div>
