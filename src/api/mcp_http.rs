@@ -9,6 +9,7 @@
 //! Stateless: every POST is answered inline; `notifications/*` get `202`.
 //! `initialize` is answered locally (sessions are already initialized at startup).
 
+use std::collections::HashMap;
 use std::convert::Infallible;
 use std::sync::Arc;
 
@@ -211,7 +212,7 @@ async fn handle_rpc(
                 Some(sid) => proxy_call(state, &sid, id.clone(), body, request_headers).await,
                 None => err_body(id.clone(), -32002, format!("MCP server '{key}' not found")),
             },
-            Target::Aggregated => aggregated_list(state, id.clone()).await,
+            Target::Aggregated => aggregated_list(state, id.clone(), request_headers).await,
         },
         "tools/call" => match &target {
             Target::One(key) => match resolve_id(state, key).await {
@@ -311,8 +312,19 @@ pub fn tool_prefix(name: &str) -> String {
     s
 }
 
-async fn aggregated_list(state: &Arc<AppState>, id: Value) -> Value {
+async fn aggregated_list(
+    state: &Arc<AppState>,
+    id: Value,
+    request_headers: &HeaderMap,
+) -> Value {
     let mut tools = Vec::new();
+
+    // Extract auth headers to forward.
+    let mut extra_headers = HashMap::new();
+    if let Some(auth) = request_headers.get("authorization").and_then(|v| v.to_str().ok()) {
+        extra_headers.insert("Authorization".to_string(), auth.to_string());
+    }
+
     for (sid, name) in enabled_servers(state).await {
         // Self-heal: сессия могла умереть (краш, замена бинарника) —
         // перезапускаем из конфига БД и пробуем ещё раз. Без этого клиент
@@ -321,7 +333,7 @@ async fn aggregated_list(state: &Arc<AppState>, id: Value) -> Value {
             let _ = state.mcp.restart_if_dead(&state.db, &sid).await;
         }
         let prefix = tool_prefix(&name);
-        match state.mcp.list_tools(&sid).await {
+        match state.mcp.list_tools_with_headers(&sid, &extra_headers).await {
             Ok(list) => {
                 for mut t in list {
                     if let Some(obj) = t.as_object_mut() {

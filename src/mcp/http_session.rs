@@ -7,26 +7,35 @@
 //! are fire-and-forget (HTTP 202 with an empty body is fine).
 //! For `http`/`sse` transports the `env` JSON map (`{"Header": "value"}`)
 //! is sent as extra HTTP headers.
+//!
+//! When a request carries its own `Authorization` header, the session is
+//! isolated per token: each distinct token gets its own upstream MCP session
+//! (own `mcp-session-id`, own initialize state). This matters for stateful
+//! servers like taskpad that bind `mcp-session-id` to a specific user.
 
 use std::collections::HashMap;
 use std::sync::Arc;
 use std::time::Duration;
-use tokio::sync::Mutex;
+use tokio::sync::{Mutex, RwLock};
 
 use super::config::McpServerConfig;
 use super::protocol::{JsonRpcRequest, JsonRpcResponse};
 
-pub struct HttpMcpSession {
-    pub id: String,
-    url: String,
-    client: reqwest::Client,
-    headers: HashMap<String, String>,
-    /// Streamable HTTP session id (response header `mcp-session-id`): some
-    /// servers (e.g. code-index-mcp) reject non-initialize requests on a
-    /// connection without it. Empty = server is stateless, don't send the header.
+/// Per-auth state: own session id, initialize guard and request counter.
+struct AuthSession {
     session_id: Arc<Mutex<Option<String>>>,
     next_id: Arc<Mutex<u64>>,
     initialized: InitializeOnce,
+}
+
+impl AuthSession {
+    fn new() -> Self {
+        Self {
+            session_id: Arc::new(Mutex::new(None)),
+            next_id: Arc::new(Mutex::new(1)),
+            initialized: InitializeOnce::new(),
+        }
+    }
 }
 
 /// Shared initialize-once guard: several concurrent callers (aggregated
@@ -46,6 +55,17 @@ impl InitializeOnce {
     }
 }
 
+pub struct HttpMcpSession {
+    pub id: String,
+    url: String,
+    client: reqwest::Client,
+    /// Static headers from config `env` (fallback when request has no Authorization).
+    static_headers: HashMap<String, String>,
+    /// Per-auth session pool. Key = SHA-256 hex of the incoming Authorization
+    /// header value; "" for requests without Authorization (uses static headers).
+    sessions: RwLock<HashMap<String, Arc<AuthSession>>>,
+}
+
 impl HttpMcpSession {
     pub async fn start(config: &McpServerConfig) -> Result<Self, Box<dyn std::error::Error + Send + Sync>> {
         let url = config
@@ -53,10 +73,10 @@ impl HttpMcpSession {
             .as_deref()
             .filter(|s| !s.trim().is_empty())
             .ok_or("mcp.url is required for http/sse transport")?;
-        let mut headers = HashMap::new();
+        let mut static_headers = HashMap::new();
         if let Some(env_json) = config.env.as_deref().filter(|s| !s.trim().is_empty()) {
             if let Ok(map) = serde_json::from_str::<HashMap<String, String>>(env_json) {
-                headers = map;
+                static_headers = map;
             }
         }
         let session = Self {
@@ -69,30 +89,44 @@ impl HttpMcpSession {
                 .connect_timeout(Duration::from_secs(10))
                 .read_timeout(Duration::from_secs(90))
                 .build()?,
-            headers,
-            session_id: Arc::new(Mutex::new(None)),
-            next_id: Arc::new(Mutex::new(1)),
-            initialized: InitializeOnce::new(),
+            static_headers,
+            sessions: RwLock::new(HashMap::new()),
         };
         Ok(session)
     }
 
+    /// Get or create the per-auth session for this request.
+    async fn get_auth_session(&self, extra_headers: &HashMap<String, String>) -> Arc<AuthSession> {
+        let key = auth_key(extra_headers);
+        // Fast path: already exists.
+        if let Some(s) = self.sessions.read().await.get(&key) {
+            return s.clone();
+        }
+        // Slow path: create under write lock.
+        let mut map = self.sessions.write().await;
+        map.entry(key)
+            .or_insert_with(|| Arc::new(AuthSession::new()))
+            .clone()
+    }
+
     /// First call performs `initialize` + `notifications/initialized`;
-    /// concurrent callers on the same session wait for it instead of racing.
-    pub async fn ensure_initialized(&self) -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
-        if self.initialized.done.load(std::sync::atomic::Ordering::Relaxed) {
+    /// concurrent callers on the same auth session wait instead of racing.
+    async fn ensure_initialized(
+        &self,
+        auth_session: &AuthSession,
+        extra_headers: &HashMap<String, String>,
+    ) -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
+        if auth_session.initialized.done.load(std::sync::atomic::Ordering::Relaxed) {
             return Ok(());
         }
-        let _guard = self.initialized.lock.lock().await;
-        if self.initialized.done.load(std::sync::atomic::Ordering::Relaxed) {
+        let _guard = auth_session.initialized.lock.lock().await;
+        if auth_session.initialized.done.load(std::sync::atomic::Ordering::Relaxed) {
             return Ok(()); // somebody else finished while we waited
         }
-        // `call_inner` directly: initialize is the only request that must not
-        // pass through ensure_initialized (it IS the initialization), so there
-        // is no call -> ensure -> call cycle.
-        match self.do_initialize().await {
+        match self.do_initialize(auth_session, extra_headers).await {
             Ok(()) => {
-                self.initialized
+                auth_session
+                    .initialized
                     .done
                     .store(true, std::sync::atomic::Ordering::Relaxed);
                 Ok(())
@@ -101,8 +135,12 @@ impl HttpMcpSession {
         }
     }
 
-    async fn do_initialize(&self) -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
-        let req = JsonRpcRequest::new(
+    async fn do_initialize(
+        &self,
+        auth_session: &AuthSession,
+        extra_headers: &HashMap<String, String>,
+    ) -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
+        let mut req = JsonRpcRequest::new(
             "initialize",
             serde_json::json!({
                 "protocolVersion": "2024-11-05",
@@ -110,34 +148,40 @@ impl HttpMcpSession {
                 "clientInfo": { "name": "ai-1c-server", "version": "0.1.0" }
             }),
         );
+        // Forward auth headers to the initialize request too.
+        for (k, v) in extra_headers {
+            req = req.with_header(k.clone(), v.clone());
+        }
         // call_inner: initialize must not re-enter ensure_initialized (cycle).
-        self.call_inner(req).await?;
+        self.call_inner(auth_session, req).await?;
         // Notification: no id, server answers 202/empty — ignore the outcome.
         let notif = serde_json::json!({
             "jsonrpc": "2.0",
             "method": "notifications/initialized"
         });
-        let _ = self.post(&notif).await;
+        let _ = self.post(auth_session, &notif, extra_headers).await;
         Ok(())
     }
 
     pub async fn call(
         &self,
-        mut request: JsonRpcRequest,
+        request: JsonRpcRequest,
     ) -> Result<JsonRpcResponse, Box<dyn std::error::Error + Send + Sync>> {
+        let extra_headers = request.headers.clone();
+        let auth_session = self.get_auth_session(&extra_headers).await;
         // Thin wrapper: guarantees one-shot initialize before the real work.
-        // Kept separate from `call_inner` so the async recursion stays finite
-        // (ensure_initialized -> do_initialize -> call -> ... -> post).
-        self.ensure_initialized().await?;
-        self.call_inner(request).await
+        self.ensure_initialized(&auth_session, &extra_headers).await?;
+        self.call_inner(&auth_session, request).await
     }
 
     async fn call_inner(
         &self,
+        auth_session: &AuthSession,
         mut request: JsonRpcRequest,
     ) -> Result<JsonRpcResponse, Box<dyn std::error::Error + Send + Sync>> {
+        let extra_headers = request.headers.clone();
         let req_id = {
-            let mut n = self.next_id.lock().await;
+            let mut n = auth_session.next_id.lock().await;
             let id = *n;
             *n += 1;
             id
@@ -146,17 +190,14 @@ impl HttpMcpSession {
         let body = serde_json::to_value(&request)?;
         let target = serde_json::json!(req_id);
 
-        // Извлекаем заголовки из запроса для проброса.
-        let extra_headers = request.headers.clone();
-
         // The session id must be known before the first non-initialize call,
         // but initialize itself is what provides it — so post() captures it.
-        let value = match self.post_with_headers(&body, &extra_headers).await {
+        let value = match self.post(auth_session, &body, &extra_headers).await {
             Ok(v) => v,
             Err(e) if session_not_found(&e.to_string()) => {
-                *self.session_id.lock().await = None;
-                Box::pin(self.ensure_initialized()).await?;
-                return match self.post_with_headers(&body, &extra_headers).await {
+                *auth_session.session_id.lock().await = None;
+                Box::pin(self.ensure_initialized(auth_session, &extra_headers)).await?;
+                return match self.post(auth_session, &body, &extra_headers).await {
                     Ok(v2) => Ok(serde_json::from_value::<JsonRpcResponse>(v2)?),
                     Err(_) => Err(e),
                 };
@@ -174,73 +215,9 @@ impl HttpMcpSession {
     /// Returns `Null` for empty (202 notification ack).
     async fn post(
         &self,
+        auth_session: &AuthSession,
         body: &serde_json::Value,
-    ) -> Result<serde_json::Value, Box<dyn std::error::Error + Send + Sync>> {
-        let mut req = self
-            .client
-            .post(&self.url)
-            .header("Content-Type", "application/json")
-            .header("Accept", "application/json, text/event-stream")
-            .json(body);
-        for (k, v) in &self.headers {
-            req = req.header(k.as_str(), v.as_str());
-        }
-        if let Some(sid) = self.session_id.lock().await.clone() {
-            req = req.header("mcp-session-id", sid);
-        }
-        let resp = req.send().await?;
-        // Streamable HTTP servers may open a session on `initialize`: remember
-        // the id and echo it back on every subsequent request.
-        if let Some(sid) = resp.headers().get("mcp-session-id").and_then(|v| v.to_str().ok()) {
-            if !sid.is_empty() {
-                *self.session_id.lock().await = Some(sid.to_string());
-            }
-        }
-        if !resp.status().is_success() {
-            let code = resp.status();
-            let text = resp.text().await.unwrap_or_default();
-            let head = text.chars().take(300).collect::<String>();
-            return Err(format!("MCP HTTP {} -> {code}: {head}", self.url).into());
-        }
-        let text = resp.text().await.unwrap_or_default();
-        if text.trim().is_empty() {
-            return Ok(serde_json::Value::Null);
-        }
-        // SSE framing: collect `data:` payloads, prefer the one matching our id.
-        if text.contains("data:") {
-            let want_id = body.get("id").cloned();
-            let mut fallback: Option<serde_json::Value> = None;
-            for line in text.lines() {
-                let payload = line.strip_prefix("data:").map(str::trim).unwrap_or("");
-                if payload.is_empty() || payload == "[DONE]" {
-                    continue;
-                }
-                if let Ok(v) = serde_json::from_str::<serde_json::Value>(payload) {
-                    if let Some(w) = &want_id {
-                        if v.get("id").map_or(false, |id| id == w) {
-                            return Ok(v);
-                        }
-                    }
-                    if fallback.is_none() && (v.get("result").is_some() || v.get("error").is_some())
-                    {
-                        fallback = Some(v);
-                    }
-                }
-            }
-            if let Some(v) = fallback {
-                return Ok(v);
-            }
-            return Err(format!("MCP HTTP: unparseable SSE response from {}", self.url).into());
-        }
-        Ok(serde_json::from_str(&text)?)
-    }
-
-    /// POST one JSON-RPC message with additional headers (for auth forwarding).
-    /// Returns `Null` for empty (202 notification ack).
-    async fn post_with_headers(
-        &self,
-        body: &serde_json::Value,
-        extra_headers: &std::collections::HashMap<String, String>,
+        extra_headers: &HashMap<String, String>,
     ) -> Result<serde_json::Value, Box<dyn std::error::Error + Send + Sync>> {
         let mut req = self
             .client
@@ -249,17 +226,16 @@ impl HttpMcpSession {
             .header("Accept", "application/json, text/event-stream")
             .json(body);
 
-        // Статические заголовки из конфигурации.
-        for (k, v) in &self.headers {
-            req = req.header(k.as_str(), v.as_str());
-        }
-
-        // Динамические заголовки из запроса (например, Authorization).
+        // Merge: static headers first, then extra (request) headers override them.
+        let mut merged = self.static_headers.clone();
         for (k, v) in extra_headers {
+            merged.insert(k.clone(), v.clone());
+        }
+        for (k, v) in &merged {
             req = req.header(k.as_str(), v.as_str());
         }
 
-        if let Some(sid) = self.session_id.lock().await.clone() {
+        if let Some(sid) = auth_session.session_id.lock().await.clone() {
             req = req.header("mcp-session-id", sid);
         }
 
@@ -268,7 +244,7 @@ impl HttpMcpSession {
         // the id and echo it back on every subsequent request.
         if let Some(sid) = resp.headers().get("mcp-session-id").and_then(|v| v.to_str().ok()) {
             if !sid.is_empty() {
-                *self.session_id.lock().await = Some(sid.to_string());
+                *auth_session.session_id.lock().await = Some(sid.to_string());
             }
         }
         if !resp.status().is_success() {
@@ -311,6 +287,26 @@ impl HttpMcpSession {
     }
 }
 
+/// Compute a stable session-pool key from the Authorization header.
+/// Returns "" (empty string) when no Authorization is present — that means
+/// "use static headers only".
+fn auth_key(headers: &HashMap<String, String>) -> String {
+    // Find Authorization case-insensitively.
+    let auth_value = headers
+        .iter()
+        .find(|(k, _)| k.eq_ignore_ascii_case("authorization"))
+        .map(|(_, v)| v.as_str());
+
+    match auth_value {
+        Some(v) => {
+            use sha2::{Digest, Sha256};
+            let mut hasher = Sha256::new();
+            hasher.update(v.as_bytes());
+            hex::encode(hasher.finalize())
+        }
+        None => String::new(),
+    }
+}
 
 fn session_not_found(err: &str) -> bool {
     let lower = err.to_lowercase();

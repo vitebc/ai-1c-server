@@ -167,6 +167,24 @@ impl McpManager {
             .unwrap_or_default())
     }
 
+    /// Ask a running session for its tool list, forwarding auth headers.
+    pub async fn list_tools_with_headers(
+        &self,
+        server_id: &str,
+        extra_headers: &HashMap<String, String>,
+    ) -> Result<Vec<serde_json::Value>, McpError> {
+        let mut req = JsonRpcRequest::new("tools/list", serde_json::json!({}));
+        for (k, v) in extra_headers {
+            req = req.with_header(k.clone(), v.clone());
+        }
+        let resp = self.call(server_id, req).await?;
+        Ok(resp
+            .result
+            .and_then(|r| r.get("tools").cloned())
+            .and_then(|t| t.as_array().cloned())
+            .unwrap_or_default())
+    }
+
     /// Call a single tool on a running session, return the raw `result`.
     pub async fn call_tool(
         &self,
