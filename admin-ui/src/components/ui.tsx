@@ -51,7 +51,7 @@ export function Btn({ variant = 'outline', className = '', ...props }: React.But
   return <button {...props} className={`${base} ${styles[variant]} ${className}`} />;
 }
 
-export function IconBtn({ title, onClick, className = '', children }: { title: string; onClick?: () => void; className?: string; children: ReactNode }) {
+export function IconBtn({ title, onClick, className = '', children }: { title: string; onClick?: (e: React.MouseEvent) => void; className?: string; children: ReactNode }) {
   return (
     <button title={title} onClick={onClick}
       className={`p-1.5 rounded-lg text-slate-400 transition-colors hover:bg-slate-100 hover:text-slate-700 dark:hover:bg-slate-800 dark:hover:text-slate-200 cursor-pointer ${className}`}>

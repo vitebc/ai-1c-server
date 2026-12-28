@@ -4,7 +4,7 @@ import { api } from '../api/client';
 import type { Me, OcSessionsData, OcSessionDetail, OcGroupAgg } from '../types';
 import { t } from '../i18n';
 import { errText } from '../errors';
-import { PageHeader, Card, CardBody, CardTitle, Badge, Btn, Select, TableShell, Th, Td, Row, Modal, Alert, monoCls } from '../components/ui';
+import { PageHeader, Card, CardBody, CardTitle, Badge, Btn, IconBtn, Select, TableShell, Th, Td, Row, Modal, Alert, monoCls } from '../components/ui';
 import { SessionDialogModal, fmtTs } from '../components/SessionDialogModal';
 
 const PAGE_SIZE = 50;
@@ -419,9 +419,9 @@ export default function Stats(_props: { me: Me | null }) {
                   </Td>
                   <Td>{outcomeBadge(r.outcome)}</Td>
                   <Td className="text-right">
-                    <Btn variant="outline" className="!px-2 !py-1 !text-xs" onClick={e => { e.stopPropagation(); setDialog({ serverId: r.server_id, session: { id: r.id, title: r.title, user: r.user } }); }}>
-                      <MessageSquare size={13} /> {t.stats.ocOpenDialog}
-                    </Btn>
+                    <IconBtn title={t.stats.ocOpenDialog} onClick={e => { e.stopPropagation(); setDialog({ serverId: r.server_id, session: { id: r.id, title: r.title, user: r.user } }); }}>
+                      <MessageSquare size={15} />
+                    </IconBtn>
                   </Td>
                 </Row>
               );
