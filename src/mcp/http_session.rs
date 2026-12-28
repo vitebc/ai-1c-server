@@ -330,4 +330,7 @@ fn session_not_found(err: &str) -> bool {
         // 422 "Unexpected message, expect initialize request" — bsl-indexer serve
         // отвечает так, когда получает запрос с неактуальным session id.
         || (err.contains("422") && lower.contains("expect initialize"))
+        // 400 "Server not initialized" — taskpad/MCP SDK сбрасывает сессию после
+        // рестарта сервера; агрегатор должен переподключиться с initialize.
+        || (err.contains("400") && lower.contains("not initialized"))
 }
