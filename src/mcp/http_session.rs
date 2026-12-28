@@ -100,13 +100,17 @@ impl HttpMcpSession {
         let key = auth_key(extra_headers);
         // Fast path: already exists.
         if let Some(s) = self.sessions.read().await.get(&key) {
+            tracing::trace!("MCP HTTP '{}': reusing auth session, key={}", self.id, &key[..8]);
             return s.clone();
         }
         // Slow path: create under write lock.
         let mut map = self.sessions.write().await;
-        map.entry(key)
-            .or_insert_with(|| Arc::new(AuthSession::new()))
-            .clone()
+        let is_new = !map.contains_key(&key);
+        let session = map.entry(key.clone()).or_insert_with(|| Arc::new(AuthSession::new())).clone();
+        if is_new {
+            tracing::debug!("MCP HTTP '{}': new auth session created, key={}, pool_size={}", self.id, &key[..8], map.len());
+        }
+        session
     }
 
     /// First call performs `initialize` + `notifications/initialized`;
@@ -140,6 +144,7 @@ impl HttpMcpSession {
         auth_session: &AuthSession,
         extra_headers: &HashMap<String, String>,
     ) -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
+        tracing::debug!("MCP HTTP '{}': initializing new session", self.id);
         let mut req = JsonRpcRequest::new(
             "initialize",
             serde_json::json!({
@@ -235,9 +240,18 @@ impl HttpMcpSession {
             req = req.header(k.as_str(), v.as_str());
         }
 
-        if let Some(sid) = auth_session.session_id.lock().await.clone() {
+        let session_id = auth_session.session_id.lock().await.clone();
+        if let Some(sid) = &session_id {
             req = req.header("mcp-session-id", sid);
         }
+
+        tracing::debug!(
+            "MCP HTTP '{}': POST {} with {} headers, session_id={:?}",
+            self.id,
+            self.url,
+            merged.len(),
+            session_id.as_deref().map(|s| &s[..8.min(s.len())])
+        );
 
         let resp = req.send().await?;
         // Streamable HTTP servers may open a session on `initialize`: remember
@@ -251,6 +265,7 @@ impl HttpMcpSession {
             let code = resp.status();
             let text = resp.text().await.unwrap_or_default();
             let head = text.chars().take(300).collect::<String>();
+            tracing::warn!("MCP HTTP '{}': {} -> {}: {}", self.id, self.url, code, head);
             return Err(format!("MCP HTTP {} -> {code}: {head}", self.url).into());
         }
         let text = resp.text().await.unwrap_or_default();
