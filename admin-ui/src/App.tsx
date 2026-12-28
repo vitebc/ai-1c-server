@@ -108,7 +108,7 @@ function Shell() {
 
   const visibleNav = nav.filter(n => canSee(me, n.section));
   const location = useLocation();
-  const isWide = location.pathname.startsWith('/opencode');
+  const isWide = location.pathname.startsWith('/opencode') || location.pathname === '/stats';
 
   return (
     <div className="flex h-dvh bg-slate-100 text-slate-900 dark:bg-slate-950 dark:text-slate-100">
