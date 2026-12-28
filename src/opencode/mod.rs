@@ -10,6 +10,7 @@
 pub mod admin;
 pub mod fs;
 pub mod gateway;
+pub mod stats;
 
 use std::path::PathBuf;
 use std::sync::Arc;

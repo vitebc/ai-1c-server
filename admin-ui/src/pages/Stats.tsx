@@ -1,846 +1,449 @@
-import { Fragment, useCallback, useEffect, useState } from 'react';
-import { BarChart3, Users, Database, Bot, Clock, Zap, RefreshCw, X, AlertTriangle, ChevronDown, ChevronRight, Terminal, MessageSquare, Wrench } from 'lucide-react';
-import Markdown from 'react-markdown';
+import { useCallback, useEffect, useState } from 'react';
+import { BarChart3, Users, Zap, RefreshCw, Terminal, Bot, Database, MessageSquare, ChevronDown, ChevronRight } from 'lucide-react';
 import { api } from '../api/client';
-import type { Me, StatsRequest, StatsSummary, ChatSessionItem, ChatSessionDetail, AgentRoundStep, OpencodeStatsData, SessionStats } from '../types';
+import type { Me, OcSessionsData, OcSessionDetail, OcGroupAgg } from '../types';
 import { t } from '../i18n';
-import { PageHeader, Card, CardBody, CardTitle, Badge, Btn, Select, Segmented, IconBtn } from '../components/ui';
+import { errText } from '../errors';
+import { PageHeader, Card, CardBody, CardTitle, Badge, Btn, Select, TableShell, Th, Td, Row, Modal, Alert, monoCls } from '../components/ui';
+import { SessionDialogModal, fmtTs } from '../components/SessionDialogModal';
 
-type ViewTab = 'requests' | 'dialogs' | 'opencode';
-
-function DialogsView({ fUser, fBase, fAgent }: { fUser: string; fBase: string; fAgent: string }) {
-  const [items, setItems] = useState<ChatSessionItem[]>([]);
-  const [total, setTotal] = useState(0);
-  const [page, setPage] = useState(0);
-  const pageSize = 50;
-  const [loading, setLoading] = useState(false);
-  const [detail, setDetail] = useState<ChatSessionDetail | null>(null);
-  // Трасс раундов сессии (agent_rounds): пусто для старых запросов.
-  const [rounds, setRounds] = useState<AgentRoundStep[] | null>(null);
-  const [expanded, setExpanded] = useState<Set<number>>(new Set());
-  // Детальная статистика сессии
-  const [stats, setStats] = useState<SessionStats | null>(null);
-
-  const load = useCallback(async () => {
-    setLoading(true);
-    try {
-      const params: Record<string, string> = { limit: String(pageSize), offset: String(page * pageSize) };
-      if (fUser) params.user_id = fUser;
-      if (fBase) params.base_name = fBase;
-      if (fAgent) params.agent = fAgent;
-      const r = await api.getSessions(params);
-      if (r.ok && r.data) {
-        setItems(r.data.items || []);
-        setTotal(r.data.total || 0);
-      }
-    } catch { /* ignore */ }
-    setLoading(false);
-  }, [fUser, fBase, fAgent, page]);
-
-  useEffect(() => { load(); }, [load]);
-
-  const openDialog = async (id: number) => {
-    setDetail(null);
-    setRounds(null);
-    setStats(null);
-    setExpanded(new Set());
-    try {
-      const [m, r, s] = await Promise.all([
-        api.getSessionMessages(id),
-        api.getSessionRounds(id),
-        api.getSessionStats(id),
-      ]);
-      if (m.ok && m.data) setDetail(m.data);
-      if (r.ok && r.data) setRounds(r.data.steps || []);
-      if (s.ok && s.data) setStats(s.data);
-    } catch { /* ignore */ }
-  };
-
-  const toggleRound = (no: number) => {
-    setExpanded(prev => {
-      const next = new Set(prev);
-      if (next.has(no)) next.delete(no); else next.add(no);
-      return next;
-    });
-  };
-
-  return (
-    <>
-      <Card>
-        <CardBody className="overflow-x-auto">
-          <CardTitle right={loading ? <RefreshCw size={14} className="animate-spin text-slate-400" /> : undefined}>
-            {t.stats.sessionsTable} ({total})
-          </CardTitle>
-          {items.length === 0 ? (
-            <p className="text-[13px] text-slate-400 dark:text-slate-500 p-4">{t.stats.dialogEmpty}</p>
-          ) : (
-            <table className="w-full text-[12px]">
-              <thead>
-                <tr className="text-left text-slate-400 dark:text-slate-500 border-b border-slate-200 dark:border-slate-700">
-                  <th className="px-3 py-2">{t.stats.sessionUser}</th>
-                  <th className="px-3 py-2">{t.stats.base}</th>
-                  <th className="px-3 py-2">{t.stats.agent}</th>
-                  <th className="px-3 py-2">{t.stats.sessionTitle}</th>
-                  <th className="px-3 py-2 text-right" title="Сообщения (пользователь / ассистент)">
-                    <MessageSquare size={12} className="inline mr-1" />Сообщ.
-                  </th>
-                  <th className="px-3 py-2 text-right" title="Вызовы инструментов">
-                    <Wrench size={12} className="inline mr-1" />Инстр.
-                  </th>
-                  <th className="px-3 py-2">{t.stats.lastMessage}</th>
-                </tr>
-              </thead>
-              <tbody>
-                {items.map(s => (
-                  <tr key={s.id} onClick={() => openDialog(s.id)}
-                    className="border-b border-slate-100 dark:border-slate-800 hover:bg-blue-50/60 dark:hover:bg-blue-950/30 cursor-pointer">
-                    <td className="px-3 py-2 font-mono">{s.display_name || s.user_id}</td>
-                    <td className="px-3 py-2 font-mono">{s.base_name || '—'}</td>
-                    <td className="px-3 py-2 font-mono">{s.agent_name || '—'}</td>
-                    <td className="px-3 py-2 max-w-[280px] truncate" title={s.title || ''}>{s.title || '—'}</td>
-                    <td className="px-3 py-2 text-right font-mono whitespace-nowrap">
-                      {s.message_count}
-                      {s.user_message_count != null && s.assistant_message_count != null && (
-                        <span className="text-slate-400 dark:text-slate-500 ml-1">
-                          ({s.user_message_count}П/{s.assistant_message_count}А)
-                        </span>
-                      )}
-                    </td>
-                    <td className="px-3 py-2 text-right font-mono">{s.tool_calls_count ?? '—'}</td>
-                    <td className="px-3 py-2 whitespace-nowrap font-mono text-[11px]">
-                      {s.last_message_at ? new Date(s.last_message_at).toLocaleString('ru-RU', { day: '2-digit', month: '2-digit', year: '2-digit', hour: '2-digit', minute: '2-digit' }) : '—'}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          )}
-        </CardBody>
-      </Card>
-
-      {total > pageSize && (
-        <div className="flex items-center justify-between mt-3">
-          <Btn variant="ghost" disabled={page === 0} onClick={() => setPage(p => p - 1)} className="!text-xs">← {t.stats.prevPage}</Btn>
-          <span className="text-[12px] text-slate-400 dark:text-slate-500">Стр. {page + 1} из {Math.ceil(total / pageSize)}</span>
-          <Btn variant="ghost" disabled={(page + 1) * pageSize >= total} onClick={() => setPage(p => p + 1)} className="!text-xs">{t.stats.nextPage} →</Btn>
-        </div>
-      )}
-
-      {/* Drawer с историей диалога */}
-      {detail && (
-        <div className="fixed inset-0 z-50 flex justify-end">
-          <div className="absolute inset-0 bg-black/40" onClick={() => setDetail(null)} />
-          <div className="relative w-full max-w-2xl h-full bg-white dark:bg-slate-900 border-l border-slate-200 dark:border-slate-700 shadow-xl flex flex-col">
-            <div className="flex items-start justify-between gap-3 px-5 py-4 border-b border-slate-200 dark:border-slate-700">
-              <div className="min-w-0">
-                <p className="text-[14px] font-semibold text-slate-800 dark:text-slate-100 truncate">{detail.session.title || `Диалог #${detail.session.id}`}</p>
-                <p className="text-[12px] text-slate-500 dark:text-slate-400 mt-0.5 font-mono">
-                  {detail.session.display_name || detail.session.user_id} · {detail.session.base_name || '—'} · {detail.session.agent_name || '—'}
-                </p>
-              </div>
-              <IconBtn title="Закрыть" onClick={() => setDetail(null)}><X size={16} /></IconBtn>
-            </div>
-            <div className="flex-1 overflow-y-auto px-5 py-4 space-y-3">
-              {detail.messages.length === 0 ? (
-                <p className="text-[13px] text-slate-400 dark:text-slate-500">{t.stats.noMessages}</p>
-              ) : detail.messages.map((m, i) => (
-                <div key={i} className={`flex ${m.role === 'user' ? 'justify-end' : 'justify-start'}`}>
-                  <div className={`max-w-[85%] rounded-xl px-3.5 py-2.5 text-[13px] leading-relaxed ${
-                    m.role === 'user'
-                      ? 'bg-blue-600 text-white dark:bg-blue-500'
-                      : 'bg-slate-100 text-slate-800 dark:bg-slate-800 dark:text-slate-200'
-                  }`}>
-                    {m.role === 'user' ? (
-                      <span>{m.content}</span>
-                    ) : (
-                      <div className="md-preview"><Markdown>{m.content || ''}</Markdown></div>
-                    )}
-                  </div>
-                </div>
-              ))}
-            </div>
-
-            {/* Статистика сессии */}
-            {stats && (
-              <div className="border-t border-slate-200 dark:border-slate-700 px-5 py-3 bg-slate-50/50 dark:bg-slate-800/30">
-                <p className="text-[11px] font-semibold uppercase tracking-wide text-slate-400 dark:text-slate-500 mb-2">
-                  Статистика сессии
-                </p>
-                <div className="grid grid-cols-2 gap-3 text-[12px]">
-                  {/* Сообщения */}
-                  <div className="flex items-center gap-2">
-                    <MessageSquare size={14} className="text-blue-500" />
-                    <span className="text-slate-600 dark:text-slate-300">
-                      Сообщения: <strong>{stats.messages.total}</strong>
-                      <span className="text-slate-400 ml-1">({stats.messages.user}П / {stats.messages.assistant}А)</span>
-                    </span>
-                  </div>
-                  {/* Инструменты */}
-                  <div className="flex items-center gap-2">
-                    <Wrench size={14} className="text-emerald-500" />
-                    <span className="text-slate-600 dark:text-slate-300">
-                      Вызовы инструментов: <strong>{stats.tools.total_calls}</strong>
-                      {stats.tools.total_errors > 0 && (
-                        <span className="text-red-500 ml-1">({stats.tools.total_errors} ошибок)</span>
-                      )}
-                    </span>
-                  </div>
-                  {/* Токены */}
-                  {stats.tokens.total > 0 && (
-                    <div className="flex items-center gap-2 col-span-2">
-                      <Zap size={14} className="text-purple-500" />
-                      <span className="text-slate-600 dark:text-slate-300">
-                        Токены: <strong>{stats.tokens.total.toLocaleString()}</strong>
-                        <span className="text-slate-400 ml-1">
-                          ({stats.tokens.prompt.toLocaleString()} in / {stats.tokens.completion.toLocaleString()} out)
-                        </span>
-                      </span>
-                    </div>
-                  )}
-                </div>
-                {/* Топ инструментов */}
-                {stats.tools.by_name.length > 0 && (
-                  <div className="mt-3">
-                    <p className="text-[11px] font-medium text-slate-500 dark:text-slate-400 mb-1.5">Топ инструментов:</p>
-                    <div className="flex flex-wrap gap-1.5">
-                      {stats.tools.by_name.slice(0, 8).map(t => (
-                        <span key={t.name} className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-[11px]">
-                          <span className="font-mono text-slate-700 dark:text-slate-300">{t.name}</span>
-                          <span className="text-slate-400">×{t.count}</span>
-                          {t.error_count > 0 && (
-                            <span className="text-red-500 text-[10px]">({t.error_count}ош)</span>
-                          )}
-                        </span>
-                      ))}
-                      {stats.tools.by_name.length > 8 && (
-                        <span className="text-[11px] text-slate-400 px-2 py-0.5">
-                          +{stats.tools.by_name.length - 8} ещё
-                        </span>
-                      )}
-                    </div>
-                  </div>
-                )}
-              </div>
-            )}
-
-            {/* Трасс раундов: шаги LLM + вызовы инструментов (agent_rounds) */}
-            {rounds && rounds.length > 0 && (
-              <div className="border-t border-slate-200 dark:border-slate-700 max-h-[45%] overflow-y-auto px-5 py-3">
-                <p className="text-[11px] font-semibold uppercase tracking-wide text-slate-400 dark:text-slate-500 mb-2">
-                  {t.stats.roundsTrace} ({rounds.length})
-                </p>
-                <div className="space-y-1.5">
-                  {groupRounds(rounds).map(g => (
-                    <div key={g.round_no}>
-                      <button onClick={() => toggleRound(g.round_no)}
-                        className="w-full flex items-center gap-2 text-left text-[12px] font-mono px-2 py-1.5 rounded-md hover:bg-slate-100 dark:hover:bg-slate-800">
-                        {expanded.has(g.round_no) ? <ChevronDown size={13} className="text-slate-400 shrink-0" /> : <ChevronRight size={13} className="text-slate-400 shrink-0" />}
-                        <span className="font-semibold text-slate-600 dark:text-slate-300">{t.stats.roundLabel} {g.round_no}</span>
-                        <span className="text-slate-400 truncate">
-                          {g.steps.filter(s => s.role === 'tool').map(s => s.tool_name).join(', ') || t.stats.roundsNoTools}
-                        </span>
-                      </button>
-                      {expanded.has(g.round_no) && (
-                        <div className="ml-4 border-l-2 border-slate-200 dark:border-slate-700 pl-3 py-1 space-y-1.5">
-                          {g.steps.map((s, j) => (
-                            <div key={j} className={`rounded-md px-2.5 py-2 text-[12px] ${
-                              s.is_error
-                                ? 'bg-red-50 dark:bg-red-950/40 border border-red-200 dark:border-red-900'
-                                : s.role === 'assistant'
-                                  ? 'bg-slate-50 dark:bg-slate-800/60'
-                                  : 'bg-emerald-50/70 dark:bg-emerald-950/30 border border-emerald-100 dark:border-emerald-900/60'
-                            }`}>
-                              <div className="flex items-center gap-1.5 mb-1">
-                                {s.is_error && <AlertTriangle size={12} className="text-red-500 shrink-0" />}
-                                <span className={`font-semibold ${s.role === 'assistant' ? 'text-slate-600 dark:text-slate-300' : 'text-emerald-700 dark:text-emerald-400'}`}>
-                                  {s.role === 'assistant' ? t.stats.roundStepLlm : s.tool_name}
-                                </span>
-                              </div>
-                              {s.role === 'tool' && s.tool_args && Object.keys(s.tool_args).length > 0 && (
-                                <pre className="text-[11px] font-mono text-slate-500 dark:text-slate-400 whitespace-pre-wrap break-all mb-1 max-h-24 overflow-y-auto">
-                                  {JSON.stringify(s.tool_args, null, 1)}
-                                </pre>
-                              )}
-                              <pre className="text-[12px] text-slate-700 dark:text-slate-300 whitespace-pre-wrap break-words max-h-48 overflow-y-auto">{s.content}</pre>
-                            </div>
-                          ))}
-                        </div>
-                      )}
-                    </div>
-                  ))}
-                </div>
-              </div>
-            )}
-          </div>
-        </div>
-      )}
-    </>
-  );
-}
-
-/** Понедельник текущей недели (локальное время) — интервал по умолчанию. */
-function currentWeekStart(): string {
-  const d = new Date();
-  const day = (d.getDay() + 6) % 7; // 0 = понедельник
-  d.setDate(d.getDate() - day);
-  return d.toISOString().slice(0, 10);
-}
+const PAGE_SIZE = 50;
 
 function todayStr(): string {
   return new Date().toISOString().slice(0, 10);
 }
 
-/** Группировка шагов трасса по номерам раундов (вход — хронологический список). */
-function groupRounds(steps: AgentRoundStep[]): { round_no: number; steps: AgentRoundStep[] }[] {
-  const out: { round_no: number; steps: AgentRoundStep[] }[] = [];
-  for (const s of steps) {
-    let g = out[out.length - 1];
-    if (!g || g.round_no !== s.round_no) {
-      g = { round_no: s.round_no, steps: [] };
-      out.push(g);
-    }
-    g.steps.push(s);
-  }
-  return out;
+function monthStart(): string {
+  const d = new Date();
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-01`;
 }
 
-export default function Stats({ me }: { me: Me | null }) {
-  const [tab, setTab] = useState<ViewTab>('requests');
-  // Вкладка «Диалоги» ходит в /agent-backend/sessions (секция agent-backend):
-  // без неё вкладка только давала бы 403 — не показываем её вовсе.
-  const canDialogs = !!me?.sections?.includes('agent-backend');
+function fmtNum(v: number): string {
+  return v >= 1_000_000 ? `${(v / 1_000_000).toFixed(1)}M` : v >= 1000 ? `${(v / 1000).toFixed(1)}k` : String(v);
+}
 
+function outcomeBadge(outcome: string | null) {
+  if (outcome === 'succeeded') return <Badge tone="green">{t.stats.ocOutcomeSucceeded}</Badge>;
+  if (outcome === 'failed') return <Badge tone="red">{t.stats.ocOutcomeFailed}</Badge>;
+  if (outcome === 'interrupted') return <Badge tone="amber">{t.stats.ocOutcomeInterrupted}</Badge>;
+  return <Badge tone="neutral">—</Badge>;
+}
+
+// ─── Мини-таблица группировки (сервер / агент / пользователь / база) ──
+
+function GroupTable({ title, icon, rows }: { title: string; icon: React.ReactNode; rows: OcGroupAgg[] }) {
+  return (
+    <Card>
+      <CardBody>
+        <CardTitle right={<span className="text-[11px] text-slate-400">{rows.length}</span>}>
+          <span className="inline-flex items-center gap-1.5">{icon}{title}</span>
+        </CardTitle>
+        {rows.length === 0 ? (
+          <p className="text-[12px] text-slate-400 dark:text-slate-500 py-2">—</p>
+        ) : (
+          <div className="overflow-x-auto">
+            <table className="w-full text-[12px]">
+              <thead>
+                <tr className="text-left text-slate-400 dark:text-slate-500">
+                  <th className="pb-1 pr-2 font-medium">Имя</th>
+                  <th className="pb-1 px-2 text-right font-medium" title={t.stats.ocSessions}>{t.stats.ocSessions}</th>
+                  <th className="pb-1 px-2 text-right font-medium" title={t.stats.ocTokensIn}>вх</th>
+                  <th className="pb-1 px-2 text-right font-medium" title={t.stats.ocTokensOut}>исх</th>
+                  <th className="pb-1 pl-2 text-right font-medium" title={t.stats.ocCacheRead}>{t.stats.ocCacheRead}</th>
+                </tr>
+              </thead>
+              <tbody>
+                {rows.slice(0, 8).map(r => (
+                  <tr key={r.key} className="border-t border-slate-100 dark:border-slate-800">
+                    <td className="py-1 pr-2 font-mono text-[11px] truncate max-w-[160px]" title={r.key}>{r.key}</td>
+                    <td className="py-1 px-2 text-right font-mono">{r.sessions}</td>
+                    <td className="py-1 px-2 text-right font-mono">{fmtNum(r.tokens_in)}</td>
+                    <td className="py-1 px-2 text-right font-mono">{fmtNum(r.tokens_out)}</td>
+                    <td className="py-1 pl-2 text-right font-mono text-slate-500 dark:text-slate-400">{fmtNum(r.cache_read)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </CardBody>
+    </Card>
+  );
+}
+
+// ─── Детальная статистика сессии (модалка) ───────────────────────────
+
+function SessionDetailModal({ serverId, sessionId, title, onClose }: {
+  serverId: string;
+  sessionId: string;
+  title: string;
+  onClose: () => void;
+}) {
+  const [data, setData] = useState<OcSessionDetail | null>(null);
+  const [err, setErr] = useState('');
+  const [loading, setLoading] = useState(true);
+  // Раскрытые MCP-группы (имя → true).
+  const [openMcp, setOpenMcp] = useState<Record<string, boolean>>({});
+
+  useEffect(() => {
+    let cancelled = false;
+    api.getOcSessionDetail(serverId, sessionId)
+      .then(r => {
+        if (cancelled) return;
+        if (r.ok && r.data) setData(r.data);
+        else setErr(r.error || 'Ошибка');
+      })
+      .catch(e => { if (!cancelled) setErr(errText(e, 'Ошибка')); })
+      .finally(() => { if (!cancelled) setLoading(false); });
+    return () => { cancelled = true; };
+  }, [serverId, sessionId]);
+
+  const st = data?.system_tools;
+
+  return (
+    <Modal title={`${title || sessionId.slice(0, 24)}… — ${t.stats.ocSessionDetail}`} onClose={onClose} xwide fill>
+      {err && <Alert tone="red">{err}</Alert>}
+      {loading && !err && <p className="text-sm text-slate-500 dark:text-slate-400">{t.stats.ocLoading}</p>}
+      {data && (
+        <div className="flex-1 min-h-0 overflow-y-auto space-y-4 pr-1">
+          {/* Мета */}
+          <div className="grid grid-cols-2 md:grid-cols-4 gap-2 text-[12px]">
+            <div><span className="text-slate-400 block">{t.stats.ocColUser}</span><span className="font-medium">{data.meta.user || '—'}</span></div>
+            <div><span className="text-slate-400 block">{t.stats.ocColBase}</span><span className="font-medium">{data.meta.base || '—'}</span></div>
+            <div><span className="text-slate-400 block">{t.stats.ocColAgent}</span><span className={monoCls}>{data.meta.agent || '—'}</span></div>
+            <div><span className="text-slate-400 block">Модель</span><span className={monoCls}>{data.meta.model || data.meta.provider || '—'}</span></div>
+            <div><span className="text-slate-400 block">{t.stats.ocColCreated}</span><span>{fmtTs(data.meta.created)}</span></div>
+            <div><span className="text-slate-400 block">Статус</span>{outcomeBadge(data.meta.outcome)}</div>
+            <div><span className="text-slate-400 block">Клиент</span><span>{data.meta.client === 'onec' ? '1С' : data.meta.client === 'ai1c' ? 'AI-1C' : '—'}</span></div>
+          </div>
+
+          {/* Токены + сообщения */}
+          <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
+            <Card><CardBody className="!py-3">
+              <p className="text-[10px] text-slate-400 uppercase tracking-wide">{t.stats.ocTokensIn}</p>
+              <p className="text-lg font-semibold font-mono">{data.meta.tokens_in.toLocaleString()}</p>
+            </CardBody></Card>
+            <Card><CardBody className="!py-3">
+              <p className="text-[10px] text-slate-400 uppercase tracking-wide">{t.stats.ocTokensOut}</p>
+              <p className="text-lg font-semibold font-mono">{data.meta.tokens_out.toLocaleString()}</p>
+            </CardBody></Card>
+            <Card><CardBody className="!py-3">
+              <p className="text-[10px] text-slate-400 uppercase tracking-wide">{t.stats.ocCacheRead}</p>
+              <p className="text-lg font-semibold font-mono">{data.meta.cache_read.toLocaleString()}</p>
+            </CardBody></Card>
+            <Card><CardBody className="!py-3">
+              <p className="text-[10px] text-slate-400 uppercase tracking-wide">{t.stats.ocMessagesBlock}</p>
+              <p className="text-lg font-semibold font-mono" title={`${t.stats.ocUserMsgs}: ${data.messages.user} / ${t.stats.ocAssistantMsgs}: ${data.messages.assistant}`}>
+                {data.messages.total}
+                <span className="text-[11px] font-normal text-slate-400 ml-2">{data.messages.user} / {data.messages.assistant}</span>
+              </p>
+            </CardBody></Card>
+          </div>
+
+          {/* Инструменты (MCP) */}
+          <div>
+            <CardTitle right={<span className="text-[11px] text-slate-400">{data.tools.total_calls} {t.stats.ocCalls.toLowerCase()}</span>}>
+              {t.stats.ocToolsBlock}
+            </CardTitle>
+            {data.tools.by_mcp.length === 0 ? (
+              <p className="text-[12px] text-slate-400 py-2">—</p>
+            ) : (
+              <div className="space-y-1.5 mt-2">
+                {data.tools.by_mcp.map(g => {
+                  const open = !!openMcp[g.name];
+                  return (
+                    <div key={g.name} className="rounded-lg border border-slate-200 dark:border-slate-800 overflow-hidden">
+                      <button
+                        type="button"
+                        onClick={() => setOpenMcp(p => ({ ...p, [g.name]: !p[g.name] }))}
+                        className="w-full flex items-center gap-2 px-3 py-2 text-left hover:bg-slate-50 dark:hover:bg-slate-800/50 cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500"
+                      >
+                        {open ? <ChevronDown size={14} className="text-slate-400 shrink-0" /> : <ChevronRight size={14} className="text-slate-400 shrink-0" />}
+                        <span className={`text-[13px] font-medium ${g.name === 'builtin' ? 'text-slate-500 dark:text-slate-400 italic' : ''}`}>
+                          {g.name === 'builtin' ? t.stats.ocBuiltinGroup : g.name}
+                        </span>
+                        <span className="ml-auto flex items-center gap-3 text-[11px] font-mono shrink-0">
+                          <span title={t.stats.ocTotalCalls}>{g.calls}</span>
+                          {g.failed > 0 && <span className="text-red-500" title={t.stats.ocFailed}>{g.failed} ✗</span>}
+                          {g.unfinished > 0 && <span className="text-amber-500" title={t.stats.ocUnfinished}>{g.unfinished} …</span>}
+                          {g.duration_p50_ms != null && <span className="text-slate-400" title={t.stats.ocDurationP50}>{(g.duration_p50_ms / 1000).toFixed(1)} с</span>}
+                        </span>
+                      </button>
+                      {open && (
+                        <div className="border-t border-slate-200 dark:border-slate-800 overflow-x-auto">
+                          <table className="w-full text-[12px]">
+                            <thead>
+                              <tr className="text-left text-slate-400 dark:text-slate-500">
+                                <th className="px-3 py-1.5 font-medium">{t.stats.ocToolName}</th>
+                                <th className="px-2 py-1.5 text-right font-medium" title={t.stats.ocCalls}>{t.stats.ocCalls}</th>
+                                <th className="px-2 py-1.5 text-right font-medium" title={t.stats.ocSucceeded}>{t.stats.ocSucceeded}</th>
+                                <th className="px-2 py-1.5 text-right font-medium" title={t.stats.ocFailed}>{t.stats.ocFailed}</th>
+                                <th className="px-3 py-1.5 text-right font-medium" title={t.stats.ocDurationP50}>{t.stats.ocDurationP50}</th>
+                              </tr>
+                            </thead>
+                            <tbody>
+                              {g.tools.map(tool => (
+                                <tr key={tool.name} className="border-t border-slate-100 dark:border-slate-800">
+                                  <td className={`px-3 py-1.5 font-mono text-[11px] ${g.name === 'builtin' ? '' : 'pl-6'} truncate max-w-[280px]`} title={tool.name}>{tool.name}</td>
+                                  <td className="px-2 py-1.5 text-right font-mono">{tool.calls}</td>
+                                  <td className="px-2 py-1.5 text-right font-mono text-green-600 dark:text-green-400">{tool.succeeded}</td>
+                                  <td className="px-2 py-1.5 text-right font-mono text-red-500">{tool.failed || '—'}</td>
+                                  <td className="px-3 py-1.5 text-right font-mono text-slate-400">{tool.duration_p50_ms != null ? `${(tool.duration_p50_ms / 1000).toFixed(1)} с` : '—'}</td>
+                                </tr>
+                              ))}
+                            </tbody>
+                          </table>
+                        </div>
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+          </div>
+
+          {/* System & tools (OpenCode ≥ 2.6) */}
+          <div>
+            <CardTitle right={st?.available && st.window?.limit ? (
+              <span className="text-[11px] text-slate-400 font-mono">
+                {fmtNum(st.window.measured ?? 0)} / {fmtNum(st.window.limit)} токенов
+              </span>
+            ) : undefined}>
+              {t.stats.ocSystemToolsBlock}
+            </CardTitle>
+            {!st?.available ? (
+              <p className="text-[12px] text-slate-400 py-2">{st?.reason || t.stats.ocNoContextUsage}</p>
+            ) : (
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-3 mt-2">
+                {([['system', st.system ?? []], ['tools', st.tools ?? []]] as const).map(([kind, parts]) => (
+                  <div key={kind} className="rounded-lg border border-slate-200 dark:border-slate-800 overflow-hidden">
+                    <p className="px-3 py-1.5 text-[11px] font-semibold uppercase tracking-wide text-slate-400 bg-slate-50 dark:bg-slate-900/60 border-b border-slate-200 dark:border-slate-800">
+                      {kind === 'system' ? t.stats.ocSystemParts : t.stats.ocToolParts}
+                    </p>
+                    <div className="max-h-56 overflow-y-auto divide-y divide-slate-100 dark:divide-slate-800/70">
+                      {parts.length === 0 && <p className="px-3 py-2 text-[12px] text-slate-400">—</p>}
+                      {parts.map((p, i) => (
+                        <div key={i} className="px-3 py-1.5 flex items-baseline gap-2 text-[12px]">
+                          <span className="truncate" title={p.text || p.label || ''}>{p.label || '—'}</span>
+                          <span className={`ml-auto shrink-0 font-mono text-slate-400 ${p.source ? 'text-[10px]' : ''}`} title={p.source || undefined}>
+                            {p.tokens != null ? `${fmtNum(p.tokens)} ток.` : ''}
+                          </span>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+        </div>
+      )}
+    </Modal>
+  );
+}
+
+// ─── Страница ────────────────────────────────────────────────────────
+
+export default function Stats(_props: { me: Me | null }) {
   // Фильтры
+  const [fServer, setFServer] = useState('');
+  const [fAgent, setFAgent] = useState('');
   const [fUser, setFUser] = useState('');
   const [fBase, setFBase] = useState('');
-  const [fAgent, setFAgent] = useState('');
-  const [fClient, setFClient] = useState('');
-  const [fFrom, setFFrom] = useState(currentWeekStart());
+  const [fFrom, setFFrom] = useState(monthStart());
   const [fTo, setFTo] = useState(todayStr());
 
-  // Данные для фильтров
-  const [userIds, setUserIds] = useState<string[]>([]);
-  const [baseNames, setBaseNames] = useState<string[]>([]);
-  const [agents, setAgents] = useState<string[]>([]);
-
-  // Результаты
-  const [summary, setSummary] = useState<StatsSummary | null>(null);
-  const [requests, setRequests] = useState<StatsRequest[]>([]);
-  const [total, setTotal] = useState(0);
+  // Данные
+  const [data, setData] = useState<OcSessionsData | null>(null);
   const [page, setPage] = useState(0);
-  const pageSize = 50;
   const [loading, setLoading] = useState(false);
+  const [err, setErr] = useState('');
 
-  // Вкладка OpenCode: запросы (промпты) через шлюз :9020.
-  const [ocData, setOcData] = useState<OpencodeStatsData | null>(null);
-  const [ocTotal, setOcTotal] = useState(0);
-  const [ocPage, setOcPage] = useState(0);
-  const [ocLoading, setOcLoading] = useState(false);
-  // Раскрытые строки таблицы OpenCode (id → true): полный текст промпта.
-  const [ocExpanded, setOcExpanded] = useState<Record<number, boolean>>({});
+  // Модалки: деталь сессии и полный диалог.
+  const [detail, setDetail] = useState<{ serverId: string; sessionId: string; title: string } | null>(null);
+  const [dialog, setDialog] = useState<{ serverId: string; session: { id: string; title?: string | null; user?: string | null } } | null>(null);
 
-  const loadOpencode = useCallback(async () => {
-    setOcLoading(true);
-    try {
-      const params: Record<string, string> = { from: `${fFrom}T00:00:00`, to: `${fTo}T23:59:59` };
-      if (fClient) params.client = fClient;
-      if (fBase) params.base = fBase;
-      const r = await api.getOpencodeStats({ ...params, limit: String(pageSize), offset: String(ocPage * pageSize) });
-      if (r.ok && r.data) {
-        setOcData(r.data);
-        setOcTotal(r.data.total || 0);
-      }
-    } catch { /* ignore */ }
-    setOcLoading(false);
-  }, [fClient, fBase, fFrom, fTo, ocPage]);
-
-  useEffect(() => { if (tab === 'opencode') loadOpencode(); }, [tab, loadOpencode]);
-
-  const loadDistinct = useCallback(async () => {
-    try {
-      const r = await api.getStatsDistinct();
-      if (r.ok && r.data) {
-        setUserIds(r.data.user_ids || []);
-        setBaseNames(r.data.base_names || []);
-        setAgents(r.data.agents || []);
-      }
-    } catch { /* ignore */ }
-  }, []);
-
-  const load = useCallback(async () => {
+  const load = useCallback(async (refresh = false) => {
     setLoading(true);
+    setErr('');
     try {
-      const params: Record<string, string> = { from: fFrom, to: `${fTo}T23:59:59` };
-      if (fUser) params.user_id = fUser;
-      if (fBase) params.base_name = fBase;
-      if (fAgent) params.agent = fAgent;
-
-      const [sum, req] = await Promise.all([
-        api.getStatsSummary(params),
-        api.getStatsRequests({ ...params, limit: String(pageSize), offset: String(page * pageSize) }),
-      ]);
-      if (sum.ok && sum.data) setSummary(sum.data);
-      if (req.ok && req.data) {
-        setRequests(req.data.items || []);
-        setTotal(req.data.total || 0);
-      }
-    } catch { /* ignore */ }
+      const params: Record<string, string> = {
+        from: fFrom ? `${fFrom}T00:00:00` : '',
+        to: fTo ? `${fTo}T23:59:59` : '',
+        server: fServer, agent: fAgent, user: fUser, base: fBase,
+        limit: String(PAGE_SIZE), offset: String(page * PAGE_SIZE),
+      };
+      if (refresh) params.refresh = '1';
+      const r = await api.getOcSessions(params);
+      if (r.ok && r.data) setData(r.data);
+      else setErr(r.error || 'Ошибка');
+    } catch (e) { setErr(errText(e, 'Ошибка')); }
     setLoading(false);
-  }, [fUser, fBase, fAgent, fFrom, fTo, page]);
+  }, [fFrom, fTo, fServer, fAgent, fUser, fBase, page]);
 
-  useEffect(() => { loadDistinct(); }, [loadDistinct]);
   useEffect(() => { load(); }, [load]);
 
   const resetFilters = () => {
-    setFUser(''); setFBase(''); setFAgent(''); setFClient('');
-    setFFrom(currentWeekStart()); setFTo(todayStr());
-    setPage(0); setOcPage(0);
+    setFServer(''); setFAgent(''); setFUser(''); setFBase('');
+    setFFrom(monthStart()); setFTo(todayStr());
+    setPage(0);
   };
 
-  const statCards = [
-    { label: t.stats.totalRequests, value: summary?.total_requests ?? 0, icon: BarChart3, chip: 'bg-blue-50 text-blue-600 dark:bg-blue-950 dark:text-blue-300' },
-    { label: t.stats.activeUsers, value: summary?.by_user.length ?? 0, icon: Users, chip: 'bg-emerald-50 text-emerald-600 dark:bg-emerald-950 dark:text-emerald-300' },
-    { label: t.stats.avgElapsed, value: `${summary?.avg_elapsed_s ?? 0}s`, icon: Clock, chip: 'bg-amber-50 text-amber-600 dark:bg-amber-950 dark:text-amber-300' },
-    { label: t.stats.totalTokens, value: (summary?.total_tokens ?? 0).toLocaleString(), icon: Zap, chip: 'bg-purple-50 text-purple-600 dark:bg-purple-950 dark:text-purple-300' },
+  const s = data?.summary;
+  const cards = [
+    { label: t.stats.ocSessions, value: s?.sessions ?? 0, icon: BarChart3, chip: 'bg-blue-50 text-blue-600 dark:bg-blue-950 dark:text-blue-300' },
+    { label: t.stats.ocUsers, value: s?.users ?? 0, icon: Users, chip: 'bg-amber-50 text-amber-600 dark:bg-amber-950 dark:text-amber-300' },
+    { label: t.stats.ocTokensIn, value: fmtNum(s?.tokens_in ?? 0), icon: Zap, chip: 'bg-sky-50 text-sky-600 dark:bg-sky-950 dark:text-sky-300' },
+    { label: t.stats.ocTokensOut, value: fmtNum(s?.tokens_out ?? 0), icon: Zap, chip: 'bg-violet-50 text-violet-600 dark:bg-violet-950 dark:text-violet-300' },
+    { label: t.stats.ocCacheRead, value: fmtNum(s?.cache_read ?? 0), icon: Zap, chip: 'bg-emerald-50 text-emerald-600 dark:bg-emerald-950 dark:text-emerald-300' },
   ];
 
-  const isDialogs = tab === 'dialogs';
-  const isOpencode = tab === 'opencode';
-
-  const tabOptions: { key: ViewTab; label: string }[] = [
-    { key: 'requests', label: t.stats.tabRequests },
-    ...(canDialogs ? [{ key: 'dialogs' as ViewTab, label: t.stats.tabDialogs }] : []),
-    { key: 'opencode', label: t.stats.tabOpencode },
-  ];
-
-  const ocTokensTotal = (ocData?.tokens_in_total ?? 0) + (ocData?.tokens_out_total ?? 0);
-
-  const ocCards = [
-    { label: t.stats.opencodeTotal, value: ocData?.total ?? 0, icon: BarChart3, chip: 'bg-blue-50 text-blue-600 dark:bg-blue-950 dark:text-blue-300' },
-    { label: t.stats.onecRequests, value: ocData?.by_client.find(c => c.key === 'onec')?.count ?? 0, icon: Database, chip: 'bg-emerald-50 text-emerald-600 dark:bg-emerald-950 dark:text-emerald-300' },
-    { label: t.stats.ai1cRequests, value: ocData?.by_client.find(c => c.key === 'ai1c')?.count ?? 0, icon: Bot, chip: 'bg-purple-50 text-purple-600 dark:bg-purple-950 dark:text-purple-300' },
-    { label: t.stats.activeUsers, value: new Set((ocData?.items || []).filter(r => r.client === 'onec').map(r => r.user_id).filter(Boolean)).size, icon: Users, chip: 'bg-amber-50 text-amber-600 dark:bg-amber-950 dark:text-amber-300' },
-    { label: t.stats.ocTotalTokens, value: ocTokensTotal, icon: Zap, chip: 'bg-sky-50 text-sky-600 dark:bg-sky-950 dark:text-sky-300' },
-  ];
-
-  /** Форматирование длительности: мс → «42 с» / «3 мин 12 с». */
-  function fmtDuration(ms: number | null): string {
-    if (ms == null || ms < 0) return '—';
-    const s = Math.round(ms / 1000);
-    if (s < 60) return `${s} с`;
-    const m = Math.floor(s / 60);
-    return `${m} мин ${s % 60} с`;
-  }
-
-  function fmtTokens(v: number | null): string {
-    if (v == null) return '—';
-    return v >= 1000 ? `${(v / 1000).toFixed(1)}k` : String(v);
-  }
+  const total = data?.total ?? 0;
+  const f = data?.filters;
 
   return (
     <div>
-      <PageHeader title={t.stats.title} right={<Segmented value={tab} onChange={setTab} options={tabOptions} />} />
+      <PageHeader title={t.stats.ocSessionsTitle} hint={t.stats.ocRefreshHint} />
+
+      {err && <div className="mb-3"><Alert tone="red">{err}</Alert></div>}
+      {(data?.server_errors.length ?? 0) > 0 && (
+        <div className="mb-3">
+          <Alert tone="amber">
+            {t.stats.ocServerErrors}: {data!.server_errors.map(e => `${e.server} — ${e.error}`).join('; ')}
+          </Alert>
+        </div>
+      )}
 
       {/* Фильтры */}
       <Card className="mb-4">
         <CardBody>
           <div className="flex flex-wrap items-end gap-3">
-            {!isOpencode && (
             <div className="w-[160px]">
-              <label className="block text-[12px] font-medium text-slate-500 dark:text-slate-400 mb-1">{t.stats.filterUser}</label>
-              <Select value={fUser} onChange={e => { setFUser(e.target.value); setPage(0); }}>
+              <label className="block text-[12px] font-medium text-slate-500 dark:text-slate-400 mb-1">{t.stats.ocFilterServer}</label>
+              <Select value={fServer} onChange={e => { setFServer(e.target.value); setPage(0); }}>
                 <option value="">{t.common.all}</option>
-                {userIds.map(u => <option key={u} value={u}>{u}</option>)}
-              </Select>
-            </div>
-            )}
-            <div className="w-[160px]">
-              <label className="block text-[12px] font-medium text-slate-500 dark:text-slate-400 mb-1">{t.stats.filterBase}</label>
-              <Select value={fBase} onChange={e => { setFBase(e.target.value); setPage(0); }}>
-                <option value="">{t.common.all}</option>
-                {baseNames.map(b => <option key={b} value={b}>{b}</option>)}
+                {(f?.servers ?? []).map(x => <option key={x} value={x}>{x}</option>)}
               </Select>
             </div>
             <div className="w-[160px]">
-              <label className="block text-[12px] font-medium text-slate-500 dark:text-slate-400 mb-1">{t.stats.filterAgent}</label>
+              <label className="block text-[12px] font-medium text-slate-500 dark:text-slate-400 mb-1">{t.stats.ocColAgent}</label>
               <Select value={fAgent} onChange={e => { setFAgent(e.target.value); setPage(0); }}>
                 <option value="">{t.common.all}</option>
-                {agents.map(a => <option key={a} value={a}>{a}</option>)}
+                {(f?.agents ?? []).map(x => <option key={x} value={x}>{x}</option>)}
               </Select>
             </div>
-            {isOpencode && (
-              <div className="w-[160px]">
-                <label className="block text-[12px] font-medium text-slate-500 dark:text-slate-400 mb-1">{t.stats.filterClient}</label>
-                <Select value={fClient} onChange={e => { setFClient(e.target.value); setOcPage(0); }}>
-                  <option value="">{t.stats.clientAll}</option>
-                  <option value="onec">{t.stats.clientOnec}</option>
-                  <option value="ai1c">{t.stats.clientAi1c}</option>
-                </Select>
-              </div>
-            )}
-            {!isDialogs && (
-              <div className="w-[150px]">
-                <label className="block text-[12px] font-medium text-slate-500 dark:text-slate-400 mb-1">{t.stats.filterFrom}</label>
-                <input type="date" value={fFrom} onChange={e => { setFFrom(e.target.value); setPage(0); if (isOpencode) setOcPage(0); }}
-                  className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-2.5 py-1.5 text-[13px] text-slate-700 dark:text-slate-200" />
-              </div>
-            )}
-            {!isDialogs && (
-              <div className="w-[150px]">
-                <label className="block text-[12px] font-medium text-slate-500 dark:text-slate-400 mb-1">{t.stats.filterTo}</label>
-                <input type="date" value={fTo} onChange={e => { setFTo(e.target.value); setPage(0); if (isOpencode) setOcPage(0); }}
-                  className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-2.5 py-1.5 text-[13px] text-slate-700 dark:text-slate-200" />
-              </div>
-            )}
+            <div className="w-[200px]">
+              <label className="block text-[12px] font-medium text-slate-500 dark:text-slate-400 mb-1">{t.stats.ocFilterUser}</label>
+              <Select value={fUser} onChange={e => { setFUser(e.target.value); setPage(0); }}>
+                <option value="">{t.common.all}</option>
+                {(f?.users ?? []).map(x => <option key={x} value={x}>{x}</option>)}
+              </Select>
+            </div>
+            <div className="w-[160px]">
+              <label className="block text-[12px] font-medium text-slate-500 dark:text-slate-400 mb-1">{t.stats.ocColBase}</label>
+              <Select value={fBase} onChange={e => { setFBase(e.target.value); setPage(0); }}>
+                <option value="">{t.common.all}</option>
+                {(f?.bases ?? []).map(x => <option key={x} value={x}>{x}</option>)}
+              </Select>
+            </div>
+            <div className="w-[150px]">
+              <label className="block text-[12px] font-medium text-slate-500 dark:text-slate-400 mb-1">{t.stats.filterFrom}</label>
+              <input type="date" value={fFrom} onChange={e => { setFFrom(e.target.value); setPage(0); }}
+                className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-2.5 py-1.5 text-[13px] text-slate-700 dark:text-slate-200" />
+            </div>
+            <div className="w-[150px]">
+              <label className="block text-[12px] font-medium text-slate-500 dark:text-slate-400 mb-1">{t.stats.filterTo}</label>
+              <input type="date" value={fTo} onChange={e => { setFTo(e.target.value); setPage(0); }}
+                className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-2.5 py-1.5 text-[13px] text-slate-700 dark:text-slate-200" />
+            </div>
           </div>
           <div className="flex items-center justify-end gap-2 mt-3 pt-3 border-t border-slate-200 dark:border-slate-800">
             <Btn variant="ghost" onClick={resetFilters} className="!text-xs">{t.stats.reset}</Btn>
-            <Btn variant="outline" onClick={() => { loadDistinct(); if (isOpencode) loadOpencode(); else load(); }} disabled={loading || ocLoading}>
-              <RefreshCw size={13} className={(loading || ocLoading) ? 'animate-spin' : ''} /> {t.common.refresh}
-            </Btn>
-            <Btn variant="primary" onClick={() => { if (isOpencode) loadOpencode(); else load(); }} disabled={loading || ocLoading}>
-              {t.stats.apply}
+            <Btn variant="outline" onClick={() => load(true)} disabled={loading}>
+              <RefreshCw size={13} className={loading ? 'animate-spin' : ''} /> {t.common.refresh}
             </Btn>
           </div>
         </CardBody>
       </Card>
 
-      {isOpencode ? (
-        <>
-          {/* Сводные карточки */}
-          <div className="grid grid-cols-2 lg:grid-cols-5 gap-3 mb-4">
-            {ocCards.map(c => (
-              <Card key={c.label}>
-                <CardBody className="flex items-center gap-3">
-                  <div className={`p-2.5 rounded-lg ${c.chip}`}><c.icon size={20} /></div>
-                  <div className="min-w-0">
-                    <p className="text-[11px] text-slate-400 dark:text-slate-500 uppercase tracking-wide">{c.label}</p>
-                    <p className="text-xl font-semibold text-slate-800 dark:text-slate-100">{typeof c.value === 'number' && c.value >= 1000 ? c.value.toLocaleString() : c.value}</p>
-                  </div>
-                </CardBody>
-              </Card>
-            ))}
-          </div>
-
-          {/* Мини-таблицы: по клиентам / базам / серверам */}
-          {ocData && (ocData.by_client.length > 0 || ocData.by_base.length > 0 || ocData.by_server.length > 0) && (
-            <div className="grid grid-cols-1 lg:grid-cols-3 gap-3 mb-4">
-              <Card>
-                <CardBody>
-                  <CardTitle>{t.stats.byClient}</CardTitle>
-                  <table className="w-full text-[12px]">
-                    <thead><tr className="text-left text-slate-400 dark:text-slate-500">
-                      <th className="pb-1">{t.stats.clientCol}</th><th className="pb-1 text-right">Запросов</th>
-                    </tr></thead>
-                    <tbody>
-                      {ocData.by_client.map(r => (
-                        <tr key={r.key} className="border-t border-slate-100 dark:border-slate-800">
-                          <td className="py-1">
-                            <Badge tone={r.key === 'onec' ? 'blue' : r.key === 'ai1c' ? 'purple' : 'neutral'}>
-                              {r.key === 'onec' ? t.stats.clientOnec : r.key === 'ai1c' ? t.stats.clientAi1c : r.key || '—'}
-                            </Badge>
-                          </td>
-                          <td className="py-1 text-right">{r.count}</td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </CardBody>
-              </Card>
-              <Card>
-                <CardBody>
-                  <CardTitle>{t.stats.byBase}</CardTitle>
-                  <table className="w-full text-[12px]">
-                    <thead><tr className="text-left text-slate-400 dark:text-slate-500">
-                      <th className="pb-1">{t.stats.base}</th><th className="pb-1 text-right">Запросов</th>
-                    </tr></thead>
-                    <tbody>
-                      {ocData.by_base.slice(0, 8).map(r => (
-                        <tr key={r.key || '(—)'} className="border-t border-slate-100 dark:border-slate-800">
-                          <td className="py-1 font-mono flex items-center gap-1"><Database size={12} className="text-slate-400" />{r.key || '—'}</td>
-                          <td className="py-1 text-right">{r.count}</td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </CardBody>
-              </Card>
-              <Card>
-                <CardBody>
-                  <CardTitle>{t.stats.byServer}</CardTitle>
-                  <table className="w-full text-[12px]">
-                    <thead><tr className="text-left text-slate-400 dark:text-slate-500">
-                      <th className="pb-1">{t.stats.serverCol}</th><th className="pb-1 text-right">Запросов</th>
-                    </tr></thead>
-                    <tbody>
-                      {ocData.by_server.slice(0, 8).map(r => (
-                        <tr key={r.key || '(—)'} className="border-t border-slate-100 dark:border-slate-800">
-                          <td className="py-1 font-mono flex items-center gap-1"><Terminal size={12} className="text-slate-400" />{r.key || '—'}</td>
-                          <td className="py-1 text-right">{r.count}</td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </CardBody>
-              </Card>
-              {ocData.by_agent.length > 0 && (
-                <Card>
-                  <CardBody>
-                    <CardTitle>{t.stats.byAgent}</CardTitle>
-                    <table className="w-full text-[12px]">
-                      <thead><tr className="text-left text-slate-400 dark:text-slate-500">
-                        <th className="pb-1">{t.stats.agentCol}</th><th className="pb-1 text-right">Запросов</th>
-                      </tr></thead>
-                      <tbody>
-                        {ocData.by_agent.slice(0, 8).map(r => (
-                          <tr key={r.key || '(—)'} className="border-t border-slate-100 dark:border-slate-800">
-                            <td className="py-1 font-mono flex items-center gap-1"><Bot size={12} className="text-slate-400" />{r.key || '—'}</td>
-                            <td className="py-1 text-right">{r.count}</td>
-                          </tr>
-                        ))}
-                      </tbody>
-                    </table>
-                  </CardBody>
-                </Card>
-              )}
-            </div>
-          )}
-
-          {/* Таблица запросов */}
-          <Card>
-            <CardBody className="overflow-x-auto">
-              <CardTitle right={ocLoading ? <RefreshCw size={14} className="animate-spin text-slate-400" /> : undefined}>
-                {t.stats.requestsTable} ({ocTotal})
-              </CardTitle>
-              {(ocData?.items.length ?? 0) === 0 ? (
-                <p className="text-[13px] text-slate-400 dark:text-slate-500 p-4">{t.stats.noData}</p>
-              ) : (
-                <table className="w-full text-[12px]">
-                  <thead>
-                    <tr className="text-left text-slate-400 dark:text-slate-500 border-b border-slate-200 dark:border-slate-700">
-                      <th className="px-3 py-2">{t.stats.time}</th>
-                      <th className="px-3 py-2">{t.stats.filterClient}</th>
-                      <th className="px-3 py-2">{t.stats.user}</th>
-                      <th className="px-3 py-2">{t.stats.base}</th>
-                      <th className="px-3 py-2">{t.stats.serverCol}</th>
-                      <th className="px-3 py-2">{t.stats.agentCol}</th>
-                      <th className="px-3 py-2">{t.stats.pathCol}</th>
-                      <th className="px-3 py-2">{t.stats.promptCol}</th>
-                      <th className="px-3 py-2 text-right">{t.stats.tokensCol}</th>
-                      <th className="px-3 py-2 text-right">{t.stats.timeCol}</th>
-                      <th className="px-3 py-2">{t.stats.status}</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {(ocData?.items || []).map(r => {
-                      const expanded = !!ocExpanded[r.id];
-                      return (
-                        <Fragment key={r.id}>
-                          <tr
-                            className="border-b border-slate-100 dark:border-slate-800 hover:bg-slate-50 dark:hover:bg-slate-800/50 cursor-pointer"
-                            onClick={() => r.prompt && setOcExpanded(p => ({ ...p, [r.id]: !p[r.id] }))}
-                          >
-                            <td className="px-3 py-2 whitespace-nowrap font-mono text-[11px]">
-                              {r.ts ? new Date(r.ts).toLocaleString('ru-RU', { day: '2-digit', month: '2-digit', year: '2-digit', hour: '2-digit', minute: '2-digit' }) : '—'}
-                            </td>
-                            <td className="px-3 py-2">
-                              <Badge tone={r.client === 'onec' ? 'blue' : 'purple'}>
-                                {r.client === 'onec' ? t.stats.clientOnec : t.stats.clientAi1c}
-                              </Badge>
-                            </td>
-                            <td className="px-3 py-2 font-mono">{r.user_id || '—'}</td>
-                            <td className="px-3 py-2 font-mono">{r.base || '—'}</td>
-                            <td className="px-3 py-2 font-mono">{r.server}</td>
-                            <td className="px-3 py-2 font-mono">{r.agent || '—'}</td>
-                            <td className="px-3 py-2 font-mono text-[11px] max-w-[140px] truncate" title={r.path}>{r.path}</td>
-                            <td className="px-3 py-2">
-                              {r.prompt ? (
-                                <button
-                                  type="button"
-                                  className={`text-left text-[12px] max-w-[320px] truncate ${expanded ? 'text-slate-800 dark:text-slate-100' : 'text-slate-500 dark:text-slate-400 hover:text-slate-700 dark:hover:text-slate-200'}`}
-                                  title={expanded ? t.stats.hidePrompt : t.stats.showPrompt}
-                                >
-                                  {r.prompt}
-                                </button>
-                              ) : (
-                                <span className="text-slate-400 dark:text-slate-500">—</span>
-                              )}
-                            </td>
-                            <td className="px-3 py-2 text-right font-mono whitespace-nowrap" title={r.tokens_in != null ? `in: ${r.tokens_in.toLocaleString()} / out: ${r.tokens_out?.toLocaleString() ?? '—'}` : undefined}>
-                              {r.tokens_in != null || r.tokens_out != null ? `${fmtTokens(r.tokens_in)} / ${fmtTokens(r.tokens_out)}` : '—'}
-                            </td>
-                            <td className="px-3 py-2 text-right font-mono whitespace-nowrap">{fmtDuration(r.duration_ms)}</td>
-                            <td className="px-3 py-2">
-                              <Badge tone={r.status >= 200 && r.status < 400 ? 'green' : 'red'}>{r.status}</Badge>
-                            </td>
-                          </tr>
-                          {expanded && r.prompt && (
-                            <tr className="border-b border-slate-100 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-950/40">
-                              <td colSpan={10} className="px-3 py-2">
-                                <pre className="whitespace-pre-wrap break-words font-mono text-[12px] leading-relaxed text-slate-700 dark:text-slate-200 max-h-64 overflow-y-auto">{r.prompt}</pre>
-                              </td>
-                            </tr>
-                          )}
-                        </Fragment>
-                      );
-                    })}
-                  </tbody>
-                </table>
-              )}
-            </CardBody>
-          </Card>
-
-          {/* Пагинация */}
-          {ocTotal > pageSize && (
-            <div className="flex items-center justify-between mt-3">
-              <Btn variant="ghost" disabled={ocPage === 0} onClick={() => setOcPage(p => p - 1)} className="!text-xs">← {t.stats.prevPage}</Btn>
-              <span className="text-[12px] text-slate-400 dark:text-slate-500">Стр. {ocPage + 1} из {Math.ceil(ocTotal / pageSize)}</span>
-              <Btn variant="ghost" disabled={(ocPage + 1) * pageSize >= ocTotal} onClick={() => setOcPage(p => p + 1)} className="!text-xs">{t.stats.nextPage} →</Btn>
-            </div>
-          )}
-        </>
-      ) : isDialogs ? (
-        <DialogsView fUser={fUser} fBase={fBase} fAgent={fAgent} />
-      ) : (
-        <>
-      {/* Сводные карточки */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 mb-4">
-        {statCards.map(c => (
+      {/* KPI-карточки */}
+      <div className="grid grid-cols-2 md:grid-cols-5 gap-3 mb-4">
+        {cards.map(c => (
           <Card key={c.label}>
             <CardBody className="flex items-center gap-3">
-              <div className={`p-2.5 rounded-lg ${c.chip}`}><c.icon size={20} /></div>
+              <div className={`p-2.5 rounded-lg ${c.chip}`}><c.icon size={18} /></div>
               <div className="min-w-0">
-                <p className="text-[11px] text-slate-400 dark:text-slate-500 uppercase tracking-wide">{c.label}</p>
-                <p className="text-xl font-semibold text-slate-800 dark:text-slate-100">{c.value}</p>
+                <p className="text-[11px] text-slate-400 dark:text-slate-500 uppercase tracking-wide truncate">{c.label}</p>
+                <p className="text-xl font-semibold text-slate-800 dark:text-slate-100 font-mono">{typeof c.value === 'number' ? c.value.toLocaleString('ru-RU') : c.value}</p>
               </div>
             </CardBody>
           </Card>
         ))}
       </div>
 
-      {/* Мини-таблицы: по пользователям / базам / агентам */}
-      {summary && (summary.by_user.length > 0 || summary.by_base.length > 0 || summary.by_agent.length > 0) && (
-        <div className="grid grid-cols-1 lg:grid-cols-3 gap-3 mb-4">
-          <Card>
-            <CardBody>
-              <CardTitle>{t.stats.byUser}</CardTitle>
-              <table className="w-full text-[12px]">
-                <thead><tr className="text-left text-slate-400 dark:text-slate-500">
-                  <th className="pb-1">{t.stats.user}</th><th className="pb-1 text-right">Запросов</th><th className="pb-1 text-right">Токенов</th>
-                </tr></thead>
-                <tbody>
-                  {summary.by_user.slice(0, 8).map(r => (
-                    <tr key={r.user_id} className="border-t border-slate-100 dark:border-slate-800">
-                      <td className="py-1 font-mono">{r.user_id}</td>
-                      <td className="py-1 text-right">{r.count}</td>
-                      <td className="py-1 text-right">{r.tokens.toLocaleString()}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </CardBody>
-          </Card>
-          <Card>
-            <CardBody>
-              <CardTitle>{t.stats.byBase}</CardTitle>
-              <table className="w-full text-[12px]">
-                <thead><tr className="text-left text-slate-400 dark:text-slate-500">
-                  <th className="pb-1">{t.stats.base}</th><th className="pb-1 text-right">Запросов</th>
-                </tr></thead>
-                <tbody>
-                  {summary.by_base.slice(0, 8).map(r => (
-                    <tr key={r.base_name} className="border-t border-slate-100 dark:border-slate-800">
-                      <td className="py-1 font-mono flex items-center gap-1"><Database size={12} className="text-slate-400" />{r.base_name}</td>
-                      <td className="py-1 text-right">{r.count}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </CardBody>
-          </Card>
-          <Card>
-            <CardBody>
-              <CardTitle>{t.stats.byAgent}</CardTitle>
-              <table className="w-full text-[12px]">
-                <thead><tr className="text-left text-slate-400 dark:text-slate-500">
-                  <th className="pb-1">{t.stats.agent}</th><th className="pb-1 text-right">Запросов</th>
-                </tr></thead>
-                <tbody>
-                  {summary.by_agent.slice(0, 8).map(r => (
-                    <tr key={r.agent} className="border-t border-slate-100 dark:border-slate-800">
-                      <td className="py-1 font-mono flex items-center gap-1"><Bot size={12} className="text-slate-400" />{r.agent}</td>
-                      <td className="py-1 text-right">{r.count}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </CardBody>
-          </Card>
-        </div>
-      )}
+      {/* Разбивки */}
+      <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-3 mb-4">
+        <GroupTable title={t.stats.ocByServer} icon={<Terminal size={13} className="text-slate-400" />} rows={data?.by_server ?? []} />
+        <GroupTable title={t.stats.ocByAgent} icon={<Bot size={13} className="text-slate-400" />} rows={data?.by_agent ?? []} />
+        <GroupTable title={t.stats.ocByUser} icon={<Users size={13} className="text-slate-400" />} rows={data?.by_user ?? []} />
+        <GroupTable title={t.stats.ocByBase} icon={<Database size={13} className="text-slate-400" />} rows={data?.by_base ?? []} />
+      </div>
 
-      {/* Таблица запросов */}
+      {/* Таблица сессий */}
       <Card>
         <CardBody className="overflow-x-auto">
-          <CardTitle>{t.stats.requestsTable} ({total})</CardTitle>
-          <div className="overflow-x-auto -mx-4 px-4">
-          {requests.length === 0 ? (
-            <p className="text-[13px] text-slate-400 dark:text-slate-500 p-4">{t.stats.noData}</p>
-          ) : (
-            <table className="w-full text-[12px]">
-              <thead>
-                <tr className="text-left text-slate-400 dark:text-slate-500 border-b border-slate-200 dark:border-slate-700">
-                  <th className="px-3 py-2">{t.stats.time}</th>
-                  <th className="px-3 py-2">{t.stats.user}</th>
-                  <th className="px-3 py-2">{t.stats.base}</th>
-                  <th className="px-3 py-2">{t.stats.agent}</th>
-                  <th className="px-3 py-2">{t.stats.model}</th>
-                  <th className="px-3 py-2">{t.stats.question}</th>
-                  <th className="px-3 py-2">{t.stats.status}</th>
-                  <th className="px-3 py-2 text-right">{t.stats.tokens}</th>
-                  <th className="px-3 py-2 text-right">{t.stats.elapsed}</th>
-                </tr>
-              </thead>
-              <tbody>
-                {requests.map(r => (
-                  <tr key={r.id} className="border-b border-slate-100 dark:border-slate-800 hover:bg-slate-50 dark:hover:bg-slate-800/50">
-                    <td className="px-3 py-2 whitespace-nowrap font-mono text-[11px]">
-                      {r.created_at ? new Date(r.created_at).toLocaleString('ru-RU', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }) : '—'}
-                    </td>
-                    <td className="px-3 py-2 font-mono">{r.user_id}</td>
-                    <td className="px-3 py-2 font-mono">{r.base_name || '—'}</td>
-                    <td className="px-3 py-2 font-mono">{r.agent || '—'}</td>
-                    <td className="px-3 py-2 font-mono text-[11px] max-w-[140px] truncate" title={r.model || ''}>{r.model || '—'}</td>
-                    <td className="px-3 py-2 max-w-[200px] truncate" title={r.question}>{r.question}</td>
-                    <td className="px-3 py-2">
-                      <Badge tone={r.status === 'ok' ? 'green' : 'red'}>{r.status}</Badge>
-                    </td>
-                    <td className="px-3 py-2 text-right font-mono">{r.total_tokens.toLocaleString()}</td>
-                    <td className="px-3 py-2 text-right font-mono">{r.elapsed_s}s</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          )}
-          </div>
+          <CardTitle right={loading ? <RefreshCw size={14} className="animate-spin text-slate-400" /> : undefined}>
+            {t.stats.ocSessions} ({total})
+          </CardTitle>
+          <TableShell colSpan={9} empty={total === 0 && !loading ? { text: t.stats.ocNoSessions } : null}
+            head={<><Th>{t.stats.ocColCreated}</Th><Th>{t.stats.ocColTitle}</Th><Th>{t.stats.ocColUser}</Th><Th>{t.stats.ocColAgent}</Th><Th>{t.stats.ocColServer}</Th><Th>{t.stats.ocColBase}</Th><Th right>{t.stats.ocColTokens}</Th><Th>Статус</Th><Th right>{t.common.actions}</Th></>}>
+            {(data?.items ?? []).map(r => {
+              const openDetail = () => setDetail({ serverId: r.server_id, sessionId: r.id, title: r.title || '' });
+              return (
+                <Row key={r.id} className="cursor-pointer" onClick={openDetail}>
+                  <Td><span className="text-xs text-slate-500 dark:text-slate-400 whitespace-nowrap">{fmtTs(r.created)}</span></Td>
+                  <Td>
+                    <button type="button" className="text-sm font-medium text-slate-800 dark:text-slate-100 hover:underline cursor-pointer text-left focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 rounded"
+                      onClick={e => { e.stopPropagation(); openDetail(); }}>
+                      {r.title || <span className={monoCls + ' text-xs'}>{r.id.slice(0, 24)}…</span>}
+                    </button>
+                  </Td>
+                  <Td><span className="text-sm">{r.user || '—'}</span></Td>
+                  <Td><span className={monoCls + ' text-xs'}>{r.agent || '—'}</span></Td>
+                  <Td><span className="text-sm">{r.server_name}</span></Td>
+                  <Td>{r.base ? <Badge tone="sky">{r.base}</Badge> : '—'}</Td>
+                  <Td className="text-right">
+                    <span className={monoCls + ' text-xs text-slate-500 dark:text-slate-400'} title={`${r.tokens_in.toLocaleString()} / ${r.tokens_out.toLocaleString()}`}>
+                      {fmtNum(r.tokens_in)} / {fmtNum(r.tokens_out)}
+                    </span>
+                  </Td>
+                  <Td>{outcomeBadge(r.outcome)}</Td>
+                  <Td className="text-right">
+                    <Btn variant="outline" className="!px-2 !py-1 !text-xs" onClick={e => { e.stopPropagation(); setDialog({ serverId: r.server_id, session: { id: r.id, title: r.title, user: r.user } }); }}>
+                      <MessageSquare size={13} /> {t.stats.ocOpenDialog}
+                    </Btn>
+                  </Td>
+                </Row>
+              );
+            })}
+          </TableShell>
         </CardBody>
       </Card>
 
       {/* Пагинация */}
-      {total > pageSize && (
+      {total > PAGE_SIZE && (
         <div className="flex items-center justify-between mt-3">
-          <Btn variant="ghost" disabled={page === 0} onClick={() => setPage(p => p - 1)} className="!text-xs">
-            ← {t.stats.prevPage}
-          </Btn>
-          <span className="text-[12px] text-slate-400 dark:text-slate-500">
-            Стр. {page + 1} из {Math.ceil(total / pageSize)}
-          </span>
-          <Btn variant="ghost" disabled={(page + 1) * pageSize >= total} onClick={() => setPage(p => p + 1)} className="!text-xs">
-            {t.stats.nextPage} →
-          </Btn>
+          <Btn variant="ghost" disabled={page === 0} onClick={() => setPage(p => p - 1)} className="!text-xs">← {t.stats.prevPage}</Btn>
+          <span className="text-[12px] text-slate-400 dark:text-slate-500">Стр. {page + 1} из {Math.ceil(total / PAGE_SIZE)}</span>
+          <Btn variant="ghost" disabled={(page + 1) * PAGE_SIZE >= total} onClick={() => setPage(p => p + 1)} className="!text-xs">{t.stats.nextPage} →</Btn>
         </div>
       )}
-        </>
+
+      {detail && (
+        <SessionDetailModal serverId={detail.serverId} sessionId={detail.sessionId} title={detail.title} onClose={() => setDetail(null)} />
+      )}
+      {dialog && (
+        <SessionDialogModal serverId={dialog.serverId} session={dialog.session} onClose={() => setDialog(null)} />
       )}
     </div>
   );

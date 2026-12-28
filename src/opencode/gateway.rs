@@ -137,6 +137,106 @@ fn record_session(session_id: &str, server_id: &str, base: Option<String>, base_
     );
 }
 
+/// Постоянная привязка сессии OpenCode → пользователь/база/сервер (таблица
+/// opencode_session_bindings). Вызывается из gateway_any при создании сессии
+/// и при каждом запросе к /api/session/{id}/... — переживает рестарт шлюза.
+/// Ошибка БД не ломает прокси: только warn.
+pub fn record_session_binding(
+    db: &crate::db::Database,
+    session_id: &str,
+    server_id: &str,
+    server_name: &str,
+    base: Option<&str>,
+    user_id: Option<&str>,
+    client: &str,
+) {
+    let now = chrono::Utc::now().format("%Y-%m-%dT%H:%M:%S%.3fZ").to_string();
+    // UPSERT: первая запись фиксирует created_at, последующие обновляют поля.
+    let res = db.conn.execute(
+        "INSERT INTO opencode_session_bindings (session_id, server_id, server_name, base, user_id, client, created_at, updated_at)
+         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?7)
+         ON CONFLICT(session_id) DO UPDATE SET
+            server_id = excluded.server_id,
+            server_name = excluded.server_name,
+            base = COALESCE(excluded.base, opencode_session_bindings.base),
+            user_id = COALESCE(excluded.user_id, opencode_session_bindings.user_id),
+            client = excluded.client,
+            updated_at = excluded.updated_at",
+        rusqlite::params![session_id, server_id, server_name, base, user_id, client, now],
+    );
+    if let Err(e) = res {
+        tracing::warn!("gateway: не удалось записать привязку сессии {session_id}: {e}");
+    }
+}
+
+/// Одноразовый backfill привязок из opencode_requests (история до миграции 022):
+/// session_id разбирается из пути запроса, user/base — из строки. Вызывается при
+/// старте; существующие привязки не перезаписываются.
+pub fn backfill_session_bindings(db: &crate::db::Database) {
+    let rows: Vec<(String, Option<String>, Option<String>, String, String)> = match db.conn.prepare(
+        "SELECT path, user_id, base, server, ts FROM opencode_requests ORDER BY id ASC",
+    ) {
+        Ok(mut stmt) => stmt
+            .query_map([], |r| {
+                Ok((
+                    r.get::<_, String>(0)?,
+                    r.get::<_, Option<String>>(1)?,
+                    r.get::<_, Option<String>>(2)?,
+                    r.get::<_, String>(3)?,
+                    r.get::<_, String>(4)?,
+                ))
+            })
+            .map(|rows| rows.flatten().collect())
+            .unwrap_or_default(),
+        Err(_) => return,
+    };
+    let mut inserted = 0usize;
+    for (path, user_id, base, server_name, ts) in rows {
+        // sid_from_path: /api/session/{id}/... с id вида ses_...
+        let Some(sid) = path
+            .strip_prefix("/api/session/")
+            .and_then(|rest| rest.split('/').next())
+            .filter(|s| !s.is_empty() && s.starts_with("ses_"))
+            .map(str::to_string)
+        else {
+            continue;
+        };
+        let exists: bool = db
+            .conn
+            .query_row(
+                "SELECT COUNT(*) > 0 FROM opencode_session_bindings WHERE session_id = ?1",
+                rusqlite::params![sid],
+                |r| r.get::<_, bool>(0),
+            )
+            .unwrap_or(false);
+        if exists {
+            continue;
+        }
+        let server_id: Option<String> = db
+            .conn
+            .query_row(
+                "SELECT id FROM opencode_servers WHERE name = ?1",
+                rusqlite::params![server_name],
+                |r| r.get::<_, String>(0),
+            )
+            .ok();
+        let Some(server_id) = server_id else { continue };
+        let client = if user_id.is_some() { "onec" } else { "ai1c" };
+        let base_val = base.filter(|b| !b.is_empty());
+        let res = db.conn.execute(
+            "INSERT OR IGNORE INTO opencode_session_bindings (session_id, server_id, server_name, base, user_id, client, created_at, updated_at)
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?7)",
+            rusqlite::params![sid, server_id, server_name, base_val, user_id, client, ts],
+        );
+        if matches!(res, Ok(_)) {
+            inserted += 1;
+        }
+    }
+    if inserted > 0 {
+        tracing::info!("gateway: backfill привязок сессий из opencode_requests — {inserted} шт.");
+    }
+}
+
 fn lookup_session(session_id: &str) -> Option<SessionEntry> {
     let map = SESSIONS.lock().unwrap();
     let e = map.get(session_id)?;
@@ -1082,6 +1182,21 @@ async fn gateway_any(
         }
     }
 
+    // Постоянная привязка сессии (SQLite): и для JWT-пользователей, и для
+    // AI-1C-анонима — иначе статистика теряет сессии после рестарта шлюза.
+    if let Some(sid) = extract_session_id(&path, &bytes) {
+        let db = state.db.lock().await;
+        record_session_binding(
+            &db,
+            &sid,
+            &server.id,
+            &server.name,
+            base_routed.as_deref(),
+            jwt_info.as_ref().map(|(s, _, _, _)| s.as_str()),
+            if jwt_info.is_some() { "onec" } else { "ai1c" },
+        );
+    }
+
     // Прокси (SSE — по Content-Type ответа).
     let resp = proxy_raw_pub(
         &reqwest::Client::new(),
@@ -1121,6 +1236,7 @@ async fn gateway_any(
                         .or_else(|| v.get("data").and_then(|d| d.get("id")))
                         .and_then(|i| i.as_str());
                     if let Some(sid) = sid {
+                        let exp_val = jwt_info.as_ref().map(|(_, e, _, _)| *e).unwrap_or(0);
                         record_session(
                             sid,
                             &server.id,
@@ -1128,7 +1244,19 @@ async fn gateway_any(
                             jwt_info.as_ref().and_then(|(_, _, _, bu)| bu.clone()),
                             jwt_info.as_ref().map(|(s, _, _, _)| s.clone()),
                             bearer,
-                            jwt_info.map(|(_, e, _, _)| e).unwrap_or(0),
+                            exp_val,
+                        );
+                        // Постоянная привязка новой сессии (SQLite) — и для JWT,
+                        // и для AI-1C-анонима.
+                        let db = state.db.lock().await;
+                        record_session_binding(
+                            &db,
+                            sid,
+                            &server.id,
+                            &server.name,
+                            base_routed.as_deref(),
+                            jwt_info.as_ref().map(|(s, _, _, _)| s.as_str()),
+                            if jwt_info.is_some() { "onec" } else { "ai1c" },
                         );
                     }
                 }

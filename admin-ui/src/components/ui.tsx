@@ -112,12 +112,12 @@ export function Th({ children, right, className = '' }: { children: ReactNode; r
   return <th className={`${right ? 'text-right' : 'text-left'} px-4 py-2.5 font-medium text-xs uppercase tracking-wide text-slate-500 dark:text-slate-400 ${className}`}>{children}</th>;
 }
 
-export function Td({ children, className = '' }: { children: ReactNode; className?: string }) {
-  return <td className={`px-4 py-2.5 align-middle ${className}`}>{children}</td>;
+export function Td({ children, className = '', ...rest }: React.TdHTMLAttributes<HTMLTableCellElement>) {
+  return <td className={`px-4 py-2.5 align-middle ${className}`.trim()} {...rest}>{children}</td>;
 }
 
-export function Row({ children, className = '' }: { children: ReactNode; className?: string }) {
-  return <tr className={`border-b border-slate-100 last:border-0 hover:bg-slate-50 dark:border-slate-800/70 dark:hover:bg-slate-800/40 ${className}`.trim()}>{children}</tr>;
+export function Row({ children, className = '', ...rest }: React.HTMLAttributes<HTMLTableRowElement>) {
+  return <tr className={`border-b border-slate-100 last:border-0 hover:bg-slate-50 dark:border-slate-800/70 dark:hover:bg-slate-800/40 ${className}`.trim()} {...rest}>{children}</tr>;
 }
 
 export function Field({ label, children, hint, className = '' }: { label: string; children: ReactNode; hint?: string; className?: string }) {

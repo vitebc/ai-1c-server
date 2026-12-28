@@ -628,9 +628,9 @@ fn section_for(path: &str) -> Option<&'static str> {
         "agent-rag"
     } else if rest.starts_with("agent-backend") {
         "agent-backend"
-    } else if rest == "opencode/stats" {
-        // Статистика запросов OpenCode — как остальная статистика: секция
-        // dashboard (есть у всех ролей), а не привилегированная opencode.
+    } else if rest == "opencode/stats" || rest.starts_with("opencode/stats/") {
+        // Статистика OpenCode (запросы и сессии) — как остальная статистика:
+        // секция dashboard (есть у всех ролей), а не привилегированная opencode.
         "dashboard"
     } else if rest.starts_with("opencode/agent-access") || rest.starts_with("opencode/onec-users") {
         // Per-user agent access control: admin-only by default.

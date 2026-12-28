@@ -4035,6 +4035,8 @@ pub fn routes() -> Router<Arc<AppState>> {
             "/servers/{id}/sessions/{sid}/messages",
             get(server_session_messages),
         )
+        // Статистика по сессиям (секция dashboard — см. auth::section_for).
+        .merge(crate::opencode::stats::routes())
         .route("/ai1c/token", get(ai1c_token_get).put(ai1c_token_put))
         .route("/logs", get(logs))
         .route("/stats", get(stats))

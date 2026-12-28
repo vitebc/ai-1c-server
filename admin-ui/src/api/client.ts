@@ -335,6 +335,13 @@ export const api = {
     const qs = Object.entries(params).filter(([, v]) => v).map(([k, v]) => `${k}=${encodeURIComponent(v)}`).join('&');
     return request<{ ok: boolean; data?: import('../types').OpencodeStatsData; error?: string }>(`/opencode/stats${qs ? `?${qs}` : ''}`);
   },
+  // Статистика OpenCode по сессиям (/stats)
+  getOcSessions: (params: Record<string, string>) => {
+    const qs = Object.entries(params).filter(([, v]) => v !== '' && v != null).map(([k, v]) => `${k}=${encodeURIComponent(v)}`).join('&');
+    return request<{ ok: boolean; data?: import('../types').OcSessionsData; error?: string }>(`/opencode/stats/sessions${qs ? `?${qs}` : ''}`);
+  },
+  getOcSessionDetail: (serverId: string, sid: string) =>
+    request<{ ok: boolean; data?: import('../types').OcSessionDetail; error?: string }>(`/opencode/stats/sessions/${encodeURIComponent(serverId)}/${encodeURIComponent(sid)}`),
   getSessions: (params: Record<string, string>) => {
     const qs = Object.entries(params).filter(([, v]) => v).map(([k, v]) => `${k}=${encodeURIComponent(v)}`).join('&');
     return request<{ ok: boolean; data?: { total: number; items: import('../types').ChatSessionItem[] }; error?: string }>(`/agent-backend/sessions${qs ? `?${qs}` : ''}`);

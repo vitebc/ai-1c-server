@@ -383,6 +383,116 @@ export interface OpencodeStatsData {
   tokens_out_total: number;
 }
 
+// ─── Статистика OpenCode по сессиям (/stats) ────────────────────────
+
+export interface OcSessionRow {
+  id: string;
+  server_id: string;
+  server_name: string;
+  title: string | null;
+  agent: string | null;
+  model: string | null;
+  created: number;
+  updated: number | null;
+  outcome: string | null;
+  tokens_in: number;
+  tokens_out: number;
+  cache_read: number;
+  cache_write: number;
+  cost: number;
+  user: string | null;
+  base: string | null;
+  client: string;
+}
+
+export interface OcGroupAgg {
+  key: string;
+  sessions: number;
+  users: number;
+  tokens_in: number;
+  tokens_out: number;
+  cache_read: number;
+  cache_write: number;
+  cost: number;
+}
+
+export interface OcSessionsData {
+  total: number;
+  items: OcSessionRow[];
+  summary: { sessions: number; users: number; tokens_in: number; tokens_out: number; cache_read: number; cache_write: number; cost: number };
+  by_server: OcGroupAgg[];
+  by_agent: OcGroupAgg[];
+  by_user: OcGroupAgg[];
+  by_base: OcGroupAgg[];
+  filters: { servers: string[]; agents: string[]; users: string[]; bases: string[] };
+  server_errors: { server: string; error: string }[];
+}
+
+export interface OcToolStat {
+  name: string;
+  calls: number;
+  succeeded: number;
+  failed: number;
+  unfinished: number;
+  duration_p50_ms: number | null;
+}
+
+export interface OcMcpGroup extends OcToolStat {
+  tools: OcToolStat[];
+}
+
+export interface OcContextPart {
+  label: string | null;
+  source: string | null;
+  chars: number | null;
+  tokens: number | null;
+  text: string | null;
+}
+
+export interface OcSessionDetail {
+  meta: {
+    id: string;
+    server_id: string;
+    title: string | null;
+    agent: string | null;
+    model: string | null;
+    provider: string | null;
+    outcome: string | null;
+    created: number | null;
+    updated: number | null;
+    idle: number | null;
+    tokens_in: number;
+    tokens_out: number;
+    tokens_reasoning: number;
+    cache_read: number;
+    cache_write: number;
+    cost: number;
+    user: string | null;
+    base: string | null;
+    client: string | null;
+  };
+  messages: { user: number; assistant: number; total: number };
+  tools: {
+    total_calls: number;
+    succeeded: number;
+    failed: number;
+    unfinished: number;
+    by_mcp: OcMcpGroup[];
+    by_tool: OcToolStat[];
+  };
+  system_tools: {
+    available: boolean;
+    reason?: string;
+    estimated_total?: number | null;
+    compacted?: boolean | null;
+    compaction_count?: number | null;
+    window?: { measured: number | null; limit: number | null } | null;
+    system?: OcContextPart[];
+    tools?: OcContextPart[];
+    buckets?: { id: string | null; tokens: number | null; count: number | null }[];
+  };
+}
+
 export interface ChatSessionItem {
   id: number;
   user_id: string;

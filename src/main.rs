@@ -153,6 +153,12 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
             // Шлюз OpenCode: listener :9020 (прокси API/SSE + RLS-мост).
             tokio::spawn(opencode::spawn(state.clone()));
 
+            // Backfill привязок сессий из opencode_requests (история до миграции 022).
+            {
+                let db = state.db.lock().await;
+                crate::opencode::gateway::backfill_session_bindings(&db);
+            }
+
             // Фоновая задача: ротация логов (удаление записей старше 7 дней) раз в сутки.
             {
                 let logs = log_buffer.clone();
