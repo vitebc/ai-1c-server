@@ -3302,12 +3302,29 @@ pub async fn server_session_messages(
                 }
             }
         }
+        // Tool calls: assistant content parts с type="tool".
+        let mut tools: Vec<Value> = Vec::new();
+        if let Some(parts) = m.get("content").and_then(|c| c.as_array()) {
+            for p in parts {
+                if p.get("type").and_then(|v| v.as_str()) == Some("tool") {
+                    let name = p.get("name").and_then(|v| v.as_str()).unwrap_or("?");
+                    let status = p.get("state").and_then(|s| s.get("status")).and_then(|v| v.as_str()).unwrap_or("");
+                    let call_id = p.get("callID").and_then(|v| v.as_str());
+                    tools.push(json!({
+                        "name": name,
+                        "status": status,
+                        "call_id": call_id,
+                    }));
+                }
+            }
+        }
         messages.push(json!({
             "role": role,
             "text": text,
             "time": m.get("time").and_then(|t| t.get("created")),
             "agent": m.get("agent"),
             "model": m.get("model").and_then(|m2| m2.get("id")).and_then(|v| v.as_str()),
+            "tools": tools,
         }));
     }
     Ok(Json(json!({ "count": messages.len(), "messages": messages })))

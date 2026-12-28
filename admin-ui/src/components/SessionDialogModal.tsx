@@ -17,20 +17,29 @@ export function fmtTs(ms?: number | null): string {
   return `${p(d.getDate())}.${p(d.getMonth() + 1)}.${d.getFullYear()} ${p(d.getHours())}:${p(d.getMinutes())}`;
 }
 
+export type DialogMessage = {
+  role: 'user' | 'assistant';
+  text: string;
+  time?: number | null;
+  agent?: string | null;
+  model?: string | null;
+  tools?: { name: string; status: string; call_id?: string | null }[];
+};
+
 /** Полный диалог сессии OpenCode (общий для страницы OpenCode и статистики). */
 export function SessionDialogModal({ serverId, session, onClose }: {
   serverId: string;
   session: DialogSession;
   onClose: () => void;
 }) {
-  const [msgs, setMsgs] = useState<{ role: 'user' | 'assistant'; text: string; time?: number | null; agent?: string | null; model?: string | null }[] | null>(null);
+  const [msgs, setMsgs] = useState<DialogMessage[] | null>(null);
   const [err, setErr] = useState('');
 
   useEffect(() => {
     let cancelled = false;
     setMsgs(null);
     api.getOpencodeServerSessionMessages(serverId, session.id)
-      .then(r => { if (!cancelled) setMsgs(r.messages); })
+      .then(r => { if (!cancelled) setMsgs(r.messages as DialogMessage[]); })
       .catch(e => { if (!cancelled) setErr(errText(e, 'Ошибка')); });
     return () => { cancelled = true; };
   }, [serverId, session.id]);
@@ -51,7 +60,20 @@ export function SessionDialogModal({ serverId, session, onClose }: {
                 {m.model && <span className={monoCls + ' text-[10px] text-slate-400'}>{m.model}</span>}
                 <span className="text-[10px] text-slate-400 ml-auto">{fmtTs(m.time)}</span>
               </div>
-              <pre className="whitespace-pre-wrap break-words text-sm text-slate-800 dark:text-slate-200 font-sans m-0">{m.text}</pre>
+              {m.text && <pre className="whitespace-pre-wrap break-words text-sm text-slate-800 dark:text-slate-200 font-sans m-0">{m.text}</pre>}
+              {m.tools && m.tools.length > 0 && (
+                <div className="mt-2 space-y-1">
+                  {m.tools.map((tool, ti) => (
+                    <div key={ti} className="flex items-center gap-2 text-[11px] font-mono px-2 py-1 rounded bg-slate-100 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700">
+                      <span className={tool.status === 'completed' ? 'text-green-600 dark:text-green-400' : tool.status === 'error' ? 'text-red-600 dark:text-red-400' : 'text-slate-500'}>
+                        {tool.status === 'completed' ? '✓' : tool.status === 'error' ? '✗' : '…'}
+                      </span>
+                      <span className="text-slate-700 dark:text-slate-300 truncate" title={tool.name}>{tool.name}</span>
+                      {tool.call_id && <span className="text-slate-400 text-[10px] ml-auto shrink-0">{tool.call_id.slice(0, 8)}</span>}
+                    </div>
+                  ))}
+                </div>
+              )}
             </div>
           ))}
         </div>
