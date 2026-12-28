@@ -419,7 +419,7 @@ export interface OcGroupAgg {
 export interface OcSessionsData {
   total: number;
   items: OcSessionRow[];
-  summary: { sessions: number; users: number; tokens_in: number; tokens_out: number; cache_read: number; cache_write: number; cost: number };
+  summary: { sessions: number; users: number; tokens_in: number; tokens_out: number; cache_read: number; cache_write: number; cost: number; messages?: number; mcp_calls?: number; mcp_server_count?: number };
   by_server: OcGroupAgg[];
   by_agent: OcGroupAgg[];
   by_user: OcGroupAgg[];

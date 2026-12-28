@@ -117,8 +117,11 @@
   сообщения, tool-статистика по MCP-серверам, System & tools из context/usage,
   OpenCode ≥ 2.6). Привязка сессия→пользователь/база пишется шлюзом в
   `opencode_session_bindings` (миграция 022; backfill из `opencode_requests`
-  при старте). Страница `/stats` в админке; старый `/opencode/stats`
-  (запросы) оставлен для совместимости.
+  при старте). Сводные `messages`/`mcp_calls`/`mcp_server_count` — из
+  `opencode_session_msg_stats` (миграция 023): фоновый рефешер
+  (`stats::spawn_msg_stats_refresher`, раз в 5 мин) обновляет сессии, у которых
+  изменился `time.updated` на сервере OpenCode. Страница `/stats` в админке;
+  старый `/opencode/stats` (запросы) оставлен для совместимости.
 - **Admin UI** (React 19 + Vite 7 + Tailwind CSS v4 + react-router 7):
   Dashboard, MCP Servers, Models, Agent Studio, Skills, BSL LS, Configs,
   Приложение (Application), Logs, Users, OpenCode. Тёмная тема, i18n (ru),

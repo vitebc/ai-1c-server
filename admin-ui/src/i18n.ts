@@ -491,6 +491,7 @@ export const t = {
     ocSessionsTitle: 'Статистика OpenCode — сессии',
     ocFilterServer: 'Сервер', ocFilterUser: 'Пользователь',
     ocSessions: 'Сессии', ocUsers: 'Пользователи', ocTokensIn: 'Токены (вход)', ocTokensOut: 'Токены (выход)',
+    ocKpiMessages: 'Сообщения', ocKpiMcp: 'MCP-вызовы',
     ocCacheRead: 'Кэш (чтение)', ocCacheWrite: 'Кэш (запись)', ocCost: 'Стоимость, $',
     ocByServer: 'По серверам', ocByAgent: 'По агентам', ocByUser: 'По пользователям', ocByBase: 'По базам',
     ocColCreated: 'Дата создания', ocColTitle: 'Тема сессии', ocColUser: 'Пользователь',

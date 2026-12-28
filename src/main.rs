@@ -159,6 +159,10 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
                 crate::opencode::gateway::backfill_session_bindings(&db);
             }
 
+            // Фоновая агрегация сообщений/MCP-вызовов сессий для /stats (миграция 023):
+            // раз в 5 мин обновляет сессии, у которых изменился time.updated.
+            crate::opencode::stats::spawn_msg_stats_refresher(state.clone());
+
             // Фоновая задача: ротация логов (удаление записей старше 7 дней) раз в сутки.
             {
                 let logs = log_buffer.clone();

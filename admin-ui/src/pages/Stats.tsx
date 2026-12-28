@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
-import { BarChart3, Users, Zap, RefreshCw, Terminal, Bot, Database, MessageSquare, ChevronDown, ChevronRight } from 'lucide-react';
+import { BarChart3, Users, Zap, RefreshCw, Terminal, Bot, Database, MessageSquare, ChevronDown, ChevronRight, Plug } from 'lucide-react';
+import type { LucideIcon } from 'lucide-react';
 import { api } from '../api/client';
 import type { Me, OcSessionsData, OcSessionDetail, OcGroupAgg } from '../types';
 import { t } from '../i18n';
@@ -20,6 +21,15 @@ function monthStart(): string {
 
 function fmtNum(v: number): string {
   return v >= 1_000_000 ? `${(v / 1_000_000).toFixed(1)}M` : v >= 1000 ? `${(v / 1000).toFixed(1)}k` : String(v);
+}
+
+/// Русская плюрализация для «N сервер/сервера/серверов».
+function serversWord(n: number): string {
+  const m10 = n % 10;
+  const m100 = n % 100;
+  if (m10 === 1 && m100 !== 11) return 'сервер';
+  if (m10 >= 2 && m10 <= 4 && (m100 < 12 || m100 > 14)) return 'сервера';
+  return 'серверов';
 }
 
 function outcomeBadge(outcome: string | null) {
@@ -290,12 +300,15 @@ export default function Stats(_props: { me: Me | null }) {
   };
 
   const s = data?.summary;
-  const cards = [
+  const mcpServers = s?.mcp_server_count ?? 0;
+  const cards: { label: string; value: number | string; icon: LucideIcon; chip: string; sub?: string }[] = [
     { label: t.stats.ocSessions, value: s?.sessions ?? 0, icon: BarChart3, chip: 'bg-blue-50 text-blue-600 dark:bg-blue-950 dark:text-blue-300' },
     { label: t.stats.ocUsers, value: s?.users ?? 0, icon: Users, chip: 'bg-amber-50 text-amber-600 dark:bg-amber-950 dark:text-amber-300' },
     { label: t.stats.ocTokensIn, value: fmtNum(s?.tokens_in ?? 0), icon: Zap, chip: 'bg-sky-50 text-sky-600 dark:bg-sky-950 dark:text-sky-300' },
     { label: t.stats.ocTokensOut, value: fmtNum(s?.tokens_out ?? 0), icon: Zap, chip: 'bg-violet-50 text-violet-600 dark:bg-violet-950 dark:text-violet-300' },
     { label: t.stats.ocCacheRead, value: fmtNum(s?.cache_read ?? 0), icon: Zap, chip: 'bg-emerald-50 text-emerald-600 dark:bg-emerald-950 dark:text-emerald-300' },
+    { label: t.stats.ocKpiMessages, value: s?.messages ?? 0, icon: MessageSquare, chip: 'bg-teal-50 text-teal-600 dark:bg-teal-950 dark:text-teal-300' },
+    { label: t.stats.ocKpiMcp, value: s?.mcp_calls ?? 0, sub: `${mcpServers} ${serversWord(mcpServers)}`, icon: Plug, chip: 'bg-rose-50 text-rose-600 dark:bg-rose-950 dark:text-rose-300' },
   ];
 
   const total = data?.total ?? 0;
@@ -367,7 +380,7 @@ export default function Stats(_props: { me: Me | null }) {
       </Card>
 
       {/* KPI-карточки */}
-      <div className="grid grid-cols-2 md:grid-cols-5 gap-3 mb-4">
+      <div className="grid grid-cols-2 md:grid-cols-4 xl:grid-cols-7 gap-3 mb-4">
         {cards.map(c => (
           <Card key={c.label}>
             <CardBody className="flex items-center gap-3">
@@ -375,6 +388,7 @@ export default function Stats(_props: { me: Me | null }) {
               <div className="min-w-0">
                 <p className="text-[11px] text-slate-400 dark:text-slate-500 uppercase tracking-wide truncate">{c.label}</p>
                 <p className="text-xl font-semibold text-slate-800 dark:text-slate-100 font-mono">{typeof c.value === 'number' ? c.value.toLocaleString('ru-RU') : c.value}</p>
+                {c.sub && <p className="text-[10px] text-slate-400 dark:text-slate-500 truncate">{c.sub}</p>}
               </div>
             </CardBody>
           </Card>

@@ -377,6 +377,194 @@ fn median(values: &[u64]) -> Option<u64> {
     Some(v[v.len() / 2])
 }
 
+// ─── фоновая агрегация сообщений и MCP-вызовов ──────────────────────
+//
+// Общей статистике (/stats, сводка) нужны количество сообщений и вызовов
+// инструментов по сессиям, но OpenCode отдаёт их только пер-сессией (messages).
+// Чтобы страница не ждала десятки HTTP-запросов на каждый рендер, фоновый
+// рефешер собирает агрегаты в opencode_session_msg_stats (миграция 023):
+// раз в MSG_STATS_INTERVAL обновляет сессии, у которых на сервере OpenCode
+// изменился time.updated (или по которым агрегата ещё нет). Эндпоинт списка
+// только читает таблицу.
+
+const MSG_STATS_INTERVAL: Duration = Duration::from_secs(300);
+/// Страниц сообщений на сессию (200 сообщений на страницу).
+const MSG_STATS_MAX_PAGES: usize = 50;
+/// Параллельных запросов messages — чтобы не грузить серверы OpenCode.
+const MSG_STATS_CONCURRENCY: usize = 6;
+
+/// Запустить фоновый рефешер агрегатов (вызывается из main.rs при старте).
+pub fn spawn_msg_stats_refresher(state: Arc<AppState>) {
+    tokio::spawn(async move {
+        loop {
+            match refresh_msg_stats(&state).await {
+                Ok(n) if n > 0 => tracing::info!("msg stats: обновлено сессий: {n}"),
+                Ok(_) => {}
+                Err(e) => tracing::warn!("msg stats refresh failed: {e}"),
+            }
+            tokio::time::sleep(MSG_STATS_INTERVAL).await;
+        }
+    });
+}
+
+/// Один проход рефешера: обновить агрегаты изменившихся сессий. Возвращает
+/// число обновлённых сессий.
+async fn refresh_msg_stats(state: &Arc<AppState>) -> Result<usize, String> {
+    let (server_list, _default) = {
+        let db = state.db.lock().await;
+        load_servers_pub(&db)
+    };
+
+    // Привязки: session_id → server_id (только сессии через шлюз).
+    let bindings: Vec<(String, String)> = {
+        let db = state.db.lock().await;
+        let mut out = Vec::new();
+        if let Ok(mut stmt) = db.conn.prepare("SELECT session_id, server_id FROM opencode_session_bindings") {
+            if let Ok(rows) = stmt.query_map([], |r| Ok((r.get::<_, String>(0)?, r.get::<_, String>(1)?))) {
+                out.extend(rows.flatten());
+            }
+        }
+        out
+    };
+    if bindings.is_empty() {
+        return Ok(0);
+    }
+
+    // Существующие агрегаты: session_id → session_updated_ms.
+    let cached: HashMap<String, i64> = {
+        let db = state.db.lock().await;
+        let mut m = HashMap::new();
+        if let Ok(mut stmt) = db.conn.prepare(
+            "SELECT session_id, COALESCE(session_updated_ms, 0) FROM opencode_session_msg_stats",
+        ) {
+            if let Ok(rows) = stmt.query_map([], |r| Ok((r.get::<_, String>(0)?, r.get::<_, i64>(1)?))) {
+                m.extend(rows.flatten());
+            }
+        }
+        m
+    };
+
+    let sem = Arc::new(tokio::sync::Semaphore::new(MSG_STATS_CONCURRENCY));
+    let mut tasks = Vec::new();
+    for s in &server_list {
+        let bind: Vec<(String, String)> = bindings.iter().filter(|(_, sid)| *sid == s.id).cloned().collect();
+        if bind.is_empty() {
+            continue;
+        }
+        let (url, username, password, config_dir) =
+            (s.url.clone(), s.username.clone(), s.password.clone(), s.config_dir.clone());
+        let server_id = s.id.clone();
+        let cached = cached.clone();
+        let sem = sem.clone();
+        let st = state.clone();
+        tasks.push(tokio::spawn(async move {
+            // Список сессий сервера: id → time.updated. Сервер недоступен —
+            // пропускаем до следующего цикла (fetch вернёт пустой список).
+            let sessions = fetch_all_sessions(&url, &username, &password, 20).await;
+            let updated: HashMap<&str, i64> = sessions
+                .iter()
+                .filter_map(|s| {
+                    let id = s.get("id").and_then(|v| v.as_str())?;
+                    let upd = s.get("time").and_then(|t| t.get("updated")).and_then(|v| v.as_i64()).unwrap_or(0);
+                    Some((id, upd))
+                })
+                .collect();
+            let known_mcp = mcp_server_names(&config_dir);
+            let mut count = 0usize;
+            for (sid, _) in &bind {
+                let Some(&upd) = updated.get(sid.as_str()) else { continue };
+                if cached.get(sid).copied() == Some(upd) {
+                    continue; // ничего не изменилось
+                }
+                let _permit = sem.acquire().await.unwrap();
+                let messages = fetch_all_messages(&url, &username, &password, sid, MSG_STATS_MAX_PAGES).await;
+                let (user_msgs, assistant_msgs, mcp_calls, builtin_calls, mcp_servers) =
+                    count_msg_stats(&messages, &known_mcp);
+                let now_ms = std::time::SystemTime::now()
+                    .duration_since(std::time::UNIX_EPOCH)
+                    .map(|d| d.as_millis() as i64)
+                    .unwrap_or(0);
+                let servers_json = serde_json::to_string(&mcp_servers).unwrap_or_else(|_| "[]".into());
+                let db = st.db.lock().await;
+                let _ = db.conn.execute(
+                    "INSERT INTO opencode_session_msg_stats
+                       (session_id, server_id, user_msgs, assistant_msgs, tool_calls, mcp_calls, builtin_calls, mcp_servers, session_updated_ms, fetched_at)
+                     VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10)
+                     ON CONFLICT(session_id) DO UPDATE SET
+                       server_id = excluded.server_id,
+                       user_msgs = excluded.user_msgs,
+                       assistant_msgs = excluded.assistant_msgs,
+                       tool_calls = excluded.tool_calls,
+                       mcp_calls = excluded.mcp_calls,
+                       builtin_calls = excluded.builtin_calls,
+                       mcp_servers = excluded.mcp_servers,
+                       session_updated_ms = excluded.session_updated_ms,
+                       fetched_at = excluded.fetched_at",
+                    rusqlite::params![sid, server_id, user_msgs, assistant_msgs, mcp_calls + builtin_calls, mcp_calls, builtin_calls, servers_json, upd, now_ms],
+                );
+                count += 1;
+            }
+            count
+        }));
+    }
+
+    let mut total = 0usize;
+    for t in tasks {
+        match t.await {
+            Ok(n) => total += n,
+            Err(e) => return Err(format!("задача рефешера: {e}")),
+        }
+    }
+    Ok(total)
+}
+
+/// Подсчёт по сообщениям сессии: пользовательские/ассистентские сообщения,
+/// вызовы MCP- и встроенных инструментов, список использованных MCP-серверов.
+fn count_msg_stats(messages: &[Value], known_mcp: &[String]) -> (i64, i64, i64, i64, Vec<String>) {
+    let mut user_msgs = 0i64;
+    let mut assistant_msgs = 0i64;
+    for m in messages {
+        match m.get("type").and_then(|t| t.as_str()) {
+            Some("user") => user_msgs += 1,
+            Some("assistant") => assistant_msgs += 1,
+            _ => {}
+        }
+    }
+    let by_name = collect_tool_stats(messages);
+    let grouped = group_tools_by_mcp(&by_name, known_mcp);
+    let mut mcp_calls = 0i64;
+    let mut builtin_calls = 0i64;
+    let mut servers: Vec<String> = Vec::new();
+    for (gname, tot, _) in &grouped {
+        if gname == "builtin" {
+            builtin_calls += tot.calls as i64;
+        } else {
+            mcp_calls += tot.calls as i64;
+            servers.push(gname.clone());
+        }
+    }
+    servers.sort();
+    (user_msgs, assistant_msgs, mcp_calls, builtin_calls, servers)
+}
+
+/// Кэш агрегатов сообщений: session_id → (messages, mcp_calls, mcp_servers).
+fn msg_stats_map(db: &crate::db::Database) -> HashMap<String, (i64, i64, Vec<String>)> {
+    let mut m = HashMap::new();
+    if let Ok(mut stmt) = db.conn.prepare(
+        "SELECT session_id, COALESCE(user_msgs, 0) + COALESCE(assistant_msgs, 0), COALESCE(mcp_calls, 0), mcp_servers FROM opencode_session_msg_stats",
+    ) {
+        if let Ok(rows) = stmt.query_map([], |r| {
+            Ok((r.get::<_, String>(0)?, r.get::<_, i64>(1)?, r.get::<_, i64>(2)?, r.get::<_, String>(3)?))
+        }) {
+            for row in rows.flatten() {
+                let servers: Vec<String> = serde_json::from_str(&row.3).unwrap_or_default();
+                m.insert(row.0, (row.1, row.2, servers));
+            }
+        }
+    }
+    m
+}
+
 // ─── handlers ───────────────────────────────────────────────────────
 
 /// GET /api/admin/opencode/stats/sessions — список сессий + сводки.
@@ -455,6 +643,12 @@ pub async fn sessions(
         let db = state.db.lock().await;
         bindings_map(&db)
     };
+    // Агрегаты сообщений/MCP-вызовов (opencode_session_msg_stats, миграция 023;
+    // наполняет фоновый рефешер spawn_msg_stats_refresher).
+    let msg_stats = {
+        let db = state.db.lock().await;
+        msg_stats_map(&db)
+    };
     let server_name_by_id: HashMap<&str, &str> = server_list.iter().map(|s| (s.id.as_str(), s.name.as_str())).collect();
 
     // Собираем строки сессий (только с привязкой — через шлюз).
@@ -477,6 +671,9 @@ pub async fn sessions(
         user: Option<String>,
         base: Option<String>,
         client: String,
+        messages: i64,
+        mcp_calls: i64,
+        mcp_servers: Vec<String>,
     }
 
     let mut rows: Vec<Row> = Vec::new();
@@ -489,6 +686,7 @@ pub async fn sessions(
             };
             let tokens = s.get("tokens");
             let cache = tokens.and_then(|t| t.get("cache"));
+            let (messages, mcp_calls, mcp_servers) = msg_stats.get(id).cloned().unwrap_or((0, 0, Vec::new()));
             rows.push(Row {
                 id: id.to_string(),
                 server_id: sid.clone(),
@@ -507,6 +705,9 @@ pub async fn sessions(
                 user: user.clone(),
                 base: base.clone(),
                 client: client.clone(),
+                messages,
+                mcp_calls,
+                mcp_servers,
             });
         }
     }
@@ -600,6 +801,8 @@ pub async fn sessions(
             "cache_read": sum(|r| r.cache_read),
             "cache_write": sum(|r| r.cache_write),
             "cost": rows.iter().map(|r| r.cost).sum::<f64>(),
+            "messages": sum(|r| r.messages),
+            "mcp_calls": sum(|r| r.mcp_calls),
         })
     }
 
@@ -641,12 +844,24 @@ pub async fn sessions(
     let mut f_bases: Vec<String> = rows.iter().filter_map(|r| r.base.clone()).collect::<HashSet<_>>().into_iter().collect();
     f_bases.sort();
 
+    // Число различных MCP-серверов, использованных в отфильтрованных сессиях.
+    let mut mcp_union: HashSet<String> = HashSet::new();
+    for r in &sorted {
+        for sname in &r.mcp_servers {
+            mcp_union.insert(sname.clone());
+        }
+    }
+    let mut summary = agg(&sorted.iter().collect::<Vec<&Row>>());
+    if let Value::Object(m) = &mut summary {
+        m.insert("mcp_server_count".to_string(), json!(mcp_union.len()));
+    }
+
     Json(json!({
         "ok": true,
         "data": {
             "total": total,
             "items": page,
-            "summary": agg(&sorted.iter().collect::<Vec<&Row>>()),
+            "summary": summary,
             "by_server": by_server,
             "by_agent": by_agent,
             "by_user": by_user,
