@@ -58,8 +58,7 @@ function GroupTable({ title, icon, rows }: { title: string; icon: React.ReactNod
                   <th className="pb-1 pr-2 font-medium">Имя</th>
                   <th className="pb-1 px-2 text-right font-medium" title={t.stats.ocSessions}>{t.stats.ocSessions}</th>
                   <th className="pb-1 px-2 text-right font-medium" title={t.stats.ocTokensIn}>вх</th>
-                  <th className="pb-1 px-2 text-right font-medium" title={t.stats.ocTokensOut}>исх</th>
-                  <th className="pb-1 pl-2 text-right font-medium" title={t.stats.ocCacheRead}>{t.stats.ocCacheRead}</th>
+                  <th className="pb-1 pr-2 text-right font-medium" title={t.stats.ocTokensOut}>исх</th>
                 </tr>
               </thead>
               <tbody>
@@ -68,8 +67,7 @@ function GroupTable({ title, icon, rows }: { title: string; icon: React.ReactNod
                     <td className="py-1 pr-2 font-mono text-[11px] truncate max-w-[160px]" title={r.key}>{r.key}</td>
                     <td className="py-1 px-2 text-right font-mono">{r.sessions}</td>
                     <td className="py-1 px-2 text-right font-mono">{fmtNum(r.tokens_in)}</td>
-                    <td className="py-1 px-2 text-right font-mono">{fmtNum(r.tokens_out)}</td>
-                    <td className="py-1 pl-2 text-right font-mono text-slate-500 dark:text-slate-400">{fmtNum(r.cache_read)}</td>
+                    <td className="py-1 pr-2 text-right font-mono">{fmtNum(r.tokens_out)}</td>
                   </tr>
                 ))}
               </tbody>
