@@ -3310,10 +3310,35 @@ pub async fn server_session_messages(
                     let name = p.get("name").and_then(|v| v.as_str()).unwrap_or("?");
                     let status = p.get("state").and_then(|s| s.get("status")).and_then(|v| v.as_str()).unwrap_or("");
                     let call_id = p.get("callID").and_then(|v| v.as_str());
+
+                    // Аргументы вызова.
+                    let input = p.get("state").and_then(|s| s.get("input")).cloned();
+
+                    // Результат: склеить все text parts из state.content[].
+                    let mut output = String::new();
+                    if let Some(content_parts) = p.get("state").and_then(|s| s.get("content")).and_then(|c| c.as_array()) {
+                        for cp in content_parts {
+                            if cp.get("type").and_then(|v| v.as_str()) == Some("text") {
+                                if !output.is_empty() { output.push('\n'); }
+                                output.push_str(cp.get("text").and_then(|v| v.as_str()).unwrap_or_default());
+                            }
+                        }
+                    }
+                    let truncated = p.get("state").and_then(|s| s.get("metadata")).and_then(|m2| m2.get("truncated")).and_then(|v| v.as_bool()).unwrap_or(false);
+
+                    // Длительность: time.completed - time.created.
+                    let duration_ms = p.get("time").and_then(|t| t.get("completed")).and_then(|v| v.as_i64())
+                        .zip(p.get("time").and_then(|t| t.get("created")).and_then(|v| v.as_i64()))
+                        .map(|(end, start)| end.saturating_sub(start));
+
                     tools.push(json!({
                         "name": name,
                         "status": status,
                         "call_id": call_id,
+                        "input": input,
+                        "output": if output.is_empty() { Value::Null } else { Value::String(output) },
+                        "duration_ms": duration_ms,
+                        "truncated": truncated,
                     }));
                 }
             }
