@@ -784,6 +784,7 @@ pub async fn sessions(
                 "user": r.user,
                 "base": r.base,
                 "client": r.client,
+                "messages": r.messages,
             })
         })
         .collect();

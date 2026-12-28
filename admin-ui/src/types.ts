@@ -403,6 +403,7 @@ export interface OcSessionRow {
   user: string | null;
   base: string | null;
   client: string;
+  messages?: number;
 }
 
 export interface OcGroupAgg {
@@ -414,6 +415,8 @@ export interface OcGroupAgg {
   cache_read: number;
   cache_write: number;
   cost: number;
+  messages?: number;
+  mcp_calls?: number;
 }
 
 export interface OcSessionsData {

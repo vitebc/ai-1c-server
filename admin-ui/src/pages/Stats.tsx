@@ -58,7 +58,8 @@ function GroupTable({ title, icon, rows }: { title: string; icon: React.ReactNod
                   <th className="pb-1 pr-2 font-medium">Имя</th>
                   <th className="pb-1 px-2 text-right font-medium" title={t.stats.ocSessions}>{t.stats.ocSessions}</th>
                   <th className="pb-1 px-2 text-right font-medium" title={t.stats.ocTokensIn}>вх</th>
-                  <th className="pb-1 pr-2 text-right font-medium" title={t.stats.ocTokensOut}>исх</th>
+                  <th className="pb-1 px-2 text-right font-medium" title={t.stats.ocTokensOut}>исх</th>
+                  <th className="pb-1 pr-2 text-right font-medium" title={t.stats.ocColMsgs}>{t.stats.ocColMsgs}</th>
                 </tr>
               </thead>
               <tbody>
@@ -67,7 +68,8 @@ function GroupTable({ title, icon, rows }: { title: string; icon: React.ReactNod
                     <td className="py-1 pr-2 font-mono text-[11px] truncate max-w-[160px]" title={r.key}>{r.key}</td>
                     <td className="py-1 px-2 text-right font-mono">{r.sessions}</td>
                     <td className="py-1 px-2 text-right font-mono">{fmtNum(r.tokens_in)}</td>
-                    <td className="py-1 pr-2 text-right font-mono">{fmtNum(r.tokens_out)}</td>
+                    <td className="py-1 px-2 text-right font-mono">{fmtNum(r.tokens_out)}</td>
+                    <td className="py-1 pr-2 text-right font-mono text-slate-500 dark:text-slate-400">{fmtNum(r.messages ?? 0)}</td>
                   </tr>
                 ))}
               </tbody>
@@ -407,8 +409,8 @@ export default function Stats(_props: { me: Me | null }) {
           <CardTitle right={loading ? <RefreshCw size={14} className="animate-spin text-slate-400" /> : undefined}>
             {t.stats.ocSessions} ({total})
           </CardTitle>
-          <TableShell colSpan={9} empty={total === 0 && !loading ? { text: t.stats.ocNoSessions } : null}
-            head={<><Th>{t.stats.ocColCreated}</Th><Th>{t.stats.ocColTitle}</Th><Th>{t.stats.ocColUser}</Th><Th>{t.stats.ocColAgent}</Th><Th>{t.stats.ocColServer}</Th><Th>{t.stats.ocColBase}</Th><Th right>{t.stats.ocColTokens}</Th><Th>Статус</Th><Th right>{t.common.actions}</Th></>}>
+          <TableShell colSpan={10} empty={total === 0 && !loading ? { text: t.stats.ocNoSessions } : null}
+            head={<><Th>{t.stats.ocColCreated}</Th><Th>{t.stats.ocColTitle}</Th><Th>{t.stats.ocColUser}</Th><Th>{t.stats.ocColAgent}</Th><Th>{t.stats.ocColServer}</Th><Th>{t.stats.ocColBase}</Th><Th right>{t.stats.ocColTokens}</Th><Th right>{t.stats.ocColMsgs}</Th><Th>Статус</Th><Th right>{t.common.actions}</Th></>}>
             {(data?.items ?? []).map(r => {
               const openDetail = () => setDetail({ serverId: r.server_id, sessionId: r.id, title: r.title || '' });
               return (
@@ -428,6 +430,9 @@ export default function Stats(_props: { me: Me | null }) {
                     <span className={monoCls + ' text-xs text-slate-500 dark:text-slate-400'} title={`${r.tokens_in.toLocaleString()} / ${r.tokens_out.toLocaleString()}`}>
                       {fmtNum(r.tokens_in)} / {fmtNum(r.tokens_out)}
                     </span>
+                  </Td>
+                  <Td className="text-right">
+                    <span className={monoCls + ' text-xs text-slate-500 dark:text-slate-400'}>{(r.messages ?? 0).toLocaleString('ru-RU')}</span>
                   </Td>
                   <Td>{outcomeBadge(r.outcome)}</Td>
                   <Td className="text-right">
