@@ -122,6 +122,12 @@ def main():
     for r in parse_file_routes(SRC / "opencode" / "admin.rs", prefix="/api/admin/opencode"):
         all_routes.append(r)
 
+    # 3b. OpenCode stats (src/opencode/stats.rs) — merge в admin.rs, тот же префикс
+    stats = SRC / "opencode" / "stats.rs"
+    if stats.exists():
+        for r in parse_file_routes(stats, prefix="/api/admin/opencode"):
+            all_routes.append(r)
+
     # 4. OpenCode gateway (src/opencode/gateway.rs) — пути шлюза :9020
     gw = SRC / "opencode" / "gateway.rs"
     if gw.exists():

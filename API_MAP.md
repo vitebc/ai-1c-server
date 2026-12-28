@@ -5256,6 +5256,47 @@ RLS-мост: JWT пользователя из реестра сессий
 - adminJwt
 
 
+### `GET /api/admin/opencode/stats/sessions`
+
+**GET /api/admin/opencode/stats/sessions**
+
+Найден в коде: src/opencode/stats.rs
+
+
+**Ответы:**
+
+- `200`: Пустой ответ
+
+
+**Безопасность:**
+
+- adminJwt
+
+
+### `GET /api/admin/opencode/stats/sessions/{server_id}/{session_id}`
+
+**GET /api/admin/opencode/stats/sessions/{server_id}/{session_id}**
+
+Найден в коде: src/opencode/stats.rs
+
+
+**Параметры:**
+
+- `server_id` (path) (обязательный): —
+
+- `session_id` (path) (обязательный): —
+
+
+**Ответы:**
+
+- `200`: Пустой ответ
+
+
+**Безопасность:**
+
+- adminJwt
+
+
 ### `GET /api/docs`
 
 **GET /api/docs**

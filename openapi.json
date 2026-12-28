@@ -9825,6 +9825,64 @@
         ]
       }
     },
+    "/api/admin/opencode/stats/sessions": {
+      "get": {
+        "tags": [
+          "Маршруты из кода (не в api-map.json)"
+        ],
+        "summary": "GET /api/admin/opencode/stats/sessions",
+        "operationId": "get__api_admin_opencode_stats_sessions",
+        "description": "Найден в коде: src/opencode/stats.rs",
+        "responses": {
+          "200": {
+            "description": "Пустой ответ"
+          }
+        },
+        "security": [
+          {
+            "adminJwt": []
+          }
+        ]
+      }
+    },
+    "/api/admin/opencode/stats/sessions/{server_id}/{session_id}": {
+      "get": {
+        "tags": [
+          "Маршруты из кода (не в api-map.json)"
+        ],
+        "summary": "GET /api/admin/opencode/stats/sessions/{server_id}/{session_id}",
+        "operationId": "get__api_admin_opencode_stats_sessions_server_id_session_id",
+        "description": "Найден в коде: src/opencode/stats.rs",
+        "parameters": [
+          {
+            "name": "server_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "session_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Пустой ответ"
+          }
+        },
+        "security": [
+          {
+            "adminJwt": []
+          }
+        ]
+      }
+    },
     "/api/docs": {
       "get": {
         "tags": [

@@ -110,6 +110,15 @@
   из формы подставляется шлюзом в запрос к `{base}/hs/mcp/rpc`. Вкладка Конфиг:
    все изменения — в textarea, файл пишется только по «Сохранить» (один PUT);
    имена провайдеров = имена с вкладки «Модели», default model — одна строка.
+  **Статистика по сессиям** (`stats.rs`, секция RBAC `dashboard`): `GET
+  /api/admin/opencode/stats/sessions` — список сессий через шлюз (фильтры
+  период/сервер/агент/пользователь/база, сводки by_server/by_agent/by_user/
+  by_base) + `.../stats/sessions/{server_id}/{session_id}` — деталь (токены,
+  сообщения, tool-статистика по MCP-серверам, System & tools из context/usage,
+  OpenCode ≥ 2.6). Привязка сессия→пользователь/база пишется шлюзом в
+  `opencode_session_bindings` (миграция 022; backfill из `opencode_requests`
+  при старте). Страница `/stats` в админке; старый `/opencode/stats`
+  (запросы) оставлен для совместимости.
 - **Admin UI** (React 19 + Vite 7 + Tailwind CSS v4 + react-router 7):
   Dashboard, MCP Servers, Models, Agent Studio, Skills, BSL LS, Configs,
   Приложение (Application), Logs, Users, OpenCode. Тёмная тема, i18n (ru),
@@ -189,7 +198,7 @@ main.rs           — точка входа, clap CLI
 │   └── mod.rs    — сборка роутов, 404 для неизвестных /api/*
 ├── db/           — SQLite через rusqlite (bundled) + миграции
 ├── mcp/          — lifecycle сессий (stdio|http), JSON-RPC, BSL LS, скиллы
-├── opencode/     — шлюз :9020 к серверам OpenCode (admin.rs + gateway.rs)
+├── opencode/     — шлюз :9020 к серверам OpenCode (admin.rs + gateway.rs + stats.rs)
 ├── auth/         — argon2 + JWT + RBAC (роли, секции, rate-limit)
 ├── log_buffer.rs — кольцевой буфер логов + distinct targets
 ├── watcher/      — заглушка (fsnotify для авто-реиндекса)
@@ -273,7 +282,7 @@ client_versions, clients, server_settings, audit_log),
 ## Документация
 
 - `API.md` — HTTP API (актуально, обновляется вместе с роутами).
-- `docs/openapi.yaml` — **каноническая OpenAPI 3.1 спецификация** (172 пути, 226 операций).
+- `docs/openapi.yaml` — **каноническая OpenAPI 3.1 спецификация** (179 путей, 236 операций).
   Генерируется из `api-map.json` + инвентаря кода скриптом `scripts/docs/generate_openapi.py`.
 - `openapi.json` — сгенерированный JSON (вшивается в бинарник через `include_str!`).
 - `API_MAP.md` — markdown-карта всех маршрутов, **перегенерируется из OpenAPI**
